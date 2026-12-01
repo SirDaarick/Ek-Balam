@@ -127,8 +127,14 @@ async function init(){
  for(const [i,s] of sections.entries()){
   const chapter=s.section || (i ? "free" : "cover");
   const part=el("section");part.id=s.id;part.dataset.side=s.side||"left";part.dataset.chapter=chapter;
-  const panel=el("div");panel.className="panel";panel.append(el("small",i ? (chapter === "V" ? s.label.replace(/^5\.\d+ /,"") : titles[chapter]) : "Culhuacán · Ciudad de México"),el(i?"h2":"h1",s.title));
-  for(const t of Array.isArray(s.text)?s.text:[s.text]){
+  const panel=el("div");panel.className=s.divider?"divider-heading":"panel";
+  if(s.divider)part.className="divider";
+  if(s.section){
+   panel.append(el("small","SECCIÓN "+s.section+(s.item?" · "+s.item:"")));
+   if(s.key){const chip=el("span",s.key);chip.className="sheet-key";panel.append(chip);}
+  }
+  panel.append(el(i?"h2":"h1",s.title));
+  for(const t of (Array.isArray(s.text)?s.text:[s.text]).filter(Boolean)){
    const words=t.split(/\s+/);
    if(words.length<=70)panel.append(el("p",t));
    else{panel.append(el("p",words.slice(0,70).join(" ")));disclosures(panel,"Ver más").append(el("p",words.slice(70).join(" ")));}
@@ -144,13 +150,24 @@ async function init(){
   const sheets=s.images.filter(im=>im.src.endsWith(".jpg"));
   if(sheets.length)addSheets(panel,sheets);
   part.append(panel);parts.push(part);$("#story").append(part);
-  if(!groups.has(chapter)){const a=link(s,s.section || (i ? "3D" : "◇"));a.title=titles[chapter];a.setAttribute("aria-label",titles[chapter]);$("#chapters").append(a);chapterLinks.set(chapter,a);const group=el("div");group.append(el("h3",titles[chapter]));$("#drawer nav").append(group);groups.set(chapter,group);}
-  const a=link(s,chapter==="V"?s.label+" · "+s.title:s.label);links.push(a);groups.get(chapter).append(a);
+  if(!chapterLinks.has(chapter)){
+   const a=link(s,s.section || (i?"3D":"◇"));a.dataset.tooltip=titles[chapter];a.setAttribute("aria-label",titles[chapter]);
+   $("#chapters").append(a);chapterLinks.set(chapter,a);
+  }
+  if(s.divider){
+   const group=el("div");group.append(el("h3",titles[chapter]));$("#drawer nav").append(group);groups.set(chapter,group);
+  }
+  if(s.item){
+   const group=groups.get(chapter);let a=group.querySelector('[data-item="'+s.item+'"]');
+   if(!a){a=link(s,s.item+". "+s.label);a.dataset.item=s.item;group.append(a);}
+   links.push(a);
+  }else links.push(chapterLinks.get(chapter));
+
  }
  $("#loading").remove();let active=-1,queued=false;const journey=locationJourney(document.getElementById("localizacion"));
  function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active)return;active=i;
   for(const a of [...links,...chapterLinks.values()])a.removeAttribute("aria-current");links[i].setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
-  $("#folio").textContent=i ? "Proyecto / "+titles[parts[i].dataset.chapter] : "Equipo 1 · 7AM02 · Composición Arquitectónica VII";
+  $("#folio").textContent=[sections[i].key,sections[i].title].filter(Boolean).join(" · ");
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
  addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);new ResizeObserver(queue).observe($("#story"));

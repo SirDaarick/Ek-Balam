@@ -36,6 +36,43 @@
     "key": ""
   },
   {
+    "id": "seccion-i",
+    "label": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO",
+    "title": "METODOLOGÍA Y ANÁLISIS DE SITIO",
+    "ref": "",
+    "text": "",
+    "side": "left",
+    "camera": [
+      190,
+      170,
+      215
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "section": "I",
+    "item": 0,
+    "key": "",
+    "divider": true
+  },
+  {
     "id": "localizacion",
     "label": "Datos Generales y Localización del Predio",
     "title": "LOCALIZACIÓN",
@@ -1163,6 +1200,43 @@
     "key": "PRE-11-A"
   },
   {
+    "id": "seccion-ii",
+    "label": "SECCIÓN II: ESTUDIO DE MERCADO",
+    "title": "ESTUDIO DE MERCADO",
+    "ref": "",
+    "text": "",
+    "side": "left",
+    "camera": [
+      190,
+      170,
+      215
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "section": "II",
+    "item": 0,
+    "key": "",
+    "divider": true
+  },
+  {
     "id": "usuario",
     "label": "Justificación y Análisis Regional",
     "title": "ESTUDIO DE MERCADO",
@@ -1783,6 +1857,43 @@
     }
   },
   {
+    "id": "seccion-iii",
+    "label": "SECCIÓN III: ESTUDIO DE ÁREAS Y MODELOS ANÁLOGOS",
+    "title": "ESTUDIO DE ÁREAS Y MODELOS ANÁLOGOS",
+    "ref": "",
+    "text": "",
+    "side": "left",
+    "camera": [
+      190,
+      170,
+      215
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "section": "III",
+    "item": 0,
+    "key": "",
+    "divider": true
+  },
+  {
     "id": "anexo",
     "label": "Análisis de Unidades Tipo en Proyectos Análogos (Vivienda Santo Domingo)",
     "title": "ESTUDIO DE ÁREAS - DEPARTAMENTO ARQ.",
@@ -1951,6 +2062,43 @@
     "section": "III",
     "item": 3,
     "key": "PRE-32"
+  },
+  {
+    "id": "seccion-iv",
+    "label": "SECCIÓN IV: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)",
+    "title": "NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)",
+    "ref": "",
+    "text": "",
+    "side": "left",
+    "camera": [
+      190,
+      170,
+      215
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "section": "IV",
+    "item": 0,
+    "key": "",
+    "divider": true
   },
   {
     "id": "fichas-normativas",
@@ -2340,6 +2488,43 @@
     "section": "IV",
     "item": 7,
     "key": "PRE-52"
+  },
+  {
+    "id": "seccion-v",
+    "label": "SECCIÓN V: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA",
+    "title": "PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA",
+    "ref": "",
+    "text": "",
+    "side": "left",
+    "camera": [
+      190,
+      170,
+      215
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "section": "V",
+    "item": 0,
+    "key": "",
+    "divider": true
   },
   {
     "id": "prototipo-1",
@@ -3191,6 +3376,43 @@
     "section": "V",
     "item": 8,
     "key": "PRE-71"
+  },
+  {
+    "id": "seccion-vi",
+    "label": "SECCIÓN VI: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO",
+    "title": "PROPUESTA DE ZONIFICACIÓN DE CONJUNTO",
+    "ref": "",
+    "text": "",
+    "side": "left",
+    "camera": [
+      190,
+      170,
+      215
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "section": "VI",
+    "item": 0,
+    "key": "",
+    "divider": true
   },
   {
     "id": "contexto-urbano",

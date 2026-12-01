@@ -5,7 +5,7 @@ const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
-assert.equal(sections.length,50);
+assert.equal(sections.length,56);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
 const [districtMap,parcelMap]=await Promise.all(["culhuacan","predio"].map(id=>readFile(here("mapas/"+id+".svg"),"utf8")));
@@ -60,7 +60,7 @@ assert.deepEqual([...new Set(sections.map(s=>s.section).filter(Boolean))],order)
 assert.equal(sections[0].id,"portada");assert.equal(sections.at(-1).id,"recorrido-libre");
 for(const s of sections){
  assert.ok(Object.hasOwn(s,"section") && Number.isInteger(s.item),s.id);
- if(!s.section)continue;
+ if(!s.section || s.divider)continue;
  assert.ok(s.item>0 && s.label,s.id);
  assert.equal(s.key,s.images[0].key,s.id+" first sheet key");
 }
