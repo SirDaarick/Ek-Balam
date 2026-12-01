@@ -64,6 +64,43 @@ for(const s of sections){
  assert.ok(s.item>0 && s.label,s.id);
  assert.equal(s.key,s.images[0].key,s.id+" first sheet key");
 }
+// Page 02 is the navigation contract; repeated states share an index item.
+const expectedGroups=[
+ ["localizacion","analisis-sitio","poligonal","riesgo","infraestructura","imagen-urbana","flora-fauna","cos-cus alturas absorcion instalaciones-azotea numero-viviendas accesibilidad incendio circulacion-vertical","programa","reticula","concepto volumetria"],
+ ["usuario","radio-influencia","perfil-estudiantil","oferta-analoga","viabilidad","pro-forma"],
+ ["anexo","mobiliario","vm-houses"],
+ ["fichas-normativas","propiedad","condominio","emplazamiento","espacios","dimensiones","inclusion"],
+ ["prototipo-1","prototipo-2","prototipo-3","prototipo-4","prototipo-5 prototipo-6 prototipo-7","","","prototipo-8"],
+ ["contexto-urbano","zonificacion jardin","niveles","tipos-vivienda"]
+];
+const expectedIds=["portada"];
+for(const [i,items] of expectedGroups.entries()){
+ const section=order[i],divider="seccion-"+section.toLowerCase();
+ assert.ok(sections.find(s=>s.id===divider && s.divider && s.section===section));
+ expectedIds.push(divider);
+ for(const [n,item] of items.entries())for(const id of item.split(" ").filter(Boolean)){
+  const state=sections.find(s=>s.id===id);
+  assert.ok(state && state.section===section && state.item===n+1,id+" index item");
+  expectedIds.push(id);
+ }
+}
+assert.deepEqual(sections.map(s=>s.id),[...expectedIds,"creditos","recorrido-libre"]);
+const firstKeys=["PRE-00","PRE-01","PRE-02A","PRE-02B","PRE-03","PRE-04","PRE-05","PRE-06","PRE-07","PRE-07-A","PRE-07-B","PRE-07-C","PRE-07","PRE-07","PRE-07-F","PRE-07-G","PRE-07-H","PRE-08","PRE-09","PRE-10","PRE-11","PRE-11-A","PRE-12","","PRE-13","PRE-13-A","PRE-14"];
+const pageKeys=new Map(firstKeys.map((key,i)=>[i+3,key]));
+for(const [first,last,start] of [[31,41,15],[43,52,26],[54,75,36],[78,92,58]]){
+ for(let page=first;page<=last;page++)pageKeys.set(page,"PRE-"+String(start+page-first).padStart(2,"0"));
+}
+pageKeys.set(76,"PRE-57");for(let page=94;page<=97;page++)pageKeys.set(page,"");
+const used=new Set();
+for(const s of sections){
+ for(const im of s.images.filter(im=>im.src.endsWith(".jpg"))){
+  const page=Number(im.src.match(/page-(\d+)\.jpg$/)?.[1]);
+  assert.ok(pageKeys.has(page),im.src);assert.equal(im.key,pageKeys.get(page),im.src);
+  if(im.key)assert.ok(im.alt.startsWith(im.key+" · "),im.src+" caption");
+  used.add(page);
+ }
+}
+assert.equal(used.size,pageKeys.size,"missing sheet");
 assert.doesNotMatch(JSON.stringify(sections),/409|requiere revisión|por verificar|parece calculado|no sustituye|no acredita|no representa|aproximad|por confirmar/i);
 assert.ok(sections.some(s=>s.text.includes("98 viviendas (provisional)")));
 console.log(`Verified ${sections.length} states, six sections, camera targets, GLB references and sheet assets.`);

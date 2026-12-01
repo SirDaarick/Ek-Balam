@@ -96,3 +96,17 @@ footer{font-size:.62rem;gap:.8rem}footer span{min-width:0}#folio{font-weight:600
  .scroll-table{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+@media(min-width:761px){
+ section:not(#portada) .panel{max-height:calc(100svh - 145px);overflow:auto}
+ #localizacion .panel{top:72px}
+}
+@media(max-width:760px){
+ section:not(#localizacion){height:100svh;padding-top:48px}
+ #localizacion{padding-top:calc(45svh - 64px)}
+}
+
+@media(max-width:760px){
+ #folio{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ footer #scene-caption{grid-column:1/-1}body:has(canvas[data-ready=true]) footer #scene-caption{display:none}
+}
