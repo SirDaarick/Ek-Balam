@@ -74,3 +74,25 @@ html[data-section=portada] .mast{background:transparent;border-color:transparent
 .stats dt{font-size:.72rem;color:var(--deep)}.stats dd{font-size:clamp(1rem,1.4vw,1.4rem);font-weight:700;margin:0;color:var(--primary);overflow-wrap:anywhere}
 .verdict{border-radius:1em;padding:.2em .65em;white-space:nowrap;font-weight:600}.verdict.pass{color:var(--accent);background:#eaf3fc}.verdict.fail{color:#b3261e;background:#fbeaea}
 @media(max-width:760px){.cover-poster{left:1%;width:98%;height:50%;top:9%}#portada .panel{width:100%}footer .team-credit{display:none}.scroll-cue{bottom:40px}}
+
+canvas:not([data-ready=true]){background-color:#fcfdfe;background-image:linear-gradient(#00377809 1px,transparent 1px),linear-gradient(90deg,#00377809 1px,transparent 1px);background-size:32px 32px}
+footer{font-size:.62rem;gap:.8rem}footer span{min-width:0}#folio{font-weight:600}.key-hint{white-space:nowrap}
+@media(hover:none),(pointer:coarse){.key-hint{display:none}}
+@media(max-width:760px){
+ :root{--rail:36px}.rail button,.rail nav a{width:44px;min-height:44px;align-self:flex-start;padding-right:8px}
+ .rail nav a[aria-current]{background:linear-gradient(to right,#174e88 36px,transparent 36px)}
+ .rail nav a:is(:hover,:focus-visible)::after{left:36px}
+ section{padding:46svh 10px 68px;min-width:0}
+ section .panel{width:100%;min-width:0;max-height:55svh;overflow:auto;overscroll-behavior:contain;scroll-padding:.5rem}
+ #portada{padding-top:38svh}.panel details[open]{max-height:none;overflow:visible}
+ #localizacion .panel{top:calc(45svh - 64px)}
+ .stats{grid-template-columns:1fr}.stats div{padding:.35rem 0}
+ .panel :is(button,summary),.project-paths a,.mast a,#drawer a,#free-tools :is(select,button),.relief-tools label,.cut-pin,.sheet-bar a{min-height:44px}
+ .panel summary,.project-paths a,.mast a,#drawer a,.sheet-bar a{align-content:center}
+ .mast{min-height:44px}.mast>a{min-width:0}.sheet-bar{padding:.35rem .5rem;gap:.35rem}
+ .sheet-bar strong{overflow-wrap:anywhere}.sheet-bar a{font-size:.72rem}
+ footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:4px 8px;gap:2px 8px;min-height:44px}
+ footer span{font-size:.55rem;line-height:1.18}footer .team-credit{display:block}.key-hint{display:none}
+ .scroll-table{max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

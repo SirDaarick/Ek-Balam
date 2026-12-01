@@ -185,6 +185,18 @@ async function init(){
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
  addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);new ResizeObserver(queue).observe($("#story"));
+ document.addEventListener("keydown",e=>{
+  if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!drawer.hidden||document.querySelector("dialog[open]"))return;
+  if(e.target.closest?.("input,textarea,select,button,summary,[contenteditable=true],[role=slider]"))return;
+  if(e.key.toLowerCase()==="f"){
+   if(!e.repeat && document.fullscreenEnabled){e.preventDefault();(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});}
+   return;
+  }
+  if(e.key===" " && e.target.closest?.("a[href]"))return;
+  const next={ArrowRight:active+1,PageDown:active+1," ":active+1,ArrowLeft:active-1,PageUp:active-1,Home:0,End:parts.length-1}[e.key];
+  if(next===undefined)return;e.preventDefault();
+  parts[Math.max(0,Math.min(parts.length-1,next))].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+ });
  $("#back-story").onclick=()=>parts[Math.max(0,active-1)].scrollIntoView();
  function connectScrollTrigger(){if(window.gsap&&window.ScrollTrigger){gsap.registerPlugin(ScrollTrigger);ScrollTrigger.create({start:0,end:"max",onUpdate:queue});}}if(document.readyState==="complete")connectScrollTrigger();else addEventListener("load",connectScrollTrigger,{once:true});
  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();update();

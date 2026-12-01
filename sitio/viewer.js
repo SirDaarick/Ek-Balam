@@ -52,7 +52,11 @@ export async function start(sections) {
   const decoder = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
   let model;
   try {
-    ({ scene: model } = await new GLTFLoader().setDRACOLoader(decoder).loadAsync(new URL("../modelo/maqueta.glb", import.meta.url).href));
+    ({ scene: model } = await new GLTFLoader().setDRACOLoader(decoder).loadAsync(new URL("../modelo/maqueta.glb", import.meta.url).href,event=>{
+      if(caption)caption.textContent=event.lengthComputable && event.total
+        ? "Cargando maqueta · "+Math.round(100*event.loaded/event.total)+"%"
+        : "Cargando maqueta · "+Math.round(event.loaded/1024)+" KB";
+    }));
   } finally {
     decoder.dispose();
   }
