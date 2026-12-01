@@ -5,9 +5,9 @@ const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
-assert.equal(sections.length,38);
+assert.equal(sections.length,50);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
-assert.deepEqual(sections.find(s=>s.id==="localizacion").images.map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
+assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
 const [districtMap,parcelMap]=await Promise.all(["culhuacan","predio"].map(id=>readFile(here("mapas/"+id+".svg"),"utf8")));
 const svgPath=(svg,id)=>svg.match(new RegExp('<path id="'+id+'" d="([^"]+)"'))?.[1];
 for(const id of ["site-boundary","registered-streets"]){
@@ -48,14 +48,20 @@ for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");
  assert.ok(["left","right"].includes(s.side),s.id+" missing panel placement");
  for(const key of [...s.hide,...s.isolate,...s.show,...(s.focus?[s.focus]:[])])assert.ok(names.has(key),s.id+": "+key);
- for(const im of s.images||[]){if(s.id==="localizacion"){
+ for(const im of s.images||[]){if(im.src.startsWith("mapas/")){
+   assert.equal(s.id,"localizacion");
    assert.match(im.src,/^mapas\/(cdmx|coyoacan|culhuacan|predio)\.svg$/);
    const svg=await readFile(here(im.src),"utf8");
    assert.match(svg,/<g id="map"/);assert.match(svg,/<path /);assert.doesNotMatch(svg,/<image\b|data:image/i);assert.ok(im.alt);continue;
   }assert.match(im.src,/^laminas\/(page-\d+|concepto)\.jpg$/);assert.ok(im.alt);assert.ok((await stat(here(im.src))).size>1000);}
 }
+const order=["I","II","III","IV","V","VI"];
+assert.deepEqual([...new Set(sections.map(s=>s.section).filter(Boolean))],order);
+assert.equal(sections[0].id,"portada");assert.equal(sections.at(-1).id,"recorrido-libre");
 for(const s of sections){
- const copy=[s.title,s.text,...(s.table?.headers??[]),...(s.images??[]).map(i=>i.alt)].join(" ");
- assert.doesNotMatch(copy,/láminas?|PRE-\d/i,s.id+" should describe the project");
+ assert.ok(Object.hasOwn(s,"section") && Number.isInteger(s.item),s.id);
+ if(!s.section)continue;
+ assert.ok(s.item>0 && s.label,s.id);
+ assert.equal(s.key,s.images[0].key,s.id+" first sheet key");
 }
-console.log("Verified 38 sections, camera targets, panel placement, GLB references and sheet assets.");
+console.log(`Verified ${sections.length} states, six sections, camera targets, GLB references and sheet assets.`);

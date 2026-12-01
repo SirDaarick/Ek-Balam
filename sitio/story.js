@@ -1,4 +1,4 @@
-const titles=["El proyecto","El sitio","Normativa","Concepto","El edificio","Prototipos","Mercado y viabilidad","Referentes","Recorrido libre"];
+const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: ESTUDIO DE ÁREAS Y MODELOS ANÁLOGOS", "IV": "SECCIÓN IV: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "V": "SECCIÓN V: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA", "VI": "SECCIÓN VI: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
 const $=s=>document.querySelector(s);
 function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;}
 function link(s,label){const a=el("a",label);a.href="#"+s.id;return a;}
@@ -93,9 +93,9 @@ async function init(){
  const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json();
  const parts=[],links=[],chapterLinks=new Map(),groups=new Map();
  for(const [i,s] of sections.entries()){
-  const chapter=Number(s.label.match(/^\s*(\d+)/)?.[1]??(i===0?0:s.effect==="free"?8:s.id.includes("anexo")?7:0));
+  const chapter=s.section || (i ? "free" : "cover");
   const part=el("section");part.id=s.id;part.dataset.side=s.side||"left";part.dataset.chapter=chapter;
-  const panel=el("div");panel.className="panel";panel.append(el("small",i ? (chapter === 5 ? s.label.replace(/^5\.\d+ /,"") : titles[chapter]) : "Culhuacán · Ciudad de México"),el(i?"h2":"h1",s.title));
+  const panel=el("div");panel.className="panel";panel.append(el("small",i ? (chapter === "V" ? s.label.replace(/^5\.\d+ /,"") : titles[chapter]) : "Culhuacán · Ciudad de México"),el(i?"h2":"h1",s.title));
   for(const t of Array.isArray(s.text)?s.text:[s.text])panel.append(el("p",t));
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
@@ -106,7 +106,7 @@ async function init(){
   if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","oferta-analoga":"Comparar rentas","viabilidad":"Costos e ingresos estimados"};
    const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row)tr.append(el("td",v));}wrap.append(table);d.append(wrap);}
   const imgs=s.images??(s.image?[{src:s.image,alt:s.alt||s.title}]:[]);
-  if(imgs.length && (s.id==="concepto" || s.id.includes("anexo") || s.label.startsWith("5."))){
+  if(imgs.length && (s.id==="concepto" || s.id.includes("anexo") || chapter==="V")){
    const preview=link(s,"");preview.href=imgs[0].src;preview.target="_blank";preview.rel="noopener";preview.className="sheet-preview";
    const im=new Image();im.loading="lazy";im.src=imgs[0].src;im.alt=imgs[0].alt;preview.append(im);panel.append(preview);
   }
@@ -114,13 +114,13 @@ async function init(){
    const galleryLabels=["","Mapas del sitio","Detalles de diseño","Esquemas del proyecto","Planos del conjunto","Plantas, cortes y dimensiones","Datos del estudio","Referentes de vivienda"];
    const d=disclosures(panel,galleryLabels[chapter] || "Ver planos");for(const im of imgs){const f=el("figure"),a=el("a");a.href=im.src;a.target="_blank";a.rel="noopener";const image=new Image();image.loading="lazy";image.src=im.src;image.alt=im.alt;a.append(image);f.append(a,el("figcaption",im.alt));d.append(f);}}
   part.append(panel);parts.push(part);$("#story").append(part);
-  if(!groups.has(chapter)){const a=link(s,String(chapter).padStart(2,"0"));a.title=titles[chapter];a.setAttribute("aria-label",titles[chapter]);$("#chapters").append(a);chapterLinks.set(chapter,a);const group=el("div");group.append(el("h3",titles[chapter]));$("#drawer nav").append(group);groups.set(chapter,group);}
-  const a=link(s,chapter===5?s.label+" · "+s.title:s.label);links.push(a);groups.get(chapter).append(a);
+  if(!groups.has(chapter)){const a=link(s,s.section || (i ? "3D" : "◇"));a.title=titles[chapter];a.setAttribute("aria-label",titles[chapter]);$("#chapters").append(a);chapterLinks.set(chapter,a);const group=el("div");group.append(el("h3",titles[chapter]));$("#drawer nav").append(group);groups.set(chapter,group);}
+  const a=link(s,chapter==="V"?s.label+" · "+s.title:s.label);links.push(a);groups.get(chapter).append(a);
  }
  $("#loading").remove();let active=-1,queued=false;const journey=locationJourney(document.getElementById("localizacion"));
  function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active)return;active=i;
-  for(const a of [...links,...chapterLinks.values()])a.removeAttribute("aria-current");links[i].setAttribute("aria-current","location");chapterLinks.get(+parts[i].dataset.chapter).setAttribute("aria-current","location");
-  $("#folio").textContent=i ? "Proyecto / "+titles[+parts[i].dataset.chapter] : "Equipo 1 · 7AM02 · Composición Arquitectónica VII";
+  for(const a of [...links,...chapterLinks.values()])a.removeAttribute("aria-current");links[i].setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
+  $("#folio").textContent=i ? "Proyecto / "+titles[parts[i].dataset.chapter] : "Equipo 1 · 7AM02 · Composición Arquitectónica VII";
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
  addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);new ResizeObserver(queue).observe($("#story"));
