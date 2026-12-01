@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vivienda Colectiva Estudiantil</title>
+<meta name="description" content="Vivienda colectiva para estudiantes en Culhuacán. Explora el jardín, los espacios compartidos y ocho prototipos de vivienda en una maqueta interactiva.">
+<meta name="theme-color" content="#ffffff"><link rel="stylesheet" href="study.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
+<body><a class="skip" href="#story">Saltar al recorrido</a>
+<canvas aria-label="Maqueta interactiva de vivienda colectiva estudiantil en Culhuacán"></canvas>
+<header class="mast"><a href="#portada">Vivienda Colectiva Estudiantil</a><nav aria-label="Accesos al proyecto"><a href="#localizacion">Ubicación</a><a href="#programa">Edificio</a><a href="#prototipo-1">Viviendas</a><a href="#recorrido-libre">Explorar en 3D</a></nav></header>
+<aside class="rail" aria-label="Navegación del proyecto"><button id="menu" aria-label="Abrir índice de secciones" aria-expanded="false" aria-controls="drawer"><i></i><i></i><i></i></button><nav id="chapters" aria-label="Capítulos"></nav><span class="rail-end">7AM02</span></aside>
+<div id="drawer" hidden><h2>Índice del recorrido</h2><nav aria-label="Todas las secciones"></nav></div>
+<main id="story" tabindex="-1"><p id="loading">Cargando el recorrido…</p></main>
+<div id="view-tools" role="group" aria-label="Controles de la maqueta" hidden>
+<span>Arrastra para girar</span><button id="zoom-in" type="button" aria-label="Acercar la maqueta" title="Acercar">+</button><button id="zoom-out" type="button" aria-label="Alejar la maqueta" title="Alejar">−</button><button id="view-reset" type="button" aria-label="Restablecer la vista de esta sección" title="Restablecer vista">↺</button>
+</div>
+<div id="free-tools" hidden><label>Ver <select id="isolate"></select></label><button id="back-story">Volver al recorrido</button></div>
+<footer><span id="folio"></span><span id="scene-caption" role="status">Preparando la maqueta…</span></footer>
+<script async src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script><script async src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script><script type="module" src="story.js"></script></body></html>
+

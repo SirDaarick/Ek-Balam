@@ -1,0 +1,2383 @@
+[
+  {
+    "id": "portada",
+    "label": "El proyecto",
+    "title": "Vivienda Colectiva Estudiantil",
+    "ref": "Composición Arquitectónica VII · Equipo 1 · 7AM02",
+    "text": "En Culhuacán, cerca de la UAM Xochimilco, esta propuesta reúne vivienda, talleres y espacios de estudio en cuatro niveles. El jardín de planta baja conecta los accesos con los lugares donde los estudiantes se encuentran, comen y trabajan juntos.",
+    "side": "left",
+    "camera": [
+      155,
+      155,
+      198
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "sceneCaption": "Volumetría de estudio · Entorno aproximado"
+  },
+  {
+    "id": "localizacion",
+    "label": "1.1 Localización",
+    "title": "El sitio en Culhuacán",
+    "ref": "PRE-00",
+    "text": "El conjunto se propone en el tercer retorno de Elvira Vargas, en Culhuacán CTM IX B, Coyoacán. Canal Nacional y la UAM Xochimilco sitúan al predio dentro de la ciudad; los retornos marcan la escala del último tramo de llegada.",
+    "side": "left",
+    "camera": [
+      -0.14,
+      232,
+      2
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [
+      "contexto",
+      "calles",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "mapas/cdmx.svg",
+        "alt": "Ciudad de México: Coyoacán en el contexto de la ciudad"
+      },
+      {
+        "src": "mapas/coyoacan.svg",
+        "alt": "Coyoacán: Culhuacán al oriente de la alcaldía"
+      },
+      {
+        "src": "mapas/culhuacan.svg",
+        "alt": "CTM IX Culhuacán: el predio y sus calles de acceso"
+      },
+      {
+        "src": "mapas/predio.svg",
+        "alt": "Predio de seis vértices, calles contiguas y retícula de diez metros"
+      }
+    ],
+    "focus": "poligono"
+  },
+  {
+    "id": "analisis-sitio",
+    "label": "1.2 Análisis de sitio",
+    "title": "Sol, viento y vida de barrio",
+    "ref": "PRE-01",
+    "text": "¿Qué partes del jardín reciben sombra a lo largo del día? Cambia la hora para comparar la mañana, el mediodía y la tarde del equinoccio. Las flechas señalan direcciones de viento de referencia, no velocidades calculadas.",
+    "side": "right",
+    "camera": [
+      84,
+      205,
+      158
+    ],
+    "target": [
+      0,
+      10,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "ruta_accesible"
+    ],
+    "show": [
+      "sol",
+      "vientos",
+      "contexto",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-04.jpg",
+        "alt": "Asoleamiento, vientos y equipamiento de proximidad"
+      }
+    ],
+    "effect": "sun"
+  },
+  {
+    "id": "poligonal",
+    "label": "1.3 Topografía y poligonal",
+    "title": "El relieve del predio",
+    "ref": "PRE-02A / PRE-02B · Dibujo CAD",
+    "text": "Del nivel 0 al −5 m, cada curva baja un metro. Gira el terreno para ver la pendiente de lado o toca la superficie para consultar una cota aproximada.",
+    "side": "left",
+    "camera": [
+      36,
+      88,
+      205
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-05.jpg",
+        "alt": "Topografía y lados de la poligonal"
+      },
+      {
+        "src": "laminas/page-06.jpg",
+        "alt": "Cuadro de construcción original; sus rumbos no cierran"
+      }
+    ],
+    "focus": "estudio_relieve",
+    "table": {
+      "headers": [
+        "Dato",
+        "Valor verificado"
+      ],
+      "rows": [
+        [
+          "Área",
+          "13,624.82 m²"
+        ],
+        [
+          "Perímetro",
+          "495.03 m"
+        ],
+        [
+          "Longitud de los seis lados",
+          "50.63 / 24.40 / 54.02 / 118.30 / 104.66 / 143.02 m"
+        ]
+      ]
+    },
+    "profiles": [
+      {
+        "node": "corte_A",
+        "label": "A–A′",
+        "length": 104.93,
+        "color": "#185c91",
+        "points": [
+          [
+            0,
+            -5.2
+          ],
+          [
+            15,
+            -6
+          ],
+          [
+            30,
+            -6
+          ],
+          [
+            70,
+            -5
+          ],
+          [
+            104.93,
+            -4
+          ]
+        ],
+        "description": "El perfil baja hasta cerca de −6 m y vuelve a subir hacia A′."
+      },
+      {
+        "node": "corte_B",
+        "label": "B–B′",
+        "length": 117.68,
+        "color": "#a74432",
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            43,
+            0
+          ],
+          [
+            57,
+            -1
+          ],
+          [
+            90,
+            -2
+          ],
+          [
+            110,
+            -3
+          ],
+          [
+            117.68,
+            -4
+          ]
+        ],
+        "description": "El tramo inicial es casi horizontal. Hacia B′ el perfil desciende hasta cerca de −4 m."
+      }
+    ],
+    "sceneCaption": "Relieve del predio · Cotas relativas al 0 del estudio"
+  },
+  {
+    "id": "riesgo",
+    "label": "1.4 Riesgo y vulnerabilidad",
+    "title": "Riesgos en un radio de 500 m",
+    "ref": "PRE-03",
+    "text": "En los 500 m que rodean el predio se consideran las zonas sísmicas II y III, los hundimientos y las inundaciones por lluvia. Estos antecedentes orientan las preguntas de diseño; no sustituyen una evaluación del suelo en el predio.",
+    "side": "right",
+    "camera": [
+      0,
+      331,
+      140
+    ],
+    "target": [
+      0,
+      0,
+      -10
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [
+      "contexto",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-07.jpg",
+        "alt": "Mapas temáticos de riesgo y vulnerabilidad"
+      }
+    ]
+  },
+  {
+    "id": "infraestructura",
+    "label": "1.5 Infraestructura",
+    "title": "Las redes que sirven al predio",
+    "ref": "PRE-04",
+    "text": "El conjunto se conecta con un barrio que ya cuenta con alumbrado, alcantarillado y tomas de agua y electricidad. Para ubicar los accesos importa distinguir las calles de un sentido de las de doble circulación.",
+    "side": "left",
+    "camera": [
+      107,
+      205,
+      130
+    ],
+    "target": [
+      4,
+      0,
+      14
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "calles",
+      "poligono",
+      "terreno"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-08.jpg",
+        "alt": "Vialidades y redes de infraestructura"
+      }
+    ],
+    "focus": "poligono"
+  },
+  {
+    "id": "imagen-urbana",
+    "label": "1.6 Imagen urbana",
+    "title": "La UAM como hito del barrio",
+    "ref": "PRE-05",
+    "text": "La UAM Xochimilco es una referencia para quien llega al barrio. Canal Nacional marca uno de sus bordes; los cruces y retornos acercan la escala de ese recorrido a la de una persona que vuelve a casa.",
+    "side": "right",
+    "camera": [
+      -165,
+      208,
+      153
+    ],
+    "target": [
+      0,
+      0,
+      -20
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [
+      "contexto",
+      "calles",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-09.jpg",
+        "alt": "Bordes, hitos, sendas y nodos alrededor de la UAM Xochimilco"
+      }
+    ]
+  },
+  {
+    "id": "flora-fauna",
+    "label": "1.7 Flora y fauna",
+    "title": "Vegetación y fauna del entorno",
+    "ref": "PRE-06",
+    "text": "La copa aporta sombra, pero el espacio de las raíces también condiciona dónde plantar. Un ahuehuete, por ejemplo, necesita distancia respecto de cimentaciones y tuberías. Las especies de fauna corresponden al entorno regional, no a un inventario del predio.",
+    "side": "left",
+    "camera": [
+      60,
+      97,
+      116
+    ],
+    "target": [
+      0,
+      0,
+      7
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "arboles",
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-10.jpg",
+        "alt": "Catálogo de flora y fauna local"
+      }
+    ],
+    "focus": "arboles",
+    "table": {
+      "headers": [
+        "Fauna de referencia",
+        "Hábitat"
+      ],
+      "rows": [
+        [
+          "Ajolote y acocil",
+          "Ambientes acuáticos"
+        ],
+        [
+          "Rana de Moctezuma",
+          "Humedales y orillas"
+        ],
+        [
+          "Pato mexicano y garza",
+          "Cuerpos de agua y su vegetación"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cos-cus",
+    "label": "2.1 COS, CUS y área libre",
+    "title": "La envolvente del proyecto",
+    "ref": "PRE-07 · Normativa estudiada",
+    "text": "El proyecto toma como punto de partida cuatro niveles y un mínimo de 50 % de área libre. El COS limita cuánto terreno puede ocupar la planta baja; el CUS, cuánta superficie pueden sumar todas las plantas. La envolvente es un límite de estudio, no la forma final.",
+    "side": "right",
+    "camera": [
+      100,
+      121,
+      145
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "envolvente_normativa",
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-11.jpg",
+        "alt": "Cálculo de ocupación, utilización y absorción del suelo"
+      }
+    ],
+    "focus": "envolvente_normativa",
+    "table": {
+      "headers": [
+        "Criterio",
+        "Parámetro del estudio"
+      ],
+      "rows": [
+        [
+          "Área libre mínima",
+          "50%"
+        ],
+        [
+          "COS · desplante máximo",
+          "0.50 · 6,812.51 m²"
+        ],
+        [
+          "CUS · construcción máxima",
+          "2.00 · 27,250.06 m²"
+        ],
+        [
+          "Niveles",
+          "4"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "alturas",
+    "label": "2.2 Alturas y plano virtual",
+    "title": "La altura también depende de la calle",
+    "ref": "PRE-07 · Normativa estudiada",
+    "text": "La relación entre el ancho de la calle, el alineamiento y el remetimiento define el plano virtual. Para estudiar la altura del conjunto se consideran entrepisos de hasta 3.60 m y un límite de cuatro niveles.",
+    "side": "left",
+    "camera": [
+      123,
+      59,
+      122
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "plano_virtual",
+      "envolvente_normativa",
+      "calles"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-11.jpg",
+        "alt": "Plano virtual y altura de entrepiso"
+      }
+    ],
+    "focus": "plano_virtual"
+  },
+  {
+    "id": "absorcion",
+    "label": "2.3 Absorción del suelo",
+    "title": "Patios que dejan pasar el agua",
+    "ref": "PRE-07 · Normativa estudiada",
+    "text": "La propuesta distribuye el área libre entre jardín y superficies de paso. El criterio de diseño reserva el 70 % de esa área para jardín y permite hasta el 30 % de pavimento permeable; no son porcentajes del predio completo.",
+    "side": "right",
+    "camera": [
+      20,
+      160,
+      82
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "jardin",
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-11.jpg",
+        "alt": "Área libre y recarga de agua al subsuelo"
+      }
+    ],
+    "focus": "jardin",
+    "table": {
+      "headers": [
+        "Tratamiento",
+        "Proporción del área libre"
+      ],
+      "rows": [
+        [
+          "Pavimento permeable",
+          "Hasta 30%"
+        ],
+        [
+          "Área ajardinada",
+          "70%"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "instalaciones-azotea",
+    "label": "2.4 Instalaciones en azotea",
+    "title": "La cubierta también trabaja",
+    "ref": "PRE-07-A / PRE-07-D / PRE-07-E",
+    "text": "La cubierta reúne captación de lluvia, celdas solares y tanques. Al estudiar su altura se distinguen los equipos de servicio de los espacios habitables.",
+    "side": "left",
+    "camera": [
+      58,
+      56,
+      66
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "azotea"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-12.jpg",
+        "alt": "Instalaciones permitidas por encima de los niveles"
+      },
+      {
+        "src": "laminas/page-15.jpg",
+        "alt": "Captación de agua de lluvia"
+      },
+      {
+        "src": "laminas/page-16.jpg",
+        "alt": "Energía solar en la Ciudad de México"
+      }
+    ],
+    "focus": "azotea"
+  },
+  {
+    "id": "numero-viviendas",
+    "label": "2.5 Número de viviendas",
+    "title": "La densidad está por confirmar",
+    "ref": "PRE-07-A / PRE-07-F",
+    "text": "El número de viviendas sigue abierto. El cálculo de una vivienda por cada 100 m² arroja 136; los datos generales del anteproyecto indican 409. Ninguna de las dos cifras se presenta como capacidad definitiva.",
+    "side": "right",
+    "camera": [
+      122,
+      143,
+      164
+    ],
+    "target": [
+      0,
+      5,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-12.jpg",
+        "alt": "Cálculo de densidad B y recuadro de datos generales"
+      },
+      {
+        "src": "laminas/page-17.jpg",
+        "alt": "Ejemplos de cálculo del número de viviendas"
+      }
+    ],
+    "table": {
+      "headers": [
+        "Fuente",
+        "Viviendas"
+      ],
+      "rows": [
+        [
+          "Cálculo por densidad B",
+          "136"
+        ],
+        [
+          "Recuadro de datos generales",
+          "409"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "accesibilidad",
+    "label": "2.6 Vía pública y accesibilidad",
+    "title": "Desde la banqueta hasta el edificio",
+    "ref": "PRE-07-A",
+    "text": "La ruta accesible enlaza la banqueta, los accesos, las áreas comunes y los elevadores. Para el frente urbano se estudian un árbol por cada ocho metros de fachada y un espacio para bicicleta por cada cuatro viviendas, sujeto a la zona.",
+    "side": "left",
+    "camera": [
+      52,
+      38,
+      69
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos"
+    ],
+    "show": [],
+    "isolate": [
+      "ruta_accesible",
+      "calles",
+      "control_acceso",
+      "arboles"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-12.jpg",
+        "alt": "Vía pública, cajones de bicicleta y accesibilidad universal"
+      }
+    ],
+    "focus": "ruta_accesible"
+  },
+  {
+    "id": "emplazamiento",
+    "label": "2.7 Emplazamiento y patios",
+    "title": "Vacíos para luz y ventilación",
+    "ref": "PRE-41 / PRE-42 · CEV",
+    "text": "Los patios llevan luz y aire al interior. Como referencia de diseño se estudian patios de al menos 4.41 m² y separaciones entre edificios equivalentes a un tercio de su altura. La volumetría de estudio no acredita esas dimensiones.",
+    "side": "right",
+    "camera": [
+      49,
+      113,
+      88
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "jardin",
+      "nivel_1",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-59.jpg",
+        "alt": "Diseño del edificio y emplazamiento"
+      },
+      {
+        "src": "laminas/page-60.jpg",
+        "alt": "Patios de iluminación y ventilación natural"
+      }
+    ],
+    "focus": "jardin"
+  },
+  {
+    "id": "incendio",
+    "label": "2.8 Protección contra incendios",
+    "title": "Compartimentar para limitar la propagación",
+    "ref": "PRE-07-H · NMX-C-307",
+    "text": "La estrategia distingue los muros entre habitaciones, con una resistencia de referencia de 60 minutos, de los que confinan el núcleo, con 120 minutos. Las puertas cortafuego y los sellos en pasos de instalaciones completan el criterio de compartimentación.",
+    "side": "left",
+    "camera": [
+      46,
+      36,
+      64
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "muros_RF60",
+      "muros_RF120",
+      "nucleo_escaleras"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-19.jpg",
+        "alt": "Muros, puertas y sellos de protección pasiva"
+      }
+    ],
+    "focus": "nucleo_escaleras"
+  },
+  {
+    "id": "circulacion-vertical",
+    "label": "2.9 Circulación vertical",
+    "title": "Escaleras, elevadores y pasillos",
+    "ref": "PRE-07-B / PRE-07-C / PRE-51",
+    "text": "Los núcleos conectan las plantas; los pasillos enlazan las viviendas con la ruta accesible. El estudio toma una cabina de 1.10 × 1.40 m y pasillos de 1.20 a 1.50 m según el tramo como referencias de diseño.",
+    "side": "right",
+    "camera": [
+      -47,
+      44,
+      67
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "nucleo_escaleras",
+      "elevadores"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-13.jpg",
+        "alt": "Pasillos y circulación"
+      },
+      {
+        "src": "laminas/page-14.jpg",
+        "alt": "Elevadores en rutas accesibles"
+      },
+      {
+        "src": "laminas/page-69.jpg",
+        "alt": "Elevadores según el Código de Edificación de Vivienda"
+      }
+    ],
+    "focus": "elevadores"
+  },
+  {
+    "id": "fichas-normativas",
+    "label": "2.10 Habitabilidad",
+    "title": "Criterios para revisar el proyecto",
+    "ref": "PRE-07-B / PRE-07-G / PRE-36 a PRE-57",
+    "text": "Para que una vivienda funcione no basta con sumar metros cuadrados. El diseño contrasta el espacio útil de cocinas y baños, la entrada de luz y aire y el espacio de maniobra en puertas y pasillos. Son criterios de proyecto, no una certificación.",
+    "side": "left",
+    "camera": [
+      -47,
+      44,
+      67
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "nucleo_escaleras",
+      "elevadores"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-13.jpg",
+        "alt": "Locales, circulaciones e instalaciones"
+      },
+      {
+        "src": "laminas/page-18.jpg",
+        "alt": "Habitabilidad y eficiencia de la vivienda"
+      },
+      {
+        "src": "laminas/page-54.jpg",
+        "alt": "Clasificación de la vivienda por precio"
+      },
+      {
+        "src": "laminas/page-55.jpg",
+        "alt": "Clasificación por forma y número de viviendas por lote"
+      },
+      {
+        "src": "laminas/page-56.jpg",
+        "alt": "Definición de condominio"
+      },
+      {
+        "src": "laminas/page-57.jpg",
+        "alt": "Tipos de condominio"
+      },
+      {
+        "src": "laminas/page-58.jpg",
+        "alt": "Organización y reglamento del condominio"
+      },
+      {
+        "src": "laminas/page-59.jpg",
+        "alt": "Emplazamiento, límites de altura y separación"
+      },
+      {
+        "src": "laminas/page-60.jpg",
+        "alt": "Patios de iluminación y ventilación"
+      },
+      {
+        "src": "laminas/page-61.jpg",
+        "alt": "Espacios habitables e iluminación"
+      },
+      {
+        "src": "laminas/page-62.jpg",
+        "alt": "Iluminación y ventilación natural"
+      },
+      {
+        "src": "laminas/page-63.jpg",
+        "alt": "Espacios indispensables"
+      },
+      {
+        "src": "laminas/page-64.jpg",
+        "alt": "Áreas mínimas"
+      },
+      {
+        "src": "laminas/page-65.jpg",
+        "alt": "Alturas interiores"
+      },
+      {
+        "src": "laminas/page-66.jpg",
+        "alt": "Superficies útiles en baños"
+      },
+      {
+        "src": "laminas/page-67.jpg",
+        "alt": "Superficies útiles en cocinas"
+      },
+      {
+        "src": "laminas/page-68.jpg",
+        "alt": "Interfonos"
+      },
+      {
+        "src": "laminas/page-69.jpg",
+        "alt": "Elevadores"
+      },
+      {
+        "src": "laminas/page-70.jpg",
+        "alt": "Generalidades de accesibilidad"
+      },
+      {
+        "src": "laminas/page-71.jpg",
+        "alt": "Ruta accesible"
+      },
+      {
+        "src": "laminas/page-72.jpg",
+        "alt": "Circulaciones accesibles"
+      },
+      {
+        "src": "laminas/page-73.jpg",
+        "alt": "Puertas y maniobras"
+      },
+      {
+        "src": "laminas/page-74.jpg",
+        "alt": "Puerta de baño"
+      },
+      {
+        "src": "laminas/page-75.jpg",
+        "alt": "Espacio para el lavabo"
+      },
+      {
+        "src": "laminas/page-76.jpg",
+        "alt": "Segunda ficha: inodoro y regadera accesibles"
+      }
+    ],
+    "focus": "elevadores"
+  },
+  {
+    "id": "reticula",
+    "label": "3.1 Retícula y centroide",
+    "title": "Una retícula, un punto de referencia",
+    "ref": "PRE-09 / PRE-10",
+    "text": "Compara la modulación del terreno con los trazos que sitúan su centroide. El punto permanece en el mismo lugar al cambiar de vista.",
+    "side": "right",
+    "camera": [
+      5,
+      217,
+      58
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono",
+      "centroide",
+      "reticula",
+      "trazos_reguladores"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-21.jpg",
+        "alt": "Retícula ortogonal sobre el predio"
+      },
+      {
+        "src": "laminas/page-22.jpg",
+        "alt": "Centroide y trazos reguladores"
+      }
+    ],
+    "focus": "reticula",
+    "layers": [
+      {
+        "node": "reticula",
+        "label": "Retícula",
+        "description": "Catorce ejes en una dirección y diez en la otra, separados cada 10 m. El punto señala el centroide sobre esa trama."
+      },
+      {
+        "node": "trazos_reguladores",
+        "label": "Construcción del centroide",
+        "description": "Sin la cuadrícula se distinguen los trazos que relacionan los vértices y los bordes del predio con el punto de referencia."
+      }
+    ]
+  },
+  {
+    "id": "concepto",
+    "label": "3.2 Concepto",
+    "title": "El origen de la forma",
+    "ref": "PRE-11 / PRE-12",
+    "text": "La pantera negra y la estructura de la UAM Xochimilco inspiran el encuentro entre lo orgánico y lo moderno. VM Houses sirve como referente de vivienda colectiva; el proyecto busca aprovechar la luz natural y la ventilación cruzada.",
+    "side": "left",
+    "camera": [
+      142,
+      150,
+      180
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-23.jpg",
+        "alt": "Pantera, UAM, organicidad y referente VM Houses"
+      },
+      {
+        "src": "laminas/page-25.jpg",
+        "alt": "Intenciones de diseño, funcionalidad y simbolismo"
+      }
+    ]
+  },
+  {
+    "id": "volumetria",
+    "label": "3.3 Volumetría",
+    "title": "De la retícula a los volúmenes",
+    "ref": "PRE-11-A / PRE-13",
+    "text": "La composición crece por niveles a partir de la retícula. Al levantar los volúmenes se distingue dónde se concentra la edificación y dónde queda espacio abierto. Las masas representan el anteproyecto, no un edificio construido.",
+    "side": "right",
+    "camera": [
+      115,
+      86,
+      157
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "reticula",
+      "poligono"
+    ],
+    "isolate": [
+      "edificio",
+      "reticula",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-24.jpg",
+        "alt": "Estudio inicial de la volumetría"
+      },
+      {
+        "src": "laminas/page-27.jpg",
+        "alt": "Desarrollo volumétrico del conjunto"
+      }
+    ],
+    "focus": "edificio",
+    "effect": "growth"
+  },
+  {
+    "id": "programa",
+    "label": "4.1 Programa arquitectónico",
+    "title": "Vivir, estudiar y compartir",
+    "ref": "PRE-08",
+    "text": "La biblioteca, el comedor y las áreas de estudio complementan la vivienda. El programa reserva 200 m² para biblioteca y 125 m² para estudio; en la residencia, la cocina y el comedor comunes prolongan la vida doméstica fuera del dormitorio. Las superficies incluyen circulación.",
+    "side": "left",
+    "camera": [
+      142,
+      150,
+      180
+    ],
+    "target": [
+      0,
+      4,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-20.jpg",
+        "alt": "Programa arquitectónico, mobiliario, cantidades y superficies"
+      }
+    ],
+    "table": {
+      "headers": [
+        "Zona",
+        "Ambiente",
+        "Área"
+      ],
+      "rows": [
+        [
+          "Pública",
+          "Comedor",
+          "250 m²"
+        ],
+        [
+          "Pública",
+          "Biblioteca",
+          "200 m²"
+        ],
+        [
+          "Pública",
+          "Área de estudio",
+          "125 m²"
+        ],
+        [
+          "Vivienda",
+          "Salón de usos múltiples",
+          "250 m²"
+        ],
+        [
+          "Vivienda",
+          "Gimnasio",
+          "250 m²"
+        ],
+        [
+          "Vivienda",
+          "Cafetería",
+          "100 m²"
+        ],
+        [
+          "Vivienda",
+          "Departamento A",
+          "75 m²"
+        ],
+        [
+          "Vivienda",
+          "Departamento B o C",
+          "100 m²"
+        ],
+        [
+          "Residencia",
+          "Cocina común",
+          "20 m²"
+        ],
+        [
+          "Residencia",
+          "Comedor común",
+          "40 m²"
+        ],
+        [
+          "Residencia",
+          "Estancia común",
+          "25 m²"
+        ],
+        [
+          "Residencia",
+          "Dormitorio I / II",
+          "40 / 20 m²"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "zonificacion",
+    "label": "4.2 Zonificación",
+    "title": "Qué se ubica en cada zona",
+    "ref": "PRE-12-A · Láminas finales",
+    "text": "Las viviendas A, B y C conviven con talleres, gimnasio y cafetería. El control de acceso marca el paso hacia los ámbitos residenciales. En la azotea se proponen cubículos para estudiar.",
+    "side": "right",
+    "camera": [
+      108,
+      144,
+      129
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "zona_vivienda_A",
+      "zona_vivienda_B",
+      "zona_vivienda_C",
+      "zona_talleres",
+      "zona_amenidades",
+      "zona_comunes",
+      "control_acceso",
+      "azotea"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-26.jpg",
+        "alt": "Zonificación inicial y leyenda de usos"
+      },
+      {
+        "src": "laminas/page-97.jpg",
+        "alt": "Zonificación, retícula y jardín"
+      }
+    ],
+    "focus": "edificio"
+  },
+  {
+    "id": "niveles",
+    "label": "4.3 Niveles",
+    "title": "Cuatro plantas en relación",
+    "ref": "Láminas finales · Niveles 1 a 4",
+    "text": "La planta baja enlaza los accesos con el jardín. Encima, las viviendas y los espacios compartidos se distribuyen en tres plantas más. La separación entre niveles en esta vista permite compararlos; no representa su distancia real.",
+    "side": "left",
+    "camera": [
+      107,
+      97,
+      144
+    ],
+    "target": [
+      0,
+      11,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "nivel_1",
+      "nivel_2",
+      "nivel_3",
+      "nivel_4"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-96.jpg",
+        "alt": "Planos de los niveles 2, 3 y 4"
+      },
+      {
+        "src": "laminas/page-97.jpg",
+        "alt": "Axonometría de zonificación del conjunto"
+      }
+    ],
+    "focus": "edificio",
+    "effect": "levels"
+  },
+  {
+    "id": "jardin",
+    "label": "4.4 Jardín en planta baja",
+    "title": "El jardín reúne los recorridos",
+    "ref": "Láminas finales · Propuesta de jardín",
+    "text": "El jardín es el punto de encuentro de la planta baja. Sus senderos conectan los accesos con las áreas comunes; se estudian dos variantes para distribuir los recorridos y la superficie verde.",
+    "side": "right",
+    "camera": [
+      53,
+      101,
+      109
+    ],
+    "target": [
+      0,
+      3,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "nivel_2",
+      "nivel_3",
+      "nivel_4",
+      "azotea",
+      "nucleo_escaleras",
+      "elevadores",
+      "muros_RF60",
+      "muros_RF120"
+    ],
+    "show": [],
+    "isolate": [
+      "jardin",
+      "nivel_1",
+      "arboles"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-94.jpg",
+        "alt": "Propuesta de jardín en planta baja, variante 1"
+      },
+      {
+        "src": "laminas/page-95.jpg",
+        "alt": "Propuesta de jardín en planta baja, variante 2"
+      }
+    ],
+    "focus": "jardin"
+  },
+  {
+    "id": "prototipo-1",
+    "label": "5.1 Prototipo 1",
+    "title": "Estancia integrada",
+    "ref": "PRE-58 / PRE-59",
+    "text": "La estancia, el comedor y la cocina comparten un ambiente de 23.31 m². Las dos recámaras quedan separadas de ese espacio común: se puede cocinar o estudiar en compañía sin atravesar un dormitorio.",
+    "side": "left",
+    "camera": [
+      22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_1"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-78.jpg",
+        "alt": "Planta y cortes del prototipo 1"
+      },
+      {
+        "src": "laminas/page-79.jpg",
+        "alt": "Evaluación dimensional del prototipo 1"
+      }
+    ],
+    "focus": "prototipo_1",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Estancia, comedor y cocina",
+          "14.60 m² / 2.70 m",
+          "23.31 m² / 4.00 m",
+          "Pasa"
+        ],
+        [
+          "Circulación en cocina",
+          "0.90 m",
+          "0.90 m",
+          "Pasa"
+        ],
+        [
+          "Recámaras 1 y 2",
+          "7.29 m² / 2.70 m",
+          "20.80 m² / 4.00 m",
+          "Pasan"
+        ],
+        [
+          "Inodoro",
+          "0.91 m² / 0.70 × 1.30 m",
+          "1.89 m² / 1.80 × 1.05 m",
+          "Pasa"
+        ],
+        [
+          "Lavabo",
+          "0.91 m² / 0.70 × 1.30 m",
+          "1.44 m² / 1.20 × 1.30 m",
+          "Pasa"
+        ],
+        [
+          "Regadera",
+          "0.64 m² / 0.80 m",
+          "1.75 m² / 1.00 m",
+          "Pasa"
+        ],
+        [
+          "Vestíbulo",
+          "0.60 m",
+          "0.90 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-2",
+    "label": "5.2 Prototipo 2",
+    "title": "Casa dúplex",
+    "ref": "PRE-60 / PRE-61",
+    "text": "El dúplex reúne cocina, sala y comedor en un ambiente de 40 m². La vivienda se desarrolla en dos plantas y cuenta con tres recámaras y dos baños.",
+    "side": "right",
+    "camera": [
+      -22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_2"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-80.jpg",
+        "alt": "Planta y cortes del prototipo 2"
+      },
+      {
+        "src": "laminas/page-81.jpg",
+        "alt": "Evaluación dimensional del prototipo 2"
+      }
+    ],
+    "focus": "prototipo_2",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Cocina, sala y comedor",
+          "14.60 m² / 2.70 m",
+          "40.00 m² / 4.00 m",
+          "Pasan"
+        ],
+        [
+          "Recámaras 1 a 3",
+          "7.29 m² / 2.70 m",
+          "20.80 m² / 4.00 m de lado menor",
+          "Pasan"
+        ],
+        [
+          "Baños 1 y 2",
+          "2.73 m² / 1.30 m",
+          "5.60 m² / 1.90 m",
+          "Pasan"
+        ],
+        [
+          "Vestíbulo",
+          "0.60 m",
+          "1.00 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-3",
+    "label": "5.3 Prototipo 3",
+    "title": "Dúplex con tres recámaras",
+    "ref": "PRE-62 / PRE-63",
+    "text": "Esta variante del dúplex combina dos recámaras de 9.60 m² y una de 24.45 m². La estancia común integra sala, comedor y cocina.",
+    "side": "left",
+    "camera": [
+      22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_3"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-82.jpg",
+        "alt": "Planta y cortes del prototipo 3"
+      },
+      {
+        "src": "laminas/page-83.jpg",
+        "alt": "Evaluación dimensional del prototipo 3"
+      }
+    ],
+    "focus": "prototipo_3",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Cocina, sala y comedor",
+          "14.60 m² / 2.70 m",
+          "33.42 m² / 4.10 m",
+          "Pasan"
+        ],
+        [
+          "Recámaras 1 y 2",
+          "7.29 m² / 2.70 m",
+          "9.60 m² / 3.00 m",
+          "Pasan"
+        ],
+        [
+          "Recámara 3",
+          "7.29 m² / 2.70 m",
+          "24.45 m² / 3.00 × 8.15 m",
+          "Pasa"
+        ],
+        [
+          "Baños 1 y 2",
+          "2.73 m² / 1.30 m",
+          "5.85 m² / 1.95 m",
+          "Pasan"
+        ],
+        [
+          "Vestíbulo",
+          "0.60 m",
+          "1.00 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-4",
+    "label": "5.4 Prototipo 4",
+    "title": "Departamento compartido",
+    "ref": "PRE-64 / PRE-65",
+    "text": "Dos recámaras de 16 m² comparten cocina y baño. El vestíbulo requiere revisión: tiene 0.90 m frente a los 1.20 m de referencia.",
+    "side": "right",
+    "camera": [
+      -22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_4"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-84.jpg",
+        "alt": "Planta y cortes del prototipo 4"
+      },
+      {
+        "src": "laminas/page-85.jpg",
+        "alt": "Evaluación dimensional del prototipo 4"
+      }
+    ],
+    "focus": "prototipo_4",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Cocina",
+          "3.30 m² / 1.50 m",
+          "13.45 m² / 3.20 × 4.20 m",
+          "Pasa"
+        ],
+        [
+          "Recámaras 1 y 2",
+          "7.29 m² / 2.70 m",
+          "16.00 m² / 3.20 × 5.00 m",
+          "Pasan"
+        ],
+        [
+          "Baño",
+          "2.73 m² / 1.30 m",
+          "8.40 m² / 2.00 × 4.20 m",
+          "Pasa"
+        ],
+        [
+          "Vestíbulo",
+          "1.20 m",
+          "0.90 m",
+          "Por verificar"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-5",
+    "label": "5.5 Prototipo 5",
+    "title": "Dos recámaras y una cocina común",
+    "ref": "PRE-66 / PRE-67",
+    "text": "Dos recámaras comparten una cocina de 11.20 m². Su lado menor es suficiente, pero faltan 3.40 m² para alcanzar los 14.60 m² de referencia.",
+    "side": "left",
+    "camera": [
+      22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_5"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-86.jpg",
+        "alt": "Planta y cortes del prototipo 5"
+      },
+      {
+        "src": "laminas/page-87.jpg",
+        "alt": "Evaluación dimensional del prototipo 5"
+      }
+    ],
+    "focus": "prototipo_5",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Cocina",
+          "14.60 m² / 2.70 m",
+          "11.20 m² / 4.00 × 2.80 m",
+          "No pasa en área"
+        ],
+        [
+          "Recámaras 1 y 2",
+          "7.29 m² / 2.70 m",
+          "20.80 m² / 4.00 m",
+          "Pasan"
+        ],
+        [
+          "Baño",
+          "2.73 m² / 0.70 × 1.30 m",
+          "6.40 m² / 4.00 × 1.60 m",
+          "Pasa"
+        ],
+        [
+          "Almacenamiento",
+          "0.64 m² / 0.80 m",
+          "1.75 m² / 1.00 m",
+          "Pasa"
+        ],
+        [
+          "Vestíbulo",
+          "0.60 m",
+          "0.90 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-6",
+    "label": "5.6 Prototipo 6",
+    "title": "Una recámara de 19 m²",
+    "ref": "PRE-68 / PRE-69",
+    "text": "La recámara dispone de 19.20 m² y el baño de 6.40 m². El paso más estrecho del vestíbulo queda en 0.60 m, justo en el mínimo empleado para esta variante.",
+    "side": "right",
+    "camera": [
+      -22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_6"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-88.jpg",
+        "alt": "Planta y cortes del prototipo 6"
+      },
+      {
+        "src": "laminas/page-89.jpg",
+        "alt": "Evaluación dimensional del prototipo 6"
+      }
+    ],
+    "focus": "prototipo_6",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Recámara",
+          "7.29 m² / 2.70 m",
+          "19.20 m² / 4.00 × 4.80 m",
+          "Pasa"
+        ],
+        [
+          "Baño",
+          "2.73 m² / 0.70 × 1.30 m",
+          "6.40 m² / 1.80 × 2.80 m",
+          "Pasa"
+        ],
+        [
+          "Vestíbulo",
+          "0.60 m",
+          "0.60 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-7",
+    "label": "5.7 Prototipo 7",
+    "title": "Habitación compacta",
+    "ref": "PRE-70",
+    "text": "Una recámara de 2.70 × 3.00 m ofrece 8.10 m². Su lado más corto coincide con la dimensión mínima de referencia; el vestíbulo dispone de un paso de 0.90 m.",
+    "side": "left",
+    "camera": [
+      22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_7"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-90.jpg",
+        "alt": "Planta, corte y evaluación dimensional del prototipo 7"
+      }
+    ],
+    "focus": "prototipo_7",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Recámara",
+          "7.29 m² / 2.70 m",
+          "8.10 m² / 2.70 × 3.00 m",
+          "Pasa"
+        ],
+        [
+          "Baño",
+          "2.73 m² / 0.70 × 1.30 m",
+          "6.40 m² / 1.75 × 2.90 m",
+          "Pasa"
+        ],
+        [
+          "Vestíbulo",
+          "0.60 m",
+          "0.90 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "prototipo-8",
+    "label": "5.8 Prototipo 8",
+    "title": "Habitación adaptada",
+    "ref": "PRE-71 / PRE-72",
+    "text": "La habitación adaptada reserva 15.40 m² para la recámara y un vestíbulo de 2.15 m para maniobrar. Estas dimensiones deben revisarse junto con la continuidad de la ruta accesible desde el exterior.",
+    "side": "right",
+    "camera": [
+      -22,
+      17,
+      26
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [],
+    "isolate": [
+      "prototipo_8"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-91.jpg",
+        "alt": "Planta y cortes del prototipo 8"
+      },
+      {
+        "src": "laminas/page-92.jpg",
+        "alt": "Evaluación dimensional del prototipo 8"
+      }
+    ],
+    "focus": "prototipo_8",
+    "table": {
+      "headers": [
+        "Espacio",
+        "Mínimo de referencia",
+        "Prototipo",
+        "Resultado"
+      ],
+      "rows": [
+        [
+          "Recámara",
+          "7.29 m² / espacio de maniobra",
+          "15.40 m² / 3.50 × 4.40 m",
+          "Pasa"
+        ],
+        [
+          "Baño",
+          "2.73 m² / espacio de maniobra",
+          "9.675 m² / 2.15 × 4.50 m",
+          "Pasa"
+        ],
+        [
+          "Vestíbulo",
+          "0.85 m",
+          "2.15 m",
+          "Pasa"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "usuario",
+    "label": "6.1 Justificación y usuario",
+    "title": "Vivienda cerca de la universidad",
+    "ref": "PRE-15 / PRE-16 / PRE-17",
+    "text": "El estudio toma como referencia una matrícula de 15 a 17 mil estudiantes en la UAM Xochimilco. La propuesta se dirige a jóvenes de 18 a 25 años, en especial a quienes vienen de otras regiones o zonas alejadas y necesitan espacios de estudio individual y grupal.",
+    "side": "right",
+    "camera": [
+      60,
+      215,
+      160
+    ],
+    "target": [
+      0,
+      0,
+      -10
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "contexto",
+      "calles",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-31.jpg",
+        "alt": "Justificación y contexto del estudio de mercado"
+      },
+      {
+        "src": "laminas/page-32.jpg",
+        "alt": "Ubicación del proyecto"
+      },
+      {
+        "src": "laminas/page-33.jpg",
+        "alt": "Perfil del usuario estudiante"
+      }
+    ]
+  },
+  {
+    "id": "oferta-analoga",
+    "label": "6.2 Oferta análoga",
+    "title": "Ocho referencias de alquiler",
+    "ref": "PRE-18 a PRE-23",
+    "text": "Ocho alojamientos sirven de comparación: desde casas estudiantiles con servicios compartidos hasta departamentos completos. Las rentas corresponden a la muestra del estudio, no a ofertas actuales.",
+    "side": "left",
+    "camera": [
+      20,
+      346,
+      143
+    ],
+    "target": [
+      0,
+      0,
+      -21
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [
+      "contexto",
+      "calles",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-34.jpg",
+        "alt": "Fichas y mapas de oferta análoga"
+      },
+      {
+        "src": "laminas/page-35.jpg",
+        "alt": "Fichas y mapas de oferta análoga"
+      },
+      {
+        "src": "laminas/page-36.jpg",
+        "alt": "Fichas y mapas de oferta análoga"
+      },
+      {
+        "src": "laminas/page-37.jpg",
+        "alt": "Fichas y mapas de oferta análoga"
+      },
+      {
+        "src": "laminas/page-38.jpg",
+        "alt": "Fichas y mapas de oferta análoga"
+      },
+      {
+        "src": "laminas/page-39.jpg",
+        "alt": "Fichas y mapas de oferta análoga"
+      }
+    ],
+    "table": {
+      "headers": [
+        "Referencia",
+        "Renta mensual de la muestra"
+      ],
+      "rows": [
+        [
+          "Residencia Tu Casa México",
+          "$4,000–$5,000 MXN"
+        ],
+        [
+          "Departamento Tlalpan",
+          "$11,000 MXN"
+        ],
+        [
+          "Departamento Las Bombas",
+          "$4,900 MXN"
+        ],
+        [
+          "Residencia Terraza Coapa",
+          "$4,000 MXN"
+        ],
+        [
+          "Casa Estudiantil",
+          "$3,500 MXN"
+        ],
+        [
+          "Culhuacán IX",
+          "$5,500–$10,500 MXN"
+        ],
+        [
+          "Hueso–Periférico",
+          "$3,500 MXN"
+        ],
+        [
+          "Villa Quietud",
+          "$5,500 MXN"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "viabilidad",
+    "label": "6.3 Costos y pro forma",
+    "title": "Una estimación por verificar",
+    "ref": "PRE-24 / PRE-25 · Estudio preliminar",
+    "text": "Los ingresos estimados son brutos: todavía no se han descontado los gastos. El costo de construcción parece calculado sobre el desplante y no sobre los 27,250.06 m² de superficie construida considerados. Esa diferencia debe resolverse antes de estimar la rentabilidad.",
+    "side": "right",
+    "camera": [
+      20,
+      346,
+      143
+    ],
+    "target": [
+      0,
+      0,
+      -21
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [
+      "contexto",
+      "calles",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-40.jpg",
+        "alt": "Comparativa de rentas por metro cuadrado"
+      },
+      {
+        "src": "laminas/page-41.jpg",
+        "alt": "Costo de construcción y pro forma de ingresos"
+      }
+    ],
+    "table": {
+      "headers": [
+        "Indicador",
+        "Estimación preliminar"
+      ],
+      "rows": [
+        [
+          "Renta media de la muestra",
+          "$247.04 MXN/m²"
+        ],
+        [
+          "Ingreso mensual bruto estimado",
+          "$645,800 MXN"
+        ],
+        [
+          "Costo unitario de construcción",
+          "$18,500 MXN/m²"
+        ],
+        [
+          "Costo de construcción reportado",
+          "$126,031,528 MXN"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "anexo",
+    "label": "7. Referentes de diseño",
+    "title": "De los referentes a las dimensiones",
+    "ref": "PRE-26 a PRE-35",
+    "text": "Los ejemplos de vivienda estudiantil en Santo Domingo, los esquemas de mobiliario y el estudio de VM Houses permiten comparar cómo se distribuyen áreas, circulaciones y espacios de uso compartido.",
+    "side": "left",
+    "camera": [
+      20,
+      346,
+      143
+    ],
+    "target": [
+      0,
+      0,
+      -21
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [
+      "contexto",
+      "calles",
+      "poligono"
+    ],
+    "isolate": [],
+    "images": [
+      {
+        "src": "laminas/page-43.jpg",
+        "alt": "Departamento tipo A en Santo Domingo"
+      },
+      {
+        "src": "laminas/page-44.jpg",
+        "alt": "Departamento tipo B en Santo Domingo"
+      },
+      {
+        "src": "laminas/page-45.jpg",
+        "alt": "Departamento tipo C en Santo Domingo"
+      },
+      {
+        "src": "laminas/page-46.jpg",
+        "alt": "Estudio de áreas y mobiliario"
+      },
+      {
+        "src": "laminas/page-47.jpg",
+        "alt": "Estudio de áreas y mobiliario"
+      },
+      {
+        "src": "laminas/page-48.jpg",
+        "alt": "Estudio de áreas de baño"
+      },
+      {
+        "src": "laminas/page-49.jpg",
+        "alt": "VM Houses: estudio de áreas I"
+      },
+      {
+        "src": "laminas/page-50.jpg",
+        "alt": "VM Houses: estudio de áreas II"
+      },
+      {
+        "src": "laminas/page-51.jpg",
+        "alt": "VM Houses: áreas por nivel"
+      },
+      {
+        "src": "laminas/page-52.jpg",
+        "alt": "Estudio final de áreas"
+      }
+    ]
+  },
+  {
+    "id": "recorrido-libre",
+    "label": "8. Recorrido libre",
+    "title": "Explora la maqueta",
+    "ref": "Modo libre",
+    "text": "Gira el conjunto, acerca la vista o selecciona un elemento para destacarlo. El edificio se representa con volúmenes de estudio. Las casas y copas de los árboles reproducen de forma aproximada el carácter del barrio, no un levantamiento de cada predio.",
+    "side": "right",
+    "camera": [
+      134,
+      126,
+      182
+    ],
+    "target": [
+      0,
+      5,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio",
+      "terreno",
+      "contexto",
+      "calles"
+    ],
+    "isolate": [],
+    "images": [],
+    "effect": "free"
+  }
+]

@@ -1,0 +1,42 @@
+{
+  "source": "RETICULA (2).dwg, layer VERTICES (first copy)",
+  "units": "m",
+  "areaM2": 13624.82,
+  "perimeterM": 495.03,
+  "verticesLocalXY": [
+    [
+      891.02,
+      -630.79
+    ],
+    [
+      891.02,
+      -681.42
+    ],
+    [
+      915.42,
+      -681.42
+    ],
+    [
+      915.1,
+      -735.44
+    ],
+    [
+      1033.4,
+      -735.44
+    ],
+    [
+      1034.04,
+      -630.78
+    ]
+  ],
+  "reference": {
+    "latLon": "19°18'37.7\"N 99°06'06.6\"W",
+    "utm14N": [
+      489302.1,
+      2135184.2
+    ],
+    "address": "Tercer Rtno. E. Vargas, Coapa, Culhuacan CTM IX B, Coyoacán, 04909 Ciudad de México, CDMX"
+  },
+  "rotationAboutZDeg": -4.05,
+  "rotationSource": "North-up satellite imagery alignment; see modelo/README.md. Not a cadastral bearing."
+}

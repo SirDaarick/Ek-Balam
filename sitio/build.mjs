@@ -1,0 +1,17 @@
+import "./check.mjs";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
+
+// Keep the same public URLs as the local preview, without deploying a server.
+const site = new URL("./", import.meta.url);
+const out = new URL("../dist/", site);
+const sections = JSON.parse((await readFile(new URL("sections.json", site), "utf8")).trimStart());
+const files = new Set([
+  "index.html", "story.js", "viewer.js", "study.css", "sections.json",
+  ...sections.flatMap(section => (section.images ?? []).map(image => image.src)),
+]);
+for (const file of [...files, "modelo/maqueta.glb"]) {
+  const target = new URL(file, out);
+  await mkdir(new URL(".", target), { recursive: true });
+  await copyFile(new URL(file === "modelo/maqueta.glb" ? "../" + file : file, site), target);
+}
+console.log("Static site ready in dist, including the 3D model.");

@@ -1,0 +1,560 @@
+import * as THREE from "three";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const categories = {
+  terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
+  arboles: "Árboles", jardin: "Jardín", ruta_accesible: "Ruta accesible",
+  edificio: "Edificio", nivel_1: "Nivel 1", nivel_2: "Nivel 2", nivel_3: "Nivel 3",
+  nivel_4: "Nivel 4", azotea: "Azotea", nucleo_escaleras: "Escaleras", elevadores: "Elevadores",
+  muros_RF60: "Muros RF60", muros_RF120: "Muros RF120",
+  zona_vivienda_A: "Vivienda A", zona_vivienda_B: "Vivienda B", zona_vivienda_C: "Vivienda C",
+  zona_talleres: "Talleres", zona_amenidades: "Amenidades", zona_comunes: "Espacios comunes",
+  control_acceso: "Control de acceso",
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`prototipo_${i + 1}`, `Prototipo ${i + 1}`])),
+};
+const levels = ["nivel_1", "nivel_2", "nivel_3", "nivel_4", "azotea"];
+const spanningParts = ["nucleo_escaleras", "elevadores", "muros_RF60", "muros_RF120"];
+const surfaceNames = ["terreno", "contexto", "envolvente_normativa", "plano_virtual"];
+const markNames = ["calles", "poligono", "reticula", "trazos_reguladores", "centroide", "sol", "vientos", "ruta_accesible"];
+const palette = {
+  surface: [0xe0e5ea, 0x9ac4e7],
+  solid: [0xbdc5cf, 0x2776bb],
+  mark: [0x8291a3, 0x1760a0],
+  ghost: [0x9ba7b4, 0x9ba7b4],
+};
+const zoneColors = {
+  zona_vivienda_A: 0x75b6e4, zona_vivienda_B: 0x2776bb, zona_vivienda_C: 0x153c82,
+  zona_talleres: 0x258fa9, zona_amenidades: 0x006e8f, zona_comunes: 0x4465aa,
+  control_acceso: 0x00295b, azotea: 0x91acc8,
+};
+const zoneNames = Object.keys(zoneColors);
+const hasAny = (names, keys) => keys?.some(key => names.has(key));
+
+export async function start(sections) {
+  const canvas = document.querySelector("canvas");
+  const caption = document.querySelector("#scene-caption");
+  const freeTools = document.querySelector("#free-tools");
+  const isolate = document.querySelector("#isolate");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true });
+  gl.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xffffff);
+  const sky = new THREE.HemisphereLight(0xffffff, 0xabb4c1, 1.5);
+  scene.add(sky);
+  const key = new THREE.DirectionalLight(0xffffff, 2);
+  key.position.set(-100, 200, 115);
+  scene.add(key);
+
+  const decoder = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
+  let model;
+  try {
+    ({ scene: model } = await new GLTFLoader().setDRACOLoader(decoder).loadAsync(new URL("../modelo/maqueta.glb", import.meta.url).href));
+  } finally {
+    decoder.dispose();
+  }
+  scene.add(model);
+  model.updateMatrixWorld(true);
+
+  const named = new Map();
+  const renderables = [];
+  model.traverse(object => {
+    if (object.name && !named.has(object.name)) named.set(object.name, object);
+    if (!object.isMesh && !object.isLine && !object.isPoints) return;
+    const names = new Set();
+    for (let node = object; node; node = node.parent) names.add(node.name);
+    const role = hasAny(names, markNames) ? "mark" : hasAny(names, surfaceNames) ? "surface" : "solid";
+    renderables.push({ object, names, role, sourceMaterial: object.material, zone: zoneNames.find(name => names.has(name)) });
+  });
+
+  const bounds = name => new THREE.Box3().setFromObject(named.get(name) ?? model);
+  const siteBounds = bounds("terreno");
+  const modelSize = bounds().getSize(new THREE.Vector3()).length();
+  const floorGap = bounds("edificio").getSize(new THREE.Vector3()).y * 0.58;
+  const floors = levels.flatMap((name, step) => {
+    const node = named.get(name);
+    if (!node) return [];
+    const delta = node.parent.worldToLocal(new THREE.Vector3(0, floorGap * step, 0))
+      .sub(node.parent.worldToLocal(new THREE.Vector3()));
+    return [{ node, origin: node.position.clone(), delta }];
+  });
+  const topo = sections.find(s=>s.profiles);
+  const relief=named.get("estudio_relieve");
+  const reliefSurface=named.get("superficie_interpolada");
+  const reliefMargin=named.get("margen_sin_cota");
+  // Mesh-space Y is always metres; exaggeration only scales the study parent.
+  function terrainMaterial(side) {
+    const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide});
+    mat.customProgramCacheKey=()=>side?"relief-ruler":"relief-height";
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader="varying float terrainHeight;\n"+shader.vertexShader.replace(
+        "#include <begin_vertex>","#include <begin_vertex>\n terrainHeight=position.y;");
+      const ramp=side
+        ? "vec3 tint=mix(vec3(.46,.54,.55),vec3(.20,.31,.33),depth); float edge=abs(fract(terrainHeight+.5)-.5); float width=max(fwidth(terrainHeight),.012); tint*=mix(.54,1.,smoothstep(.01,.01+width,edge));"
+        : "vec3 tint=mix(vec3(.76,.83,.62),vec3(.15,.44,.49),depth);";
+      shader.fragmentShader="varying float terrainHeight;\n"+shader.fragmentShader.replace(
+        "#include <color_fragment>","#include <color_fragment>\n float depth=clamp(-terrainHeight/5.,0.,1.); "+ramp+" diffuseColor.rgb*=tint;");
+    };
+    return mat;
+  }
+  const reliefMats={superficie_interpolada:terrainMaterial(false),base_del_relieve:terrainMaterial(true),
+    margen_sin_cota:new THREE.MeshStandardMaterial({color:0xc6c8c8,roughness:1,side:THREE.DoubleSide})};
+  let verticalScale=4, inspected=null;
+  const heightPin=document.createElement("span");heightPin.className="height-pin";heightPin.hidden=true;document.body.append(heightPin);
+  const cuts = (topo?.profiles || []).flatMap((profile,i)=>{
+    const object=named.get(profile.node);
+    if(!object)return [];
+    const box=new THREE.Box3().setFromObject(object);
+    const anchor=box.getCenter(new THREE.Vector3());
+    // Label the two axes away from their intersection.
+    if(i===0)anchor.z=THREE.MathUtils.lerp(box.min.z,box.max.z,.20);
+    else anchor.x=THREE.MathUtils.lerp(box.min.x,box.max.x,.79);
+    // Anchor the label to an actual vertex of the draped section.
+    const goal=anchor.clone(), vertex=new THREE.Vector3();let closest=Infinity;
+    object.traverse(o=>{
+      const pos=o.geometry?.attributes.position;if(!pos)return;
+      for(let j=0;j<pos.count;j++){
+        vertex.fromBufferAttribute(pos,j).applyMatrix4(o.matrixWorld);
+        const d=(vertex.x-goal.x)**2+(vertex.z-goal.z)**2;
+        if(d<closest){closest=d;anchor.copy(vertex);}
+      }
+    });
+    const button=document.createElement("button");button.type="button";button.className="cut-pin";button.hidden=true;
+    button.textContent=profile.label;button.style.setProperty("--choice-color",profile.color);button.setAttribute("aria-label","Ver corte "+profile.label);
+    button.onclick=()=>selectCut(profile.node);document.body.append(button);
+    return [{...profile,object,anchor,button}];
+  });
+  const centroidPin=document.createElement("span");centroidPin.className="centroid-pin";centroidPin.textContent="Centroide";centroidPin.hidden=true;document.body.append(centroidPin);
+  const centroidAnchor=named.has("centroide") ? bounds("centroide").getCenter(new THREE.Vector3()) : null;
+  const contourLabels=[];
+  named.get("curvas_nivel")?.traverse(object=>{
+    const elevation=object.userData.relative_elevation_m;
+    const vertices=object.geometry?.getAttribute("position");
+    if(!vertices || !Number.isFinite(elevation))return;
+    const label=document.createElement("span");label.className="contour-label";label.hidden=true;
+    label.textContent=(elevation<0?"−"+Math.abs(elevation):"0")+" m";
+    const box=new THREE.Box3().setFromObject(object), targetZ=THREE.MathUtils.lerp(box.min.z,box.max.z,.69);
+    let anchor,nearest=Infinity;
+    for(let i=0;i<vertices.count;i++){
+      const vertex=new THREE.Vector3().fromBufferAttribute(vertices,i).applyMatrix4(object.matrixWorld);
+      const delta=Math.abs(vertex.z-targetZ);if(delta<nearest){nearest=delta;anchor=vertex;}
+    }
+    document.body.append(label);contourLabels.push({label,anchor,elevation});
+  });
+  const projected=new THREE.Vector3();
+  function placePin(pin,anchor,show,scale=1){
+    if(!show || !anchor){pin.hidden=true;return;}
+    projected.copy(anchor);projected.y*=scale;projected.project(camera);
+    pin.hidden=Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
+    if(!pin.hidden){pin.style.left=(projected.x+1)*viewport.width/2+"px";pin.style.top=(1-projected.y)*viewport.height/2+"px";}
+  }
+  function selectCut(node){
+    document.querySelector("#poligonal .study-choices button[data-node='"+node+"']")?.click();
+  }
+  const available = Object.entries(categories).filter(([name]) => renderables.some(({ names }) => names.has(name)));
+  if (isolate) isolate.replaceChildren(new Option("Toda la maqueta", ""), ...available.map(([name, label]) => new Option(label, name)));
+  const picks = new Map(renderables.flatMap(({ object, names }) => {
+    const category = [...names].find(name => Object.hasOwn(categories, name));
+    return category ? [[object, category]] : [];
+  }));
+
+  const styles = new Map();
+  function materialFor(object, role, highlighted, zone, district, sourceMaterial, ink) {
+    const type = object.isMesh ? "mesh" : object.isLine ? "line" : "points";
+    const leaf = /^(?:Site foliage|District (?:foliage|crown))$/.test(sourceMaterial?.name);
+    const original = role !== "ghost" && (leaf || (!highlighted && sourceMaterial?.name.startsWith("District ")));
+    const color = ink ?? (original ? sourceMaterial.color.getHex() : (zoneColors[zone] ?? (highlighted && current.id === "portada" ? 0x8aaac4 : palette[role][Number(highlighted)])));
+    const opacity = ink ? 1 : zone === "azotea" ? 0.34 : role === "ghost" ? 0.13 : 1;
+    const key = `${type}:${color}:${opacity}:${district}`;
+    if (!styles.has(key)) {
+      const transparent = opacity < 1;
+      const props = { color, transparent, opacity, depthWrite: !transparent };
+      const material = type === "mesh"
+        ? new THREE.MeshStandardMaterial({ ...props, side: THREE.DoubleSide, roughness: 0.95, forceSinglePass: transparent })
+        : type === "line" ? new THREE.LineBasicMaterial(props) : new THREE.PointsMaterial(props);
+      if (district) {
+        // Site-relative haze stays at the edge of the neighbourhood as the camera orbits.
+        material.onBeforeCompile = shader => {
+          shader.uniforms.districtOrigin = { value: new THREE.Vector2(center.x, center.z) };
+          shader.uniforms.districtSpan = { value: span };
+          shader.vertexShader = "varying vec2 districtXZ;\n" + shader.vertexShader.replace(
+            "#include <project_vertex>", "#include <project_vertex>\n districtXZ = (modelMatrix * vec4(transformed, 1.0)).xz;");
+          shader.fragmentShader = "varying vec2 districtXZ; uniform vec2 districtOrigin; uniform float districtSpan;\n" + shader.fragmentShader.replace(
+            "#include <colorspace_fragment>", `#include <colorspace_fragment>
+              vec2 radial = abs(districtXZ - districtOrigin) / districtSpan;
+              float edge = max(max(radial.x, radial.y), length(radial) * 0.82);
+              gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), smoothstep(0.56, 1.21, edge));`);
+        };
+        material.customProgramCacheKey = () => "district-edge";
+      }
+      styles.set(key, material);
+    }
+    return styles.get(key);
+  }
+
+  // Equinox, local solar time. Three world axes: +X east, +Y up, -Z north.
+  const latitude = THREE.MathUtils.degToRad(19.31047);
+  const center = siteBounds.getCenter(new THREE.Vector3());
+  const span = Math.max(siteBounds.max.x-siteBounds.min.x, siteBounds.max.z-siteBounds.min.z);
+  const solar = new THREE.Group(); scene.add(solar);
+  const sunDirection = hour => {
+    const h = (hour-12)*Math.PI/12;
+    return new THREE.Vector3(-Math.sin(h), Math.cos(latitude)*Math.cos(h), Math.sin(latitude)*Math.cos(h));
+  };
+  const markerAt = hour => sunDirection(hour).multiplyScalar(span*.49).add(center);
+  const orbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+    Array.from({length:65},(_,i)=>markerAt(8+i/8))), new THREE.LineBasicMaterial({color:0xe4af52}));
+  const solarMarker = new THREE.Mesh(new THREE.SphereGeometry(span*.032,24,16),new THREE.MeshBasicMaterial({color:0xffaf23}));
+  solar.add(orbitLine,solarMarker);
+  const wind = [];
+  for(let i=0;i<6;i++){
+    const sign=i<3?1:-1, x=(i<3?.33:-.4)*span+(i%3-1)*span*.065;
+    const curve=new THREE.CatmullRomCurve3([0,.25,.5,.75,1].map(t=>new THREE.Vector3(
+      center.x+x+Math.sin(t*Math.PI*2+i*.2)*span*.023+(sign<0?t*span*.12:0),
+      siteBounds.max.y+5+2*Math.sin(t*Math.PI),center.z+sign*(-.35+t*.44)*span)));
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(36)),new THREE.LineBasicMaterial({color:0x438bbc}));
+    const arrow=new THREE.ArrowHelper(curve.getTangent(0),curve.getPoint(0),span*.076,0x126894,span*.04,span*.025);
+    solar.add(line,arrow);wind.push({curve,arrow});
+  }
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
+  ground.rotation.x=-Math.PI/2;ground.position.set(center.x,siteBounds.min.y-.05,center.z);
+  ground.receiveShadow=true;solar.add(ground);
+  gl.shadowMap.type=THREE.PCFSoftShadowMap;
+  key.shadow.mapSize.set(2048,2048);
+  Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
+  key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.13;key.shadow.bias=-.00015;
+  scene.add(key.target);let manualHour=null;
+  const panel=document.querySelector("#analisis-sitio .panel");
+  const clock=document.createElement("label");clock.className="sun-clock";
+  const readout=document.createElement("span"),slider=document.createElement("input"),play=document.createElement("button");
+  slider.type="range";slider.min="8";slider.max="16";slider.step=".05";slider.setAttribute("aria-label","Hora solar local en el equinoccio");
+  play.type="button";play.textContent="Pausar";clock.append(readout,slider);panel?.append(clock,play);
+  slider.oninput=()=>{manualHour=Number(slider.value);play.textContent="Reanudar";queueDraw();};
+  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=Math.acos(THREE.MathUtils.clamp((12-manualHour)/4,-1,1))*10;manualHour=null;play.textContent="Pausar";}queueDraw();};
+  const camera = new THREE.PerspectiveCamera(42, 1, Math.max(0.05, modelSize / 7000), Math.max(1600, modelSize * 8));
+  camera.position.set(1, 1, 1);
+  const aim = new THREE.Vector3();
+  const frame = { x: 0, y: 0, zoom: 1 };
+  const probe = camera.clone();
+  const corner = new THREE.Vector3();
+  const controls = new OrbitControls(camera, canvas);
+  controls.enabled = false;
+  controls.enableDamping = true;
+  controls.minDistance = camera.near * 6;
+  controls.maxDistance = camera.far * 0.6;
+
+  let current, motion, frameTween, planned, viewport, pending = 0, lastTime = 0, elapsed = 0;
+  const up = new THREE.Vector3(0, 1, 0);
+  const orbit = new THREE.Vector3();
+  const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
+  let manualView = false;
+  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible));
+  controls.addEventListener("change", queueDraw);
+  controls.addEventListener("start", () => { manualView = true; });
+  // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
+  canvas.addEventListener("wheel", event => {
+    if (mode() !== "free" && !event.ctrlKey) event.stopImmediatePropagation();
+  }, { capture: true, passive: true });
+  const viewTools = document.querySelector("#view-tools");
+  function zoomBy(scale) {
+    if (!controls.enabled) return;
+    manualView = true;
+    orbit.copy(camera.position).sub(controls.target);
+    const distance = THREE.MathUtils.clamp(orbit.length() * scale, controls.minDistance, controls.maxDistance);
+    camera.position.copy(controls.target).add(orbit.setLength(distance));
+    controls.update(); queueDraw();
+  }
+  document.querySelector("#zoom-in").onclick = () => zoomBy(0.8);
+  document.querySelector("#zoom-out").onclick = () => zoomBy(1.25);
+  document.querySelector("#view-reset").onclick = () => {
+    if (!controls.enabled) return;
+    manualView = false;
+    camera.position.copy(planned.position);
+    controls.target.copy(planned.target);
+    controls.update(); queueDraw();
+  };
+  if(relief && topo){
+    const group=document.createElement("div");group.className="relief-tools";
+    const side=document.createElement("button");side.type="button";side.textContent="Ver de lado";
+    const label=document.createElement("label"),check=document.createElement("input");
+    check.type="checkbox";check.checked=true;label.append(check," Ampliar altura ×4");
+    const readout=document.createElement("output");readout.setAttribute("aria-live","polite");
+    readout.textContent="Las cotas se expresan en metros respecto al nivel 0.";
+    group.append(side,label,readout);
+    document.querySelector("#poligonal .study-choices")?.before(group);
+    side.onclick=()=>{
+      if(!current?.profiles || !planned)return;
+      const distance=controls.enabled ? camera.position.distanceTo(controls.target) : planned.position.distanceTo(planned.target);
+      motion?.kill();frameTween?.kill();controls.target.copy(planned.target);aim.copy(planned.target);
+      camera.position.set(.04,.13,1).setLength(distance).add(aim);enableControls();
+    };
+    check.onchange=()=>{
+      verticalScale=check.checked?4:1;
+      if(current?.profiles){
+        const old=relief.scale.y;relief.scale.y=verticalScale;
+        const dy=planned.target.y*(verticalScale/old-1);
+        motion?.kill();planned.target.y+=dy;planned.position.y+=dy;planned.bounds=bounds("estudio_relieve");
+        aim.y+=dy;controls.target.y+=dy;camera.position.y+=dy;enableControls();queueDraw();
+      }
+    };
+  }
+  function queueDraw() {
+    if (!pending) pending = requestAnimationFrame(draw);
+  }
+
+  function draw(time) {
+    pending = 0;
+    if (!viewport) return;
+    const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+    lastTime = time;
+    elapsed += dt;
+    if (mode() === "orbit" && moving() && !motion?.isActive()) {
+      orbit.copy(camera.position).sub(aim).applyAxisAngle(up, dt * 0.105);
+      camera.position.copy(aim).add(orbit);
+    }
+    if (solar.visible) {
+      const hour=manualHour??(reduced.matches?12:12-4*Math.cos(elapsed/10));
+      const direction=sunDirection(hour);
+      solarMarker.position.copy(markerAt(hour));key.position.copy(center).addScaledVector(direction,span*2);
+      key.target.position.copy(center);key.color.setHSL(.105,.15+.42*(1-direction.y),.88);
+      key.intensity=1.7+direction.y*.65;slider.value=hour;
+      const mins=Math.round(hour*60), label="Equinoccio · hora solar "+Math.floor(mins/60)+":"+String(mins%60).padStart(2,"0");
+      if(readout.textContent!==label)readout.textContent=label;
+      wind.forEach(({curve,arrow},i)=>{const t=reduced.matches?.55:(elapsed*.19+i*.24)%1;arrow.position.copy(curve.getPoint(t));arrow.setDirection(curve.getTangent(t));});
+    }
+
+    const { width, height } = viewport;
+    camera.zoom = frame.zoom;
+    camera.setViewOffset(width, height, width * frame.x, height * frame.y, width, height);
+    if (controls.enabled) controls.update();
+    else camera.lookAt(aim);
+    gl.render(scene, camera);
+    for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
+    placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
+    placePin(centroidPin,centroidAnchor,Boolean(current.layers));
+    for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
+    if (moving()) queueDraw();
+  }
+
+  function setFrame(animate) {
+    const { width, height } = viewport;
+    const compact = width <= 760;
+    const panel = document.getElementById(current.id)?.querySelector(".panel")?.getBoundingClientRect();
+    const rail = document.querySelector(".rail")?.getBoundingClientRect().right ?? 0;
+    const left = !compact && panel && current.side !== "right" ? panel.right + 18 : rail + 10;
+    const right = !compact && panel && current.side === "right" ? panel.left - 18 : width - 16;
+    const x = 0.5 - (left + right) / (2 * width);
+    const y = compact ? 0.22 : 0.02;
+    const maxX = Math.max(0.24, (right - left) / width) * 0.96;
+    const maxY = compact ? 0.36 : 0.84;
+    const aspect = width / height;
+    probe.aspect = aspect;
+    probe.position.copy(planned.position);
+    probe.lookAt(planned.target);
+    probe.updateProjectionMatrix();
+    probe.updateMatrixWorld();
+
+    // Keep the authored viewpoint; widen its lens only when the subject would cross a panel.
+    const { min, max } = planned.bounds;
+    let zoom = 1;
+    for (const px of [min.x, max.x]) for (const py of [min.y, max.y]) for (const pz of [min.z, max.z]) {
+      corner.set(px, py, pz).project(probe);
+      zoom = Math.min(zoom, maxX / Math.abs(corner.x), maxY / Math.abs(corner.y));
+    }
+    zoom = Math.max(0.12, Number.isFinite(zoom) ? zoom : 1);
+    frameTween?.kill();
+    if (animate) frameTween = window.gsap.to(frame, { x, y, zoom, duration: 0.85, ease: "power2.inOut", onUpdate: queueDraw });
+    else Object.assign(frame, { x, y, zoom });
+    queueDraw();
+  }
+
+  function styleScene() {
+    const filter = mode() === "free" ? isolate?.value : "";
+    const selected = filter ? [filter] : current.isolate;
+    const shown = filter ? [] : current.show;
+    const choice=document.querySelector("#"+current.id+" .study-choices")?.dataset.selected;
+    for(const cut of cuts)cut.button.setAttribute("aria-pressed",String(choice===cut.node));
+    for (const { object, names, role, zone, sourceMaterial } of renderables) {
+      const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
+      object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
+      const cut=cuts.find(c=>names.has(c.node));
+      const contour=names.has("curvas_nivel");
+      if(relief && (current.profiles || names.has("estudio_relieve")))object.visible=Boolean(current.profiles && names.has("estudio_relieve"));
+      else if(cut || contour)object.visible=Boolean(current.profiles);
+      if(current.layers?.some(l=>names.has(l.node)) && !names.has(choice))object.visible=false;
+      const reliefPart=Object.keys(reliefMats).find(key=>names.has(key));
+      if(reliefPart){object.material=reliefMats[reliefPart];continue;}
+      const terrainStudy=(current.profiles || current.layers) && names.has("terreno");
+      const ink=cut ? (cut.node===choice ? cut.color : "#828993") : contour ? "#476e69" :
+        terrainStudy ? "#edf1f3" : current.layers && names.has("centroide") ? "#be5b2e" : null;
+      object.material = materialFor(
+        object, selected?.length && !highlighted ? "ghost" : role, highlighted,
+        current.id === "zonificacion" && highlighted ? zone : undefined,
+        hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
+      );
+    }
+    solar.visible=mode()==="sun";
+    gl.shadowMap.enabled=key.castShadow=solar.visible;
+    for(const {object,names,role} of renderables){
+      if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;
+      object.castShadow=solar.visible&&role!=="mark"&&!names.has("terreno");
+      object.receiveShadow=solar.visible&&role!=="mark";
+    }
+    sky.intensity=solar.visible?.68:1.5;
+    play.hidden=reduced.matches;clock.hidden=!solar.visible;
+    if(!solar.visible){key.position.set(-100,200,115);key.target.position.set(0,0,0);key.color.set(0xffffff);key.intensity=2;}
+    queueDraw();
+  }
+
+  function enableControls() {
+    controls.target.copy(aim);
+    controls.enableDamping = mode() === "free" && !reduced.matches;
+    controls.enabled = true;
+    controls.update();
+    queueDraw();
+  }
+
+  function apply(section, first = false) {
+    if (!section) return;
+    if (controls.enabled) aim.copy(controls.target);
+    controls.enabled = false;
+    motion?.kill();
+    for (const { node, origin } of floors) node.position.copy(origin);
+
+    current = section;
+    inspected=null;
+    if(section.profiles){
+      const output=document.querySelector(".relief-tools output");if(output)output.textContent="Las cotas se expresan en metros respecto al nivel 0.";
+    }
+    if(relief)relief.scale.y=section.profiles ? verticalScale : 1;
+    controls.maxPolarAngle=section.profiles ? Math.PI*.497 : Math.PI;
+    manualView = false;
+    elapsed = 0;
+    lastTime = 0;
+    const effect = mode();
+    const animate = !first && !reduced.matches && Boolean(window.gsap);
+    if (isolate) isolate.value = "";
+    if (freeTools) freeTools.hidden = effect !== "free";
+    canvas.style.touchAction = effect === "free" ? "none" : "pan-y";
+    controls.enablePan = effect === "free";
+    canvas.dataset.section = section.id;
+    canvas.dataset.mode = effect;
+    if (caption) caption.textContent = section.sceneCaption ?? `${section.label} · Maqueta de estudio`;
+    styleScene();
+
+    model.updateMatrixWorld(true);
+    const subject = section.focus && named.has(section.focus) ? bounds(section.focus) : null;
+    const center = subject && !subject.isEmpty() ? subject.getCenter(new THREE.Vector3()) : new THREE.Vector3();
+    const position = new THREE.Vector3(...section.camera).add(center);
+    const target = new THREE.Vector3(...(section.target ?? section.lookAt ?? [0, 0, 0])).add(center);
+    const subjectBounds = (subject && !subject.isEmpty() ? subject : siteBounds).clone();
+    if (effect === "levels" && floors.length > 0) subjectBounds.max.y += floorGap * (levels.length - 1);
+    planned = { position, target, bounds: subjectBounds };
+    if (viewport) setFrame(animate);
+
+    if (animate) {
+      motion = window.gsap.timeline({ onUpdate: queueDraw, onComplete: enableControls });
+      const tween = { duration: 0.85, ease: "power2.inOut" };
+      motion.to(camera.position, { x: position.x, y: position.y, z: position.z, ...tween }, 0);
+      motion.to(aim, { x: target.x, y: target.y, z: target.z, ...tween }, 0);
+    } else {
+      camera.position.copy(position);
+      aim.copy(target);
+      enableControls();
+    }
+
+    if (effect === "levels") {
+      for (const { node, origin, delta } of floors) {
+        const { x, y, z } = origin.clone().add(delta);
+        if (animate) motion.to(node.position, { x, y, z, duration: 0.95, ease: "power2.inOut" }, 0);
+        else node.position.set(x, y, z);
+      }
+    } else if (effect === "growth" && animate) {
+      // Toggle renderables as well as groups: an exported level may itself be a mesh.
+      const stages = [...levels, ...spanningParts];
+      const visible = renderables.filter(({ object }) => object.visible);
+      for (const { object, names } of visible) {
+        const stage = stages.findIndex(name => names.has(name));
+        if (stage === -1) continue;
+        object.visible = false;
+        motion.set(object, { visible: true }, 0.15 + 0.23 * Math.min(stage, levels.length));
+      }
+    }
+    queueDraw();
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    viewport = { width: rect.width, height: rect.height };
+    gl.setSize(rect.width, rect.height, false);
+    setFrame(false);
+  }
+
+  const ray = new THREE.Raycaster();
+  const point = new THREE.Vector2();
+  let pointerStart;
+  canvas.addEventListener("pointerdown", event => {
+    pointerStart = (current?.profiles || (mode() === "free" && isolate)) && controls.enabled && event.isPrimary && event.button === 0
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+      : undefined;
+  });
+  function isClick(event) {
+    return pointerStart?.id === event.pointerId
+      && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) < 6;
+  }
+  canvas.addEventListener("pointermove", event => {
+    if (!isClick(event)) pointerStart = undefined;
+  });
+  canvas.addEventListener("pointercancel", () => { pointerStart = undefined; });
+  canvas.addEventListener("pointerup", event => {
+    const clicked = controls.enabled && isClick(event);
+    pointerStart = undefined;
+    if (!clicked) return;
+    const rect = canvas.getBoundingClientRect();
+    point.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
+    camera.updateMatrixWorld();
+    ray.setFromCamera(point, camera);
+    if(current.profiles){
+      const hit=ray.intersectObjects([...cuts.map(c=>c.object),reliefSurface,reliefMargin,named.get("base_del_relieve")].filter(Boolean),true)[0];
+      if(hit){
+        const cut=cuts.find(c=>c.object===hit.object || c.object.getObjectById(hit.object.id));
+        if(cut){selectCut(cut.node);return;}
+        if(hit.object===reliefSurface || hit.object===reliefMargin){
+          inspected=hit.point.clone();inspected.y/=verticalScale;
+          const value=inspected.y.toLocaleString("es-MX",{minimumFractionDigits:1,maximumFractionDigits:1}).replace("-","−");
+          heightPin.textContent=hit.object===reliefSurface ? "≈ "+value+" m" : "Sin cota determinada";
+          document.querySelector(".relief-tools output").textContent=hit.object===reliefSurface ? "Cota estimada del punto: "+value+" m." : "Fuera del intervalo documentado por las curvas.";
+          queueDraw();
+        }
+      }
+      return;
+    }
+    const hit = ray.intersectObjects([...picks.keys()].filter(object => object.visible), false)[0];
+    if (!hit) return;
+    const choice = picks.get(hit.object);
+    isolate.value = isolate.value === choice ? "" : choice;
+    styleScene();
+  });
+
+  document.addEventListener("study:choice", e=>{
+    if(current?.id===e.detail.id)styleScene();
+  });
+  document.addEventListener("study:section", event => {
+    const section = event.detail.section;
+    if (section !== current) apply(section);
+  });
+  isolate?.addEventListener("change", styleScene);
+  reduced.addEventListener("change", () => {
+    if (current) apply(current, true);
+  });
+  apply(sections.find(section => section.id === document.documentElement.dataset.section) ?? sections[0], true);
+  resize();
+  new ResizeObserver(resize).observe(canvas);
+  canvas.dataset.ready = "true";
+  viewTools.hidden = false;
+}
+
