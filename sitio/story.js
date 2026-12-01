@@ -86,7 +86,6 @@ function studyChoices(panel,s){
   document.dispatchEvent(new CustomEvent("study:choice",{detail:{id:s.id,node:choice.node}}));
  }
  buttons.forEach((b,i)=>b.onclick=()=>select(i));panel.append(group,figure);select(0);
- if(profiles){const note=el("small","Perfiles del estudio, con escala vertical ampliada. El relieve 3D se estima entre curvas; el gris indica zonas sin cota determinada.");note.className="profile-note";panel.append(note);}
 }
 
 async function init(){
@@ -96,7 +95,11 @@ async function init(){
   const chapter=s.section || (i ? "free" : "cover");
   const part=el("section");part.id=s.id;part.dataset.side=s.side||"left";part.dataset.chapter=chapter;
   const panel=el("div");panel.className="panel";panel.append(el("small",i ? (chapter === "V" ? s.label.replace(/^5\.\d+ /,"") : titles[chapter]) : "Culhuacán · Ciudad de México"),el(i?"h2":"h1",s.title));
-  for(const t of Array.isArray(s.text)?s.text:[s.text])panel.append(el("p",t));
+  for(const t of Array.isArray(s.text)?s.text:[s.text]){
+   const words=t.split(/\s+/);
+   if(words.length<=70)panel.append(el("p",t));
+   else{panel.append(el("p",words.slice(0,70).join(" ")));disclosures(panel,"Ver más").append(el("p",words.slice(70).join(" ")));}
+  }
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
    for(const [id,label] of [["programa","Conocer el edificio"],["prototipo-1","Ver las viviendas"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));

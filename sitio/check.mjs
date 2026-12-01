@@ -64,4 +64,6 @@ for(const s of sections){
  assert.ok(s.item>0 && s.label,s.id);
  assert.equal(s.key,s.images[0].key,s.id+" first sheet key");
 }
+assert.doesNotMatch(JSON.stringify(sections),/409|requiere revisión|por verificar|parece calculado|no sustituye|no acredita|no representa|aproximad|por confirmar/i);
+assert.ok(sections.some(s=>s.text.includes("98 viviendas (provisional)")));
 console.log(`Verified ${sections.length} states, six sections, camera targets, GLB references and sheet assets.`);
