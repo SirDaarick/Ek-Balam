@@ -88,8 +88,41 @@ function studyChoices(panel,s){
  buttons.forEach((b,i)=>b.onclick=()=>select(i));panel.append(group,figure);select(0);
 }
 
+function createSheetViewer(){
+ const dialog=$("#sheet-dialog"),stage=dialog.querySelector(".sheet-stage"),image=stage.querySelector("img");
+ const prev=$("#sheet-prev"),next=$("#sheet-next");let sheets=[],index=0,trigger,zoom=false,x=0,y=0,drag,dragged=false;
+ function position(){
+  const fit=Math.min(stage.clientWidth/image.naturalWidth,stage.clientHeight/image.naturalHeight);
+  const bx=zoom?Math.max(0,(image.naturalWidth*fit*2-stage.clientWidth)/2):0;
+  const by=zoom?Math.max(0,(image.naturalHeight*fit*2-stage.clientHeight)/2):0;
+  x=Math.min(bx,Math.max(-bx,x))||0;y=Math.min(by,Math.max(-by,y))||0;
+  image.style.transform=`translate(${x}px,${y}px) scale(${zoom?2:1})`;
+ }
+ function setZoom(value){zoom=value;x=y=0;position();stage.setAttribute("aria-pressed",String(zoom));stage.setAttribute("aria-label",zoom?"Restablecer tamaño":"Ampliar imagen al doble");}
+ function show(i){
+  if(i<0||i>=sheets.length)return;
+  index=i;const sheet=sheets[i];image.src=sheet.src;image.alt=sheet.alt;$("#sheet-caption").textContent=sheet.alt;
+  $("#sheet-count").textContent=(i+1)+" / "+sheets.length;$("#sheet-original").href=sheet.src;
+  prev.disabled=!i;next.disabled=i===sheets.length-1;setZoom(false);
+ }
+ prev.onclick=()=>show(index-1);next.onclick=()=>show(index+1);$("#sheet-close").onclick=()=>dialog.close();
+ dialog.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();show(index+(e.key==="ArrowRight"?1:-1));}});
+ dialog.addEventListener("close",()=>{trigger?.focus({preventScroll:true});drag=null;});
+ stage.onclick=e=>{if(e.detail===0||!dragged)setZoom(!zoom);dragged=false;};
+ stage.onpointerdown=e=>{dragged=false;if(zoom){drag=[e.clientX,e.clientY,x,y];stage.setPointerCapture(e.pointerId);}};
+ stage.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.hypot(dx,dy)>3)dragged=true;x=drag[2]+dx;y=drag[3]+dy;position();};
+ stage.onlostpointercapture=()=>{drag=null;};image.onload=position;new ResizeObserver(position).observe(stage);
+ return (panel,items)=>{
+  const button=el("button");button.type="button";button.className="sheet-preview";button.setAttribute("aria-haspopup","dialog");
+  const thumb=new Image();thumb.loading="lazy";thumb.src=items[0].src;thumb.alt=items[0].alt;
+  button.append(thumb,el("span","Ampliar lámina · 1 / "+items.length));panel.append(button);
+  button.onclick=()=>{sheets=items;trigger=button;dialog.showModal();show(0);};
+ };
+}
+
 async function init(){
  const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json();
+ const addSheets=createSheetViewer();
  const parts=[],links=[],chapterLinks=new Map(),groups=new Map();
  for(const [i,s] of sections.entries()){
   const chapter=s.section || (i ? "free" : "cover");
@@ -108,14 +141,8 @@ async function init(){
   if(s.profiles || s.layers)studyChoices(panel,s);
   if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","oferta-analoga":"Comparar rentas","viabilidad":"Costos e ingresos estimados"};
    const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row)tr.append(el("td",v));}wrap.append(table);d.append(wrap);}
-  const imgs=s.images??(s.image?[{src:s.image,alt:s.alt||s.title}]:[]);
-  if(imgs.length && (s.id==="concepto" || s.id.includes("anexo") || chapter==="V")){
-   const preview=link(s,"");preview.href=imgs[0].src;preview.target="_blank";preview.rel="noopener";preview.className="sheet-preview";
-   const im=new Image();im.loading="lazy";im.src=imgs[0].src;im.alt=imgs[0].alt;preview.append(im);panel.append(preview);
-  }
-  if(imgs.length){
-   const galleryLabels=["","Mapas del sitio","Detalles de diseño","Esquemas del proyecto","Planos del conjunto","Plantas, cortes y dimensiones","Datos del estudio","Referentes de vivienda"];
-   const d=disclosures(panel,galleryLabels[chapter] || "Ver planos");for(const im of imgs){const f=el("figure"),a=el("a");a.href=im.src;a.target="_blank";a.rel="noopener";const image=new Image();image.loading="lazy";image.src=im.src;image.alt=im.alt;a.append(image);f.append(a,el("figcaption",im.alt));d.append(f);}}
+  const sheets=s.images.filter(im=>im.src.endsWith(".jpg"));
+  if(sheets.length)addSheets(panel,sheets);
   part.append(panel);parts.push(part);$("#story").append(part);
   if(!groups.has(chapter)){const a=link(s,s.section || (i ? "3D" : "◇"));a.title=titles[chapter];a.setAttribute("aria-label",titles[chapter]);$("#chapters").append(a);chapterLinks.set(chapter,a);const group=el("div");group.append(el("h3",titles[chapter]));$("#drawer nav").append(group);groups.set(chapter,group);}
   const a=link(s,chapter==="V"?s.label+" · "+s.title:s.label);links.push(a);groups.get(chapter).append(a);
