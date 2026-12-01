@@ -60,3 +60,17 @@ body:has(#sheet-dialog[open]){overflow:hidden}
 .divider-heading{max-width:min(63ch,80%);color:var(--deep);text-shadow:0 0 12px white,0 1px 3px white}
 .divider-heading small{font-weight:600;letter-spacing:.22em}.divider-heading h2{margin:.55rem 0;font-size:clamp(1.6rem,3.4vw,3.8rem);line-height:1.12;letter-spacing:.11em;overflow-wrap:anywhere}
 @media(max-width:760px){.divider-heading{max-width:100%}.divider-heading h2{font-size:clamp(1.4rem,6vw,2.3rem)}}
+
+#portada{position:relative;align-items:flex-end;justify-content:flex-start;padding-bottom:clamp(82px,10vh,110px);isolation:isolate}
+#portada .panel{position:relative;width:min(660px,100%);border:0;box-shadow:none;padding:1.2rem 0;background:none}
+#portada .panel::before{content:"";position:absolute;z-index:-1;inset:-22% -9% -15% -10%;background:radial-gradient(ellipse at 35% 70%,#fff 24%,#ffffffe8 48%,transparent 74%);pointer-events:none}
+#portada h1{max-width:14ch;margin:0 0 .25em;color:var(--deep);font-size:clamp(2rem,4.1vw,4.75rem);font-weight:700;line-height:.98;letter-spacing:-.035em}
+.cover-poster{position:absolute;z-index:-2;left:17%;top:8%;width:80%;height:70%;overflow:hidden;pointer-events:none}
+body:has(canvas[data-ready=true]) .cover-poster{display:none}
+.scroll-cue{position:absolute;bottom:6%;left:50%;display:grid;place-items:center;width:44px;height:44px;pointer-events:auto;text-decoration:none;font-size:1.4rem}
+html[data-section=portada] .mast{background:transparent;border-color:transparent}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:1rem 0}
+.stats div{display:flex;flex-direction:column-reverse;justify-content:flex-end;border-top:1px solid var(--line);padding:.45rem 0}
+.stats dt{font-size:.72rem;color:var(--deep)}.stats dd{font-size:clamp(1rem,1.4vw,1.4rem);font-weight:700;margin:0;color:var(--primary);overflow-wrap:anywhere}
+.verdict{border-radius:1em;padding:.2em .65em;white-space:nowrap;font-weight:600}.verdict.pass{color:var(--accent);background:#eaf3fc}.verdict.fail{color:#b3261e;background:#fbeaea}
+@media(max-width:760px){.cover-poster{left:1%;width:98%;height:50%;top:9%}#portada .panel{width:100%}footer .team-credit{display:none}.scroll-cue{bottom:40px}}

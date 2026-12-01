@@ -5,7 +5,7 @@ const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
-assert.equal(sections.length,56);
+assert.equal(sections.length,57);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
 const [districtMap,parcelMap]=await Promise.all(["culhuacan","predio"].map(id=>readFile(here("mapas/"+id+".svg"),"utf8")));

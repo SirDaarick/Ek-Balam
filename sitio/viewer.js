@@ -342,14 +342,15 @@ export async function start(sections) {
   function setFrame(animate) {
     const { width, height } = viewport;
     const compact = width <= 760;
-    const panel = document.getElementById(current.id)?.querySelector(".panel")?.getBoundingClientRect();
+    const hero = current.id === "portada";
+    const panel = !hero && document.getElementById(current.id)?.querySelector(".panel")?.getBoundingClientRect();
     const rail = document.querySelector(".rail")?.getBoundingClientRect().right ?? 0;
     const left = !compact && panel && current.side !== "right" ? panel.right + 18 : rail + 10;
     const right = !compact && panel && current.side === "right" ? panel.left - 18 : width - 16;
     const x = 0.5 - (left + right) / (2 * width);
-    const y = compact ? 0.22 : 0.02;
+    const y = hero ? (compact ? 0.13 : 0.04) : compact ? 0.22 : 0.02;
     const maxX = Math.max(0.24, (right - left) / width) * 0.96;
-    const maxY = compact ? 0.36 : 0.84;
+    const maxY = compact ? (hero ? 0.55 : 0.36) : 0.84;
     const aspect = width / height;
     probe.aspect = aspect;
     probe.position.copy(planned.position);

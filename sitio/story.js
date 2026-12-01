@@ -134,6 +134,11 @@ async function init(){
    if(s.key){const chip=el("span",s.key);chip.className="sheet-key";panel.append(chip);}
   }
   panel.append(el(i?"h2":"h1",s.title));
+  if(s.stats){
+   const stats=el("dl");stats.className="stats";
+   for(const [value,label] of s.stats){const tile=el("div");tile.append(el("dt",label),el("dd",value));stats.append(tile);}
+   panel.append(stats);
+  }
   for(const t of (Array.isArray(s.text)?s.text:[s.text]).filter(Boolean)){
    const words=t.split(/\s+/);
    if(words.length<=70)panel.append(el("p",t));
@@ -141,16 +146,25 @@ async function init(){
   }
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
-   for(const [id,label] of [["programa","Conocer el edificio"],["prototipo-1","Ver las viviendas"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));
+   for(const [id,label] of [["seccion-i","Iniciar recorrido"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));
    panel.append(paths);
+   // The actual axonometric image from PRE-11-A stands in until the live scene is ready.
+   const ns="http://www.w3.org/2000/svg",poster=document.createElementNS(ns,"svg"),art=document.createElementNS(ns,"image");
+   poster.classList.add("cover-poster");poster.setAttribute("viewBox","280 288 759 415");poster.setAttribute("aria-hidden","true");
+   art.setAttribute("href","laminas/page-24.jpg");art.setAttribute("width","1218.75");art.setAttribute("height","793.5");poster.append(art);part.append(poster);
+   const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
   if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","oferta-analoga":"Comparar rentas","viabilidad":"Costos e ingresos estimados"};
-   const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row)tr.append(el("td",v));}wrap.append(table);d.append(wrap);}
+   const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row){
+    const cell=el("td");if(/^(pasa|cumple|no pasa|no cumple)$/i.test(v)){
+     const badge=el("span",v);badge.className="verdict "+(/^no /i.test(v)?"fail":"pass");cell.append(badge);
+    }else cell.textContent=v;tr.append(cell);
+   }}wrap.append(table);d.append(wrap);}
   const sheets=s.images.filter(im=>im.src.endsWith(".jpg"));
   if(sheets.length)addSheets(panel,sheets);
   part.append(panel);parts.push(part);$("#story").append(part);
-  if(!chapterLinks.has(chapter)){
+  if(s.id!=="creditos" && !chapterLinks.has(chapter)){
    const a=link(s,s.section || (i?"3D":"◇"));a.dataset.tooltip=titles[chapter];a.setAttribute("aria-label",titles[chapter]);
    $("#chapters").append(a);chapterLinks.set(chapter,a);
   }
@@ -166,7 +180,7 @@ async function init(){
  }
  $("#loading").remove();let active=-1,queued=false;const journey=locationJourney(document.getElementById("localizacion"));
  function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active)return;active=i;
-  for(const a of [...links,...chapterLinks.values()])a.removeAttribute("aria-current");links[i].setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
+  for(const a of [...links,...chapterLinks.values()])a?.removeAttribute("aria-current");links[i]?.setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
   $("#folio").textContent=[sections[i].key,sections[i].title].filter(Boolean).join(" · ");
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
