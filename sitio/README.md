@@ -10,7 +10,7 @@ Start with node serve.mjs from this directory; open http://127.0.0.1:4173/. No i
 Use Right, Page Down or Space to advance; Left or Page Up to go back; Home/End for the cover/free view; F to toggle fullscreen. Form controls retain their own keys. Click a sheet to open the gallery, use the arrows or buttons to browse, and press Escape to return to the thumbnail. Click the image to zoom 2× and drag to pan. Reduced motion disables the cover orbit and smooth navigation. On phones, scroll inside the lower panel to read the full sheet entry.
 
 ## Camera interaction
-Drag the exposed model to orbit in any 3D section, including the solar study. The +/- buttons and pinch zoom change camera distance; reset restores the section view without restarting its simulation. The mouse wheel and vertical touch swipes scroll the guided story. Free exploration keeps wheel zoom and element picking. Location maps remain scrollable.
+Drag the exposed model to orbit in any 3D section, including the solar study. The +/- buttons and pinch zoom change camera distance; reset restores the section view without restarting its simulation. The mouse wheel and vertical touch swipes scroll the guided story. Free exploration keeps wheel zoom and element picking. Location maps remain scrollable. A wind rose beside the menu rail (N, E, S, O) turns with the camera heading every frame so N always points to the model's north (world -Z); it is hidden when the 3D viewer is not running.
 
 ## Checks
 Run node check.mjs for section count, camera vectors, GLB references and sheet files. Test the cover, side changes, free exploration, keyboard index and document-only mode in a browser after changing the interface.

@@ -259,6 +259,7 @@ export async function start(sections) {
   let current, motion, frameTween, planned, viewport, pending = 0, lastTime = 0, elapsed = 0;
   const up = new THREE.Vector3(0, 1, 0);
   const orbit = new THREE.Vector3();
+  const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass g");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
   const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible));
@@ -341,6 +342,9 @@ export async function start(sections) {
     camera.setViewOffset(width, height, width * frame.x, height * frame.y, width, height);
     if (controls.enabled) controls.update();
     else camera.lookAt(aim);
+    // Screen-up in world = forward + camera up; its XZ heading turns the rose (north = -Z).
+    camera.getWorldDirection(heading).add(screenUp.set(0, 1, 0).applyQuaternion(camera.quaternion));
+    compass?.setAttribute("transform", `rotate(${(-Math.atan2(heading.x, -heading.z) * 180 / Math.PI).toFixed(1)})`);
     gl.render(scene, camera);
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);

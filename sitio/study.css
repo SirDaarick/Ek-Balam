@@ -110,3 +110,5 @@ footer{font-size:.62rem;gap:.8rem}footer span{min-width:0}#folio{font-weight:600
  #folio{grid-column:1/-1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  footer #scene-caption{grid-column:1/-1}body:has(canvas[data-ready=true]) footer #scene-caption{display:none}
 }
+#compass{position:fixed;left:calc(var(--rail) + 12px);top:67px;width:64px;height:64px;z-index:2;display:none;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 3px #00295b33)}body:has(canvas[data-ready=true]) #compass{display:block}#compass circle{fill:#fffffff0;stroke:var(--line)}#compass .needle-n{fill:var(--primary)}#compass .needle-s{fill:#91acc8}#compass text{font:600 8px Montserrat,sans-serif;fill:#5b7593;text-anchor:middle;dominant-baseline:central}#compass text.n{font-size:10px;font-weight:700;fill:var(--primary)}
+@media(max-width:760px){#compass{top:54px;width:52px;height:52px}}
