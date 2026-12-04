@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const categories = {
   terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
@@ -77,16 +78,78 @@ export const faunaModels = {
       piece(ball, white, [0.22, 1.66, 0], [0.07, 0.05, 0.05]), piece(spike, beak, [0.36, 1.65, 0], [0.02, 0.2, 0.02], [0, 0, -Math.PI / 2])];
   } },
 };
-// PRE-06 tree forms, in metres, given the species' foliage material: columnar, weeping, round, broad, airy.
-const skirt = new THREE.CylinderGeometry(0.7, 1.05, 1, 12, 2, true);
+// PRE-06 trees: seeded builders merge tapered limbs (bark) and jittered foliage lumps into two geometries per variant,
+// so reloads are stable and each species reads by silhouette: columnar, weeping, round, broad, airy. Units are metres.
+const V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
+function seeded(a) { return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// Keyed on the rounded position so the duplicated corners of a non-indexed lump move together and leave no cracks.
+const hash = (x, y, z, s) => { const h = Math.sin(Math.round(x * 997) * 12.9898 + Math.round(y * 997) * 78.233 + Math.round(z * 997) * 37.719 + s * 4.1) * 43758.5453; return h - Math.floor(h); };
+function treeKit(seed) {
+  const rnd = seeded(seed), r = (a, b) => a + (b - a) * rnd(), bark = [], leaf = [], v = new THREE.Vector3();
+  const lumpy = (geo, amp) => { const p = geo.attributes.position, s = rnd() * 99;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).multiplyScalar(1 + amp * (hash(v.x, v.y, v.z, s) - 0.5)); p.setXYZ(i, v.x, v.y, v.z); }
+    return geo; };
+  return { r, bark, leaf,
+    limb(a, b, r0, r1) { const d = b.clone().sub(a), len = d.length();
+      bark.push(new THREE.CylinderGeometry(r1, r0, len, 5).toNonIndexed().translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())).translate(a.x, a.y, a.z)); },
+    lump(x, y, z, sx, sy = sx) { leaf.push(lumpy(new THREE.IcosahedronGeometry(1, 1), 0.45).scale(sx * r(0.85, 1.15), sy, sx * r(0.85, 1.15)).rotateY(r(0, 6.3)).translate(x, y, z)); },
+    tier(x, y, z, rad, h) { leaf.push(lumpy(new THREE.ConeGeometry(1, 1, 7, 2).toNonIndexed(), 0.35).scale(rad, h, rad).rotateY(r(0, 6.3)).translate(x, y, z)); },
+  };
+}
+// Per-face shades: darker underside and base, lighter sunlit top, with a little noise between neighbouring facets.
+function shade(geo, hex, lightHex) {
+  const base = new THREE.Color(hex), dark = base.clone().multiplyScalar(0.62), light = base.clone().lerp(new THREE.Color(lightHex), 0.35);
+  const p = geo.attributes.position, colors = new Float32Array(p.count * 3), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0);
+  geo.computeBoundingBox(); const { min, max } = geo.boundingBox;
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+    const ny = b.clone().sub(a).cross(c.clone().sub(a)).normalize().y, h = ((a.y + b.y + c.y) / 3 - min.y) / (max.y - min.y || 1);
+    const t = 0.45 * (ny * 0.5 + 0.5) + 0.4 * h + 0.3 * hash(a.x, a.y, a.z, 7) - 0.15, col = t < 0.38 ? dark : t < 0.62 ? base : light;
+    for (let k = 0; k < 3; k++) col.toArray(colors, (i + k) * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+// Each form: sunlit tint mixed into the top shade, bark color, builder.
+const ring = (k, i, n, jitter) => i * 6.283 / n + k.r(0, jitter);
 const treeForms = {
-  ahuehuete: (leaf, bark) => [piece(stick, bark, [0, 1.6, 0], [0.45, 3.2, 0.45]), piece(skirt, leaf, [0, 3.7, 0], [3.2, 4.2, 3.2]), piece(ball, leaf, [0, 5.9, 0], [2.5, 1.3, 2.5])],
-  "cedro-blanco": (leaf, bark) => [piece(stick, bark, [0, 0.8, 0], [0.22, 1.6, 0.22]), piece(spike, leaf, [0, 4.6, 0], [1.5, 7, 1.5]), piece(spike, leaf, [0, 7.6, 0], [0.9, 3, 0.9])],
-  tepozan: (leaf, bark) => [piece(stick, bark, [0, 1, 0], [0.2, 2, 0.2]), piece(ball, leaf, [0, 3.6, 0], [2.1, 1.9, 2.1])],
-  encino: (leaf, bark) => [piece(stick, bark, [0, 1.2, 0], [0.4, 2.4, 0.4]), piece(ball, leaf, [0, 4.4, 0], [4.2, 2, 3.8]), piece(ball, leaf, [1.4, 5.4, -0.6], [2.4, 1.3, 2.2])],
-  "fresno-blanco": (leaf, bark) => [piece(stick, bark, [0, 2.4, 0], [0.22, 4.8, 0.22]), piece(ball, leaf, [0, 7, 0], [1.6, 1.4, 1.6]),
-    piece(ball, leaf, [1.6, 5.6, 0.7], [1.3, 1.1, 1.3]), piece(ball, leaf, [-1.3, 5.9, -0.8], [1.4, 1.2, 1.4])],
+  ahuehuete: ["#e2ec9a", 0x7a5642, k => {
+    k.limb(V(0, 0, 0), V(0, 0.6, 0), 1.15, 0.62); k.limb(V(0, 0.5, 0), V(0.15, 3, 0.1), 0.62, 0.42);
+    for (let i = 0; i < 4; i++) { const a = ring(k, i, 4, 0.6), e = V(Math.cos(a) * 2, k.r(4.2, 5), Math.sin(a) * 2); k.limb(V(0.15, 2.8, 0.1), e, 0.3, 0.12); k.lump(e.x, e.y + 0.5, e.z, 1.7, 1); }
+    k.limb(V(0.15, 2.8, 0.1), V(0, 6.3, 0), 0.3, 0.1); k.lump(0, 6.3, 0, 2, 1.1);
+    // Weeping skirt: long hanging lumps around the crown.
+    for (let i = 0; i < 10; i++) { const a = ring(k, i, 10, 0.3), rad = k.r(2.6, 3.1); k.lump(Math.cos(a) * rad, k.r(3.4, 4), Math.sin(a) * rad, 0.8, 1.9); }
+  }],
+  "cedro-blanco": ["#b8d0a8", 0x5e4636, k => {
+    const lx = k.r(-0.25, 0.25), lz = k.r(-0.25, 0.25);
+    k.limb(V(0, 0, 0), V(0, 0.5, 0), 0.42, 0.26); k.limb(V(0, 0.4, 0), V(lx, 7.5, lz), 0.26, 0.08);
+    // Layered tiers narrowing to a spire, with a few lumps breaking the cone.
+    for (let i = 0; i < 7; i++) { const f = i / 7; k.tier(lx * f, 1.9 + i, lz * f, 1.7 * (1 - f) ** 0.9 + 0.3, 1.9); }
+    k.tier(lx, 8.9, lz, 0.35, 1.4);
+    for (let i = 0; i < 5; i++) { const a = ring(k, i, 5, 0.5), rad = 1.2 * (1 - i / 6); k.lump(Math.cos(a) * rad, 2.5 + i * 1.1, Math.sin(a) * rad, 0.55 * (1 - i / 8), 0.7); }
+  }],
+  tepozan: ["#d4d8c6", 0x7d7468, k => {
+    for (let i = 0; i < 3; i++) { const a = ring(k, i, 3, 0.4); k.limb(V(Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15), V(Math.cos(a) * 0.7, 2, Math.sin(a) * 0.7), 0.17, 0.09); }
+    k.lump(0, 3.8, 0, 1.8, 1.4);
+    for (let i = 0; i < 7; i++) { const a = ring(k, i, 7, 0.3), rad = k.r(1.1, 1.5); k.lump(Math.cos(a) * rad, k.r(2.6, 3.6), Math.sin(a) * rad, k.r(1, 1.25), k.r(0.85, 1.05)); }
+  }],
+  encino: ["#cfe08a", 0x4f4338, k => {
+    k.limb(V(0, 0, 0), V(0, 0.5, 0), 0.85, 0.5); k.limb(V(0, 0.4, 0), V(0.1, 2.3, 0), 0.5, 0.4);
+    // Heavy limbs spread the crown; each carries an outer and an inner cluster.
+    for (let i = 0; i < 5; i++) { const a = ring(k, i, 5, 0.4), rad = k.r(2.8, 3.4), e = V(Math.cos(a) * rad, k.r(3.6, 4.4), Math.sin(a) * rad);
+      k.limb(V(0.1, 2.1, 0), e, 0.26, 0.1); k.lump(e.x, e.y + 0.5, e.z, 1.8, 1.25); k.lump(e.x * 0.5, e.y + 1.6, e.z * 0.5, 1.7, 1.3); }
+    k.lump(0, 6.4, 0, 2.4, 1.5);
+  }],
+  "fresno-blanco": ["#eef59a", 0x8a8174, k => {
+    k.limb(V(0, 0, 0), V(0, 0.5, 0), 0.5, 0.26); k.limb(V(0, 0.4, 0), V(0.1, 4.2, 0.05), 0.26, 0.17); k.limb(V(0.1, 4.1, 0.05), V(0, 8.4, 0), 0.17, 0.05);
+    // Separate clusters on visible branches keep the crown open.
+    for (let i = 0; i < 5; i++) { const a = ring(k, i, 5, 0.5), y0 = 3.6 + i * 0.55, rad = k.r(2, 2.6), e = V(Math.cos(a) * rad, y0 + k.r(1.8, 2.4), Math.sin(a) * rad);
+      k.limb(V(0.08, y0, 0.04), e, 0.12, 0.05); k.lump(e.x, e.y + 0.3, e.z, k.r(1.1, 1.3), 0.85);
+      k.lump(e.x * 0.6, y0 + 1.2, e.z * 0.6, 0.75, 0.55); k.lump(e.x * 1.25, e.y - 0.5, e.z * 1.25, 0.7, 0.55); }
+    k.lump(0, 8.6, 0, 1.3, 1);
+  }],
 };
+const shrubForm = k => { for (let i = 0; i < 4; i++) { const a = ring(k, i, 4, 0.6), rad = i ? k.r(0.4, 0.6) : 0; k.lump(Math.cos(a) * rad, 0.45, Math.sin(a) * rad, k.r(0.5, 0.7), k.r(0.4, 0.55)); } };
 
 export async function start(sections) {
   const canvas = document.querySelector("canvas");
@@ -415,17 +478,27 @@ export async function start(sections) {
   const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), floraTints=new Map();
   floraGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup);
   if(floraSection){
-    const foot=p=>at(p).setY(siteBounds.max.y), bark=lowPoly(0x6b4f3a), shrub=lowPoly(0x557f3e), reed=lowPoly(0x8a9a52);
-    for(const species of floraSection.flora){
-      const leaf=lowPoly(species.color,THREE.DoubleSide);leaf.emissive.set(species.color);leaf.emissiveIntensity=0;floraTints.set(species.node,leaf);
-      const template=new THREE.Group();template.add(...treeForms[species.node](leaf,bark));template.userData.species=species.node;
-      for(const g of species.groups){
+    const foot=p=>at(p).setY(siteBounds.max.y), reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true});
+    const shrub=painted(), shrubs=[11,12].map(seed=>{const kit=treeKit(seed);shrubForm(kit);return shade(mergeGeometries(kit.leaf),0x557f3e,"#d8e6a0");});
+    for(const [n,species] of floraSection.flora.entries()){
+      const leaf=painted();leaf.emissive.set(species.color);leaf.emissiveIntensity=0;floraTints.set(species.node,leaf);
+      const [light,barkColor,build]=treeForms[species.node], bark=lowPoly(barkColor);
+      // Two seeded variants per species; clones share their geometry and materials.
+      const variants=[1,2].map(v=>{
+        const kit=treeKit(n*10+v);build(kit);const template=new THREE.Group();template.userData.species=species.node;
+        template.add(new THREE.Mesh(mergeGeometries(kit.bark),bark),new THREE.Mesh(shade(mergeGeometries(kit.leaf),species.color,light),leaf));
+        return template;
+      });
+      for(const [gi,g] of species.groups.entries()){
         const [a,b]=g.at, spots=g.row ? [-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]) : [[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
-        spots.forEach((p,k)=>{const tree=template.clone();tree.position.copy(foot(p));tree.rotation.y=k*2.1;tree.scale.setScalar(.92+.08*(k%3));treeGroup.add(tree);});
+        spots.forEach((p,k)=>{
+          const tree=variants[(k+gi)%2].clone(),s=.9+.07*((k+gi)%3);tree.position.copy(foot(p));
+          tree.rotation.set(.03*(k%3-1),k*2.1+gi,.03*((k+1)%3-1));tree.scale.set(s,s*(.94+.06*((k+1)%3)),s);treeGroup.add(tree);
+        });
         // Shrubs sit between neighbouring trees.
         for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]]){
-          const mid=foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]);
-          floraGroup.add(piece(ball,shrub,[mid.x,mid.y+.5,mid.z],[1.1,.7,1.1],[0,i+j,0]));
+          const bush=new THREE.Mesh(shrubs[(i+j)%2],shrub);bush.position.copy(foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]));
+          bush.rotation.y=i+j;bush.scale.setScalar(1+.1*(i%2));floraGroup.add(bush);
         }
       }
     }
