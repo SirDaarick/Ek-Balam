@@ -27,6 +27,10 @@ body:has(#location-map:not([hidden])) #view-tools{display:none}
 .study-choices{display:flex;flex-wrap:wrap;gap:.35rem;margin:.85rem 0 .6rem}
 .study-choices button,.cut-pin{font:600 .78rem/1.2 Montserrat,Arial,sans-serif;color:var(--choice-color,var(--primary));border:1px solid var(--choice-color,var(--primary));background:white;padding:.55rem .65rem}
 .study-choices button[aria-pressed=true],.cut-pin[aria-pressed=true]{background:var(--choice-color,var(--primary));color:#fff}
+.study-choices.symbology{display:grid;gap:.25rem}
+.symbology button{display:flex;align-items:center;gap:.55rem;text-align:left;color:var(--deep);border-color:#cfd8e1}
+.symbology button::before{content:"";flex:none;width:.85rem;height:.85rem;border-radius:50%;background:var(--choice-color,#fff);box-shadow:inset 0 0 0 1.5px var(--deep)}
+.symbology button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
 .panel .study-reading{margin:.4rem 0 .6rem}.study-reading strong{font-size:.76rem;color:var(--deep)}.study-reading svg{display:block;width:100%;height:auto;margin-top:.25rem}.study-reading text{font:11px Arial,sans-serif;fill:#40566c}
 .panel .profile-note{display:block;font-size:.7rem;color:#546678;font-weight:400}
 .cut-pin,.centroid-pin{position:fixed;z-index:1;transform:translate(-50%,-100%);white-space:nowrap}

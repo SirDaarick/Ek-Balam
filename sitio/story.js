@@ -65,8 +65,8 @@ function profileChart(profile) {
  return svg;
 }
 function studyChoices(panel,s){
- const profiles=Boolean(s.profiles), options=s.profiles||s.layers;
- const group=el("div");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label",profiles?"Seleccionar corte":s.legend?"Seleccionar mapa de riesgo":"Vista del centroide");
+ const profiles=Boolean(s.profiles), options=s.profiles||s.layers, symbology=options.some(o=>o.points);
+ const group=el("div");group.className="study-choices"+(symbology?" symbology":"");group.setAttribute("role","group");group.setAttribute("aria-label",profiles?"Seleccionar corte":s.legend?"Seleccionar mapa de riesgo":symbology?"Simbología de infraestructura":"Vista del centroide");
  const figure=el("figure");figure.className="study-reading";
  const desc=el("figcaption");desc.setAttribute("aria-live","polite");
  const buttons=options.map(o=>{
@@ -79,7 +79,7 @@ function studyChoices(panel,s){
   desc.textContent=choice.description;figure.replaceChildren();
   if(profiles){
    figure.append(el("strong","Perfil "+choice.label+" · cota relativa (m)"),profileChart(choice));
-  }else{
+  }else if(!symbology){
    const image=choice.map?{src:choice.map,alt:"Mapa: "+choice.label}:s.images[i];
    const fallback=new Image();fallback.className="layer-fallback";fallback.alt=image.alt;fallback.src=image.src;figure.append(fallback);
   }

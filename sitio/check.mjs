@@ -57,6 +57,17 @@ assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["absorcion"]);
 const zones=sections.find(s=>s.id==="absorcion").zones;
 assert.deepEqual(zones.map(z=>[z.label,z.color]),[["Permeable 30%","#8d949b"],["Jardín 70%","#5e9a4f"]]);
 for(const z of zones)for(const p of [z.pin,...z.areas.flat()])assert.ok(p[0]>=0&&p[0]<=143.1&&p[1]>=0&&p[1]<=104.7,z.label+" point outside the plot");
+// S7: PRE-04 infrastructure symbology on the right, with "Todos" first and points in plot metres.
+assert.deepEqual(sections.filter(s=>s.layers?.some(l=>l.points)).map(s=>s.id),["infraestructura"]);
+const infra=sections.find(s=>s.id==="infraestructura");
+assert.equal(infra.side,"right");
+assert.deepEqual(infra.layers.map(l=>l.label),["Todos","ALUMBRADO PUBLICO","ALCANTARILLADO","VIALIDAD DOBLE SENTIDO","VIALIDAD UN SOLO SENTIDO","TOMA DE AGUA","TOMA DE LUZ"]);
+// PRE-04 marks no one-way street next to the plot, so that category is listed without points.
+assert.deepEqual(infra.layers.slice(1).map(l=>l.points.length),[34,22,10,0,3,6]);
+for(const l of infra.layers.slice(1)){
+ assert.match(l.color,/^#[0-9a-f]{6}$/);
+ for(const p of l.points)assert.ok(p.length===2&&p.every(Number.isFinite)&&p.every(v=>Math.abs(v)<200),l.label+" point");
+}
 // S3: the concept bubble and the terrain trace share one closed outline of the UAM logo.
 const concept=sections.find(s=>s.id==="concepto");
 assert.match(concept.logo,/^(M[\d. ]+Z)+$/);

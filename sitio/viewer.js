@@ -268,21 +268,50 @@ export async function start(sections) {
   const riskMap=new THREE.Mesh(new THREE.CircleGeometry(sections.find(s=>s.mapRadius)?.mapRadius ?? 1,96),new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false}));
   riskMap.rotation.x=-Math.PI/2;riskMap.position.set(plotCenter.x,siteBounds.min.y,plotCenter.z);riskMap.renderOrder=-1;riskMap.visible=false;scene.add(riskMap);
   const hiddenGround=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
-  // S11: free-area zones in plot metres (a east along the north edge, b south) from the NW corner of the terrain.
+  // Plot metres (a east along the north edge, b south) from the NW corner of the terrain; used by S11 zones and S7 infrastructure.
+  let nw,ne;
+  (named.get("terreno") ?? model).traverse(o=>{
+    const pos=o.geometry?.attributes.position;if(!pos)return;
+    for(let i=0;i<pos.count;i++){
+      const v=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+      if(!nw || v.x+v.z<nw.x+nw.z)nw=v;
+      if(!ne || v.x-v.z>ne.x-ne.z)ne=v;
+    }
+  });
+  const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
+  const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
+  // S7: PRE-04 infrastructure as low-poly models built here, enlarged (poles and drains 2.5x, signs 5x, connections 6x) so they read from the section camera.
+  const infraGroup=new THREE.Group(), infraParts=new Map();infraGroup.visible=false;scene.add(infraGroup);
+  let emphasized=null;
+  for(const layer of sections.find(s=>s.layers?.some(l=>l.points))?.layers.filter(l=>l.points) ?? []){
+    const flat=color=>new THREE.MeshStandardMaterial({color,roughness:.8,flatShading:true});
+    const tint=flat(layer.color), light=flat(0xf4f6f8), ink=flat(0x22272b);
+    tint.emissive.set(layer.color);tint.emissiveIntensity=0;
+    const part=(geometry,material,x,y,z=0,rz=0)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.rotation.z=rz;return m;};
+    const cyl=(r,h,n=8)=>new THREE.CylinderGeometry(r,r,h,n), box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+    // Road sign facing +Z: post, red disc, white face, black arrows (vertical pair for two-way, one horizontal for one-way).
+    const sign=arrows=>[part(cyl(.06,2.4,6),light,0,1.2),part(cyl(.45,.06,16).rotateX(Math.PI/2),tint,0,2.6),part(cyl(.36,.02,16).rotateX(Math.PI/2),light,0,2.6,.035),
+      ...arrows.flatMap(([x,y,r])=>[part(box(.07,.4,.02),ink,x,y,.05,r),part(new THREE.ConeGeometry(.11,.16,3),ink,x-Math.sin(r)*.24,y+Math.cos(r)*.24,.05,r)])];
+    const models={
+      alumbrado:()=>[part(cyl(.25,.4),ink,0,.2),part(cyl(.12,7,6),tint,0,3.5),part(box(1.8,.14,.14),tint,.85,6.95),part(box(.75,.22,.4),light,1.6,6.82)],
+      alcantarillado:()=>[part(cyl(.95,.12,12),light,0,.06),part(cyl(.8,.2,12),tint,0,.12),...[-.4,0,.4].map(x=>part(box(.08,.06,1.2),light,x,.24))],
+      "doble-sentido":()=>sign([[-.1,2.6,0],[.1,2.6,Math.PI]]),
+      "un-sentido":()=>sign([[0,2.6,Math.PI/2]]),
+      "toma-agua":()=>[part(cyl(.22,.75),tint,0,.375),part(cyl(.27,.12),tint,0,.8),part(new THREE.ConeGeometry(.2,.22,8),tint,0,.97),part(cyl(.08,.7),light,0,.5,0,Math.PI/2)],
+      "toma-luz":()=>[part(box(.35,1.6,.25),tint,0,.8),part(box(.3,.4,.1),light,0,1.15,.17),part(box(.48,.06,.36),ink,0,1.63)],
+    };
+    const template=new THREE.Group();template.add(...models[layer.node]());
+    const group=new THREE.Group(), size={alumbrado:2.5,alcantarillado:2.5,"toma-agua":6,"toma-luz":6}[layer.node] ?? 5;group.userData.infra=layer.node;
+    for(const p of layer.points){
+      const item=template.clone();item.position.copy(at(p));item.position.y=siteBounds.max.y;
+      item.rotation.y=Math.PI/4;item.scale.setScalar(size);group.add(item);
+    }
+    infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
+  }
+  // S11: free-area zones in the same plot metres.
   const zoneGroup=new THREE.Group(), zonePins=[];zoneGroup.visible=false;scene.add(zoneGroup);
   const zoneSection=sections.find(s=>s.zones);
   if(zoneSection){
-    let nw,ne;
-    (named.get("terreno") ?? model).traverse(o=>{
-      const pos=o.geometry?.attributes.position;if(!pos)return;
-      for(let i=0;i<pos.count;i++){
-        const v=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
-        if(!nw || v.x+v.z<nw.x+nw.z)nw=v;
-        if(!ne || v.x-v.z>ne.x-ne.z)ne=v;
-      }
-    });
-    const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
-    const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
     for(const zone of zoneSection.zones){
       const material=new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
       for(const area of zone.areas){
@@ -324,7 +353,7 @@ export async function start(sections) {
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass g");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
-  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (trace.visible && traceProgress < 1));
+  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (trace.visible && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)));
   controls.addEventListener("change", queueDraw);
   controls.addEventListener("start", () => { manualView = true; });
   // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
@@ -404,6 +433,15 @@ export async function start(sections) {
       traceProgress = reduced.matches ? 1 : THREE.MathUtils.clamp((elapsed - 0.7) / 3.2, 0, 1);
       traceRibbon.geometry.setDrawRange(0, Math.floor(traceProgress * traceRibbon.geometry.attributes.position.count / 6) * 6);
       traceFill.material.opacity = 0.22 * THREE.MathUtils.smoothstep(traceProgress, 0.85, 1);
+    }
+    if (infraGroup.visible) {
+      // The selected category pulses and glows; reduced motion holds it enlarged.
+      const wave = reduced.matches ? 1 : (1 + Math.sin(elapsed * 4)) / 2;
+      for (const [node, { group, tint, size }] of infraParts) {
+        const on = node === emphasized;
+        tint.emissiveIntensity = on ? 0.25 + 0.35 * wave : 0;
+        for (const item of group.children) item.scale.setScalar(size * (on ? 1.15 + 0.15 * wave : 1));
+      }
     }
     const { width, height } = viewport;
     camera.zoom = frame.zoom;
@@ -485,6 +523,9 @@ export async function start(sections) {
       if(risk && object.name==="contexto")object.material=hiddenGround;
     }
     riskMap.visible=Boolean(risk);zoneGroup.visible=Boolean(current.zones);
+    infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
+    emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
+    for(const [node,{group}] of infraParts)group.visible=!emphasized || node===emphasized;
     if(risk){
       if(!riskTextures.has(risk.map))riskTextures.set(risk.map,new THREE.TextureLoader().load(risk.map,texture=>{texture.colorSpace=THREE.SRGBColorSpace;queueDraw();}));
       riskMap.material.map=riskTextures.get(risk.map);riskMap.material.needsUpdate=true;
@@ -591,7 +632,7 @@ export async function start(sections) {
   const point = new THREE.Vector2();
   let pointerStart;
   canvas.addEventListener("pointerdown", event => {
-    pointerStart = (current?.profiles || (mode() === "free" && isolate)) && controls.enabled && event.isPrimary && event.button === 0
+    pointerStart = (current?.profiles || infraGroup.visible || (mode() === "free" && isolate)) && controls.enabled && event.isPrimary && event.button === 0
       ? { id: event.pointerId, x: event.clientX, y: event.clientY }
       : undefined;
   });
@@ -611,6 +652,12 @@ export async function start(sections) {
     point.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
     camera.updateMatrixWorld();
     ray.setFromCamera(point, camera);
+    if(infraGroup.visible){
+      const hit=ray.intersectObjects([...infraParts.values()].filter(p=>p.group.visible).map(p=>p.group),true)[0];
+      let node=hit?.object;while(node && !node.userData.infra)node=node.parent;
+      if(node)document.querySelector("#"+current.id+" .study-choices button[data-node='"+node.userData.infra+"']")?.click();
+      return;
+    }
     if(current.profiles){
       const hit=ray.intersectObjects([...cuts.map(c=>c.object),reliefSurface,reliefMargin,named.get("base_del_relieve")].filter(Boolean),true)[0];
       if(hit){
