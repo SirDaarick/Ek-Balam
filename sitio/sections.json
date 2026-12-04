@@ -939,7 +939,7 @@
     "label": "Flora y Fauna Local",
     "title": "FLORA Y FAUNA",
     "ref": "PRE-06",
-    "text": "Ajolote de Xochimilco · Ambystoma mexicanum · Canales y cuerpos de agua dulce con vegetación acuática",
+    "text": "Arbolado en banquetas y camellones: grupos de cuatro árboles con arbustos, una especie por grupo. Toca un árbol en la maqueta para ver su ficha y recorre abajo la fauna del entorno.",
     "side": "left",
     "camera": [
       60,
@@ -960,13 +960,14 @@
       "sol",
       "vientos",
       "ruta_accesible",
-      "edificio"
+      "edificio",
+      "arboles"
     ],
     "show": [],
     "isolate": [
-      "arboles",
       "terreno",
-      "poligono"
+      "poligono",
+      "calles"
     ],
     "images": [
       {
@@ -975,10 +976,91 @@
         "alt": "PRE-06 · FLORA Y FAUNA"
       }
     ],
-    "focus": "arboles",
+    "focus": "poligono",
     "section": "I",
     "item": 9,
     "key": "PRE-06",
+    "flora": [
+      {
+        "node": "ahuehuete",
+        "name": "Ahuehuete",
+        "scientific": "Taxodium mucronatum",
+        "color": "#7a9a4a",
+        "height": "30 a 40 m",
+        "crown": "10 a 20 m",
+        "foliage": "Perennifolio / semicaducifolio; hojas muy finas en forma de púa.",
+        "root": "Fasciculada / adaptada a la humedad",
+        "rootDepth": "2.5 a 4.0 metros (puede extenderse de forma agresiva si busca agua constante)",
+        "sun": "Pleno sol",
+        "notes": "NO apto cerca de cimentaciones, tuberías o banquetas. Sus raíces son sumamente invasivas y buscan agua activamente, lo que puede levantar pavimentos y dañar redes hidráulicas subterráneas.",
+        "groups": [{"at": [178, -13]}, {"at": [177.2, 62.1]}]
+      },
+      {
+        "node": "cedro-blanco",
+        "name": "Cedro Blanco",
+        "scientific": "Cupressus lusitanica",
+        "color": "#2f5f45",
+        "height": "15 a 30 m",
+        "crown": "6 a 10 m",
+        "foliage": "Perennifolio; follaje denso en escamas finas y verde oscuro.",
+        "root": "Pivoteante con raíces secundarias extensas",
+        "rootDepth": "1.5 a 3.0 metros",
+        "sun": "Pleno sol a semisombra",
+        "notes": "Parcialmente apto (precaución). Aunque su raíz principal es pivotante (hacia abajo), las secundarias laterales pueden expandirse y requerir una distancia prudente.",
+        "groups": [{"at": [28, -2], "row": "east"}, {"at": [67, -2], "row": "east"}]
+      },
+      {
+        "node": "tepozan",
+        "name": "Tepozán",
+        "scientific": "Buddleja cordata",
+        "color": "#7d8a5e",
+        "height": "5 a 10 m",
+        "crown": "4 a 6 m",
+        "foliage": "Perennifolio; hojas lanceoladas con envés afelpado/blancuzco.",
+        "root": "Profunda y ramificada",
+        "rootDepth": "1.0 a 2.0 metros",
+        "sun": "Pleno sol",
+        "notes": "Apto. Es un árbol de menor envergadura con un sistema radicular moderado que rara vez representa un peligro para la infraestructura urbana o cimentaciones",
+        "groups": [{"at": [106, -2], "row": "east"}, {"at": [146, 24], "row": "south"}]
+      },
+      {
+        "node": "encino",
+        "name": "Encino",
+        "scientific": "Quercus spp.",
+        "color": "#3d6b2f",
+        "height": "10 a 20 m",
+        "crown": "10 a 15 m",
+        "foliage": "Semicaducifolio o perennifolio; hojas coriáceas y lobuladas.",
+        "root": "Pivoteante fuerte, luego profundo y extendido",
+        "rootDepth": "2.0 a 4.0 metros",
+        "sun": "Pleno sol",
+        "notes": "Desarrolla una fuerte raíz pivotante profunda que no suele dañar tuberías superficiales, pero su gran desarrollo de copa y peso exige distanciamiento de líneas aéreas y cimentaciones principales",
+        "groups": [{"at": [146, 78], "row": "south"}, {"at": [175.5, 137]}]
+      },
+      {
+        "node": "fresno-blanco",
+        "name": "Fresno Blanco",
+        "scientific": "Fraxinus uhdei",
+        "color": "#5a9a2c",
+        "height": "15 a 25 m",
+        "crown": "10 a 15 m",
+        "foliage": "Caducifolio; hojas compuestas de 5 a 9 foliolos verde brillante.",
+        "root": "Extensiva y vigorosa",
+        "rootDepth": "1.5 a 3.0 metros (muy superficiales y extendidas en los primeros centímetros)",
+        "sun": "Pleno sol",
+        "notes": "NO apto para espacios reducidos, banquetas estrechas o cerca de tuberías de drenaje y agua. Su sistema de raíces es muy potente, buscador de humedad y tiende a levantar pavimentos y romper instalaciones si está muy cerca.",
+        "groups": [{"at": [177.6, 24.3]}, {"at": [176.8, 99.5]}]
+      }
+    ],
+    "water": [[196, -45], [206, -45], [203.5, 100], [193.5, 100]],
+    "carouselLabel": "Fauna del entorno",
+    "carousel": [
+      {"label": "Ajolote de Xochimilco", "src": "fauna/ajolote.webp", "alt": "Ajolote de Xochimilco (Ambystoma mexicanum) en el canal · modelo de estudio", "node": "fauna-ajolote", "habitat": [200.5, -30], "isolate": ["terreno", "poligono", "calles"], "camera": [52, 42, 50], "target": [-8, 0, 0]},
+      {"label": "Rana de Moctezuma", "src": "fauna/rana.webp", "alt": "Rana de Moctezuma (Rana montezumae) sobre la vegetación del canal · modelo de estudio", "node": "fauna-rana", "habitat": [200, -2], "isolate": ["terreno", "poligono", "calles"], "camera": [52, 42, 50], "target": [-8, 0, 0]},
+      {"label": "Acocil de Moctezuma", "src": "fauna/acocil.webp", "alt": "Acocil de Moctezuma (Cambarellus montezumae) en el fondo somero del canal · modelo de estudio", "node": "fauna-acocil", "habitat": [196, 27], "isolate": ["terreno", "poligono", "calles"], "camera": [52, 42, 50], "target": [-8, 0, 0]},
+      {"label": "Pato mexicano", "src": "fauna/pato.webp", "alt": "Pato mexicano (Anas diazi) nadando en el canal · modelo de estudio", "node": "fauna-pato", "habitat": [199, 55], "isolate": ["terreno", "poligono", "calles"], "camera": [52, 42, 50], "target": [-8, 0, 0]},
+      {"label": "Garza blanca", "src": "fauna/garza.webp", "alt": "Garza blanca (Ardea alba) en la orilla del canal · modelo de estudio", "node": "fauna-garza", "habitat": [200.5, 84], "isolate": ["terreno", "poligono", "calles"], "camera": [30, 44, 28], "target": [-4, 0, 0]}
+    ],
     "table": {
       "headers": [
         "NOMBRE",

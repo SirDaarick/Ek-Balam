@@ -84,13 +84,31 @@ for(const p of urban.photos){
  assert.ok(p.at.length===2&&p.at.every(v=>Number.isFinite(v)&&Math.abs(v)<1000),p.src+" position");
 }
 // S1: dwelling types from PRE-12-A in a bottom carousel, each framing its own model node.
-assert.deepEqual(sections.filter(s=>s.carousel).map(s=>s.id),["tipos-vivienda"]);
+assert.deepEqual(sections.filter(s=>s.carousel).map(s=>s.id),["flora-fauna","tipos-vivienda"]);
 assert.deepEqual(sections.find(s=>s.id==="tipos-vivienda").carousel.map(c=>[c.label,c.node]),[["Viviendas tipo A","zona_vivienda_A"],["Viviendas tipo B","zona_vivienda_B"],["Viviendas tipo C","zona_vivienda_C"],["Cubículos en azotea","azotea"]]);
 for(const s of sections.filter(s=>s.carousel))for(const c of s.carousel){
  assert.match(c.src,/^[a-z-]+\/[a-z0-9-]+\.webp$/);assert.ok((await stat(here(c.src))).size>1000,c.src);assert.ok(c.label&&c.alt,c.src);
- if(c.node)assert.ok(names.has(c.node),c.src+": "+c.node);
+ // Fauna groups are built in the viewer at their habitat, so only GLB nodes are checked against the model.
+ if(c.node && !c.habitat)assert.ok(names.has(c.node),c.src+": "+c.node);
+ for(const key of [...(c.isolate??[]),...(c.show??[])])assert.ok(names.has(key),c.src+": "+key);
  for(const v of [c.camera,c.target].filter(Boolean))assert.ok(v.length===3&&v.every(Number.isFinite),c.src+" pose");
 }
+// S9: PRE-06 flora as code-built groups of four trees off the roadway (GLB trees hidden), and the five animals in a canal patch.
+const flora=sections.find(s=>s.id==="flora-fauna");
+assert.deepEqual(sections.filter(s=>s.flora).map(s=>s.id),["flora-fauna"]);
+assert.ok(flora.hide.includes("arboles")&&!flora.isolate.includes("arboles"),"GLB trees stay hidden in flora-fauna");
+assert.deepEqual(flora.flora.map(f=>[f.name,f.scientific]),[["Ahuehuete","Taxodium mucronatum"],["Cedro Blanco","Cupressus lusitanica"],["Tepozán","Buddleja cordata"],["Encino","Quercus spp."],["Fresno Blanco","Fraxinus uhdei"]]);
+assert.deepEqual(flora.flora.map(f=>f.height),["30 a 40 m","15 a 30 m","5 a 10 m","10 a 20 m","15 a 25 m"]);
+assert.equal(new Set(flora.flora.map(f=>f.color)).size,5,"one color per species");
+for(const f of flora.flora){
+ for(const key of ["node","crown","foliage","root","rootDepth","sun","notes"])assert.ok(f[key],f.name+" "+key);
+ assert.match(f.color,/^#[0-9a-f]{6}$/);assert.ok(f.groups.length>=1,f.name+" groups");
+ for(const g of f.groups){assert.ok(g.at.length===2&&g.at.every(Number.isFinite),f.name+" group");assert.ok([undefined,"east","south"].includes(g.row),f.name+" row");}
+}
+assert.deepEqual(flora.carousel.map(c=>[c.label,c.node]),[["Ajolote de Xochimilco","fauna-ajolote"],["Rana de Moctezuma","fauna-rana"],["Acocil de Moctezuma","fauna-acocil"],["Pato mexicano","fauna-pato"],["Garza blanca","fauna-garza"]]);
+assert.deepEqual(flora.carousel.map(c=>c.label),flora.table.rows.map(r=>r[0]),"carousel follows the fauna table");
+for(const c of flora.carousel)assert.ok(c.habitat.length===2&&c.habitat.every(Number.isFinite),c.label+" habitat");
+assert.ok(flora.water.length>=3&&flora.water.flat().every(Number.isFinite));
 for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");
  assert.ok(["left","right"].includes(s.side),s.id+" missing panel placement");

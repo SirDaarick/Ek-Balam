@@ -31,6 +31,62 @@ const zoneColors = {
 };
 const zoneNames = Object.keys(zoneColors);
 const hasAny = (names, keys) => keys?.some(key => names.has(key));
+// S9: low-poly flora and fauna share three unit geometries, scaled per piece, and flat-shaded materials.
+const ball = new THREE.IcosahedronGeometry(1, 1), stick = new THREE.CylinderGeometry(1, 1, 1, 6), spike = new THREE.ConeGeometry(1, 1, 5);
+const lowPoly = (color, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, side });
+function piece(geometry, material, [x, y, z], [sx, sy, sz], [rx, ry, rz] = [0, 0, 0]) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz); mesh.rotation.set(rx, ry, rz);
+  return mesh;
+}
+// PRE-06 fauna, facing +X, about 1 unit long; `size` enlarges each kind so it reads from the section camera, `lift` sets it below/on the water.
+export const faunaModels = {
+  "fauna-ajolote": { size: 2.6, count: 4, lift: -0.35, parts: () => {
+    const skin = lowPoly(0xeea5b3), gill = lowPoly(0xc94f6d), eye = lowPoly(0x2a2224);
+    return [piece(ball, skin, [0, 0.13, 0], [0.42, 0.12, 0.14]), piece(ball, skin, [0.44, 0.15, 0], [0.15, 0.1, 0.17]),
+      piece(ball, skin, [-0.55, 0.14, 0], [0.3, 0.09, 0.03]),
+      ...[-1, 1].flatMap(s => [0, 1, 2].map(k => piece(spike, gill, [0.36, 0.2, s * 0.15], [0.03, 0.18, 0.03], [s * (0.5 + 0.45 * k), 0, 0.4]))),
+      ...[[0.22, 1], [0.22, -1], [-0.22, 1], [-0.22, -1]].map(([x, s]) => piece(stick, skin, [x, 0.06, s * 0.16], [0.025, 0.14, 0.025], [s * 1.1, 0, 0])),
+      ...[-1, 1].map(s => piece(ball, eye, [0.53, 0.2, s * 0.08], [0.025, 0.025, 0.025]))];
+  } },
+  "fauna-rana": { size: 2, count: 4, lift: 0.14, parts: () => {
+    const pad = lowPoly(0x4f8a3a), frog = lowPoly(0x6f9b3c), eye = lowPoly(0xd9c25a);
+    return [piece(stick, pad, [0, 0, 0], [0.55, 0.02, 0.55]), piece(ball, frog, [0, 0.16, 0], [0.3, 0.16, 0.24]),
+      piece(ball, frog, [0.22, 0.2, 0], [0.15, 0.11, 0.18]),
+      ...[-1, 1].flatMap(s => [piece(ball, eye, [0.27, 0.31, s * 0.09], [0.06, 0.06, 0.06]), piece(ball, frog, [-0.18, 0.1, s * 0.22], [0.2, 0.06, 0.08], [0, s * 0.5, 0])])];
+  } },
+  "fauna-acocil": { size: 3, count: 5, lift: -0.2, parts: () => {
+    const shell = lowPoly(0xb4532a), dark = lowPoly(0x7d3a1e);
+    return [piece(ball, shell, [0, 0.08, 0], [0.22, 0.07, 0.09]), piece(ball, shell, [-0.25, 0.07, 0], [0.12, 0.055, 0.08]),
+      piece(ball, shell, [-0.38, 0.06, 0], [0.08, 0.045, 0.07]), piece(ball, dark, [-0.48, 0.05, 0], [0.05, 0.02, 0.1]),
+      ...[-1, 1].flatMap(s => [piece(stick, shell, [0.28, 0.08, s * 0.08], [0.015, 0.18, 0.015], [0, s * 0.4, -Math.PI / 2]),
+        piece(ball, dark, [0.42, 0.08, s * 0.13], [0.07, 0.03, 0.04], [0, s * 0.4, 0]),
+        piece(stick, dark, [0.4, 0.12, s * 0.03], [0.006, 0.4, 0.006], [0, s * 0.2, -1.3])])];
+  } },
+  "fauna-pato": { size: 2.2, count: 3, lift: 0.1, parts: () => {
+    const body = lowPoly(0x7b5b3a), wing = lowPoly(0x5d4630), bill = lowPoly(0xc8b13a);
+    return [piece(ball, body, [0, 0.18, 0], [0.3, 0.15, 0.18]), piece(ball, wing, [-0.03, 0.25, 0], [0.22, 0.08, 0.17]),
+      piece(ball, wing, [-0.3, 0.24, 0], [0.1, 0.04, 0.1]), piece(ball, body, [0.26, 0.38, 0], [0.1, 0.1, 0.09]),
+      piece(ball, bill, [0.38, 0.36, 0], [0.08, 0.025, 0.045])];
+  } },
+  "fauna-garza": { size: 2, count: 3, lift: 0, parts: () => {
+    const white = lowPoly(0xf4f4ef), leg = lowPoly(0x2b2b2b), beak = lowPoly(0xe2b52b);
+    return [...[-1, 1].map(s => piece(stick, leg, [0, 0.45, s * 0.05], [0.012, 0.9, 0.012])),
+      piece(ball, white, [0, 1, 0], [0.28, 0.16, 0.14], [0, 0, 0.25]),
+      piece(stick, white, [0.22, 1.2, 0], [0.03, 0.36, 0.03], [0, 0, -0.5]), piece(stick, white, [0.27, 1.5, 0], [0.028, 0.3, 0.028], [0, 0, 0.4]),
+      piece(ball, white, [0.22, 1.66, 0], [0.07, 0.05, 0.05]), piece(spike, beak, [0.36, 1.65, 0], [0.02, 0.2, 0.02], [0, 0, -Math.PI / 2])];
+  } },
+};
+// PRE-06 tree forms, in metres, given the species' foliage material: columnar, weeping, round, broad, airy.
+const skirt = new THREE.CylinderGeometry(0.7, 1.05, 1, 12, 2, true);
+const treeForms = {
+  ahuehuete: (leaf, bark) => [piece(stick, bark, [0, 1.6, 0], [0.45, 3.2, 0.45]), piece(skirt, leaf, [0, 3.7, 0], [3.2, 4.2, 3.2]), piece(ball, leaf, [0, 5.9, 0], [2.5, 1.3, 2.5])],
+  "cedro-blanco": (leaf, bark) => [piece(stick, bark, [0, 0.8, 0], [0.22, 1.6, 0.22]), piece(spike, leaf, [0, 4.6, 0], [1.5, 7, 1.5]), piece(spike, leaf, [0, 7.6, 0], [0.9, 3, 0.9])],
+  tepozan: (leaf, bark) => [piece(stick, bark, [0, 1, 0], [0.2, 2, 0.2]), piece(ball, leaf, [0, 3.6, 0], [2.1, 1.9, 2.1])],
+  encino: (leaf, bark) => [piece(stick, bark, [0, 1.2, 0], [0.4, 2.4, 0.4]), piece(ball, leaf, [0, 4.4, 0], [4.2, 2, 3.8]), piece(ball, leaf, [1.4, 5.4, -0.6], [2.4, 1.3, 2.2])],
+  "fresno-blanco": (leaf, bark) => [piece(stick, bark, [0, 2.4, 0], [0.22, 4.8, 0.22]), piece(ball, leaf, [0, 7, 0], [1.6, 1.4, 1.6]),
+    piece(ball, leaf, [1.6, 5.6, 0.7], [1.3, 1.1, 1.3]), piece(ball, leaf, [-1.3, 5.9, -0.8], [1.4, 1.2, 1.4])],
+};
 
 export async function start(sections) {
   const canvas = document.querySelector("canvas");
@@ -354,6 +410,45 @@ export async function start(sections) {
     pin.onclick=()=>document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:pin}}));
     document.body.append(pin);photoPins.push({pin,anchor:at(photo.at)});
   }
+  // S9: PRE-06 trees off the roadway (sidewalks and the squares east of the plot), four per group with shrubs, one species per group;
+  // fauna groups in a canal patch east of the squares (Canal Nacional is outside the modeled context). All in plot metres.
+  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), floraTints=new Map();
+  floraGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup);
+  if(floraSection){
+    const foot=p=>at(p).setY(siteBounds.max.y), bark=lowPoly(0x6b4f3a), shrub=lowPoly(0x557f3e), reed=lowPoly(0x8a9a52);
+    for(const species of floraSection.flora){
+      const leaf=lowPoly(species.color,THREE.DoubleSide);leaf.emissive.set(species.color);leaf.emissiveIntensity=0;floraTints.set(species.node,leaf);
+      const template=new THREE.Group();template.add(...treeForms[species.node](leaf,bark));template.userData.species=species.node;
+      for(const g of species.groups){
+        const [a,b]=g.at, spots=g.row ? [-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]) : [[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
+        spots.forEach((p,k)=>{const tree=template.clone();tree.position.copy(foot(p));tree.rotation.y=k*2.1;tree.scale.setScalar(.92+.08*(k%3));treeGroup.add(tree);});
+        // Shrubs sit between neighbouring trees.
+        for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]]){
+          const mid=foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]);
+          floraGroup.add(piece(ball,shrub,[mid.x,mid.y+.5,mid.z],[1.1,.7,1.1],[0,i+j,0]));
+        }
+      }
+    }
+    if(floraSection.water){
+      const shape=new THREE.Shape(floraSection.water.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
+      const water=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
+      water.position.y=siteBounds.max.y+.12;water.renderOrder=1;floraGroup.add(water);
+    }
+    const spread=[[0,0],[2.6,1.8],[-2.2,2.4],[1.4,-2.6],[-2.8,-1.2]];
+    for(const item of floraSection.carousel?.filter(c=>c.habitat) ?? []){
+      const kind=faunaModels[item.node], template=new THREE.Group(), herd=new THREE.Group();template.add(...kind.parts());
+      for(const [k,[x,y]] of spread.slice(0,kind.count).entries()){
+        const animal=template.clone();animal.scale.setScalar(kind.size);animal.rotation.y=k*1.9+.4;
+        animal.position.copy(foot([item.habitat[0]+x*kind.size*.45,item.habitat[1]+y*kind.size*.45])).y+=kind.lift;herd.add(animal);
+      }
+      // Reed tufts mark the habitat's water edge.
+      for(const [x,y] of [[-5,3],[4.5,-4],[5,5]])for(let r=0;r<3;r++){
+        const base=foot([item.habitat[0]+x+r*.4,item.habitat[1]+y-r*.3]);
+        herd.add(piece(spike,reed,[base.x,base.y+.9,base.z],[.08,1.8+.3*r,.08],[.12*(r-1),0,.1*(r-1)]));
+      }
+      herd.name=item.node;named.set(item.node,herd);floraGroup.add(herd);
+    }
+  }
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
@@ -561,6 +656,8 @@ export async function start(sections) {
     infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
     emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
     for(const [node,{group}] of infraParts)group.visible=!emphasized || node===emphasized;
+    floraGroup.visible=Boolean(current.flora);
+    for(const [node,leaf] of floraTints)leaf.emissiveIntensity=floraGroup.visible && node===choice ? .35 : 0;
     if(risk){
       if(!riskTextures.has(risk.map))riskTextures.set(risk.map,new THREE.TextureLoader().load(risk.map,texture=>{texture.colorSpace=THREE.SRGBColorSpace;queueDraw();}));
       riskMap.material.map=riskTextures.get(risk.map);riskMap.material.needsUpdate=true;
@@ -589,10 +686,10 @@ export async function start(sections) {
   const picked = new Map();
   function apply(section, first = false) {
     if (!section) return;
-    // A carousel item reframes its section on its own node (highlighted, rest ghosted) and camera.
+    // A carousel item reframes its section on its own node (highlighted, rest ghosted, unless the item sets isolate/show) and camera.
     const item = section.carousel?.[picked.get(section.id) ?? 0];
-    if (item) section = { ...section, focus: item.node ?? section.focus, isolate: item.node ? [item.node] : section.isolate,
-      show: item.node ? [] : section.show, camera: item.camera ?? section.camera, target: item.target ?? section.target };
+    if (item) section = { ...section, focus: item.node ?? section.focus, isolate: item.isolate ?? (item.node ? [item.node] : section.isolate),
+      show: item.show ?? (item.node ? [] : section.show), camera: item.camera ?? section.camera, target: item.target ?? section.target };
     if (controls.enabled) aim.copy(controls.target);
     controls.enabled = false;
     motion?.kill();
@@ -672,7 +769,7 @@ export async function start(sections) {
   const point = new THREE.Vector2();
   let pointerStart;
   canvas.addEventListener("pointerdown", event => {
-    pointerStart = (current?.profiles || infraGroup.visible || (mode() === "free" && isolate)) && controls.enabled && event.isPrimary && event.button === 0
+    pointerStart = (current?.profiles || infraGroup.visible || floraGroup.visible || (mode() === "free" && isolate)) && controls.enabled && event.isPrimary && event.button === 0
       ? { id: event.pointerId, x: event.clientX, y: event.clientY }
       : undefined;
   });
@@ -692,6 +789,11 @@ export async function start(sections) {
     point.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
     camera.updateMatrixWorld();
     ray.setFromCamera(point, camera);
+    if(floraGroup.visible){
+      let node=ray.intersectObject(treeGroup,true)[0]?.object;while(node && !node.userData.species)node=node.parent;
+      if(node)document.querySelector("#"+current.id+" .study-choices button[data-node='"+node.userData.species+"']")?.click();
+      return;
+    }
     if(infraGroup.visible){
       const hit=ray.intersectObjects([...infraParts.values()].filter(p=>p.group.visible).map(p=>p.group),true)[0];
       let node=hit?.object;while(node && !node.userData.infra)node=node.parent;

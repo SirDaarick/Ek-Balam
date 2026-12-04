@@ -95,6 +95,21 @@ function studyChoices(panel,s){
  }
  select(0);
 }
+// PRE-06 flora: one button per species (also chosen by touching a tree in the viewer); the card shows its sheet row.
+function floraCard(panel,s){
+ const group=el("div");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label","Seleccionar especie de árbol");
+ const card=el("figure");card.className="study-reading flora-card";card.setAttribute("aria-live","polite");
+ const fields=[["height","Altura"],["crown","Diámetro de copa"],["foliage","Follaje"],["root","Tipo de raíz"],["rootDepth","Profundidad de raíz"],["sun","Requerimiento solar"],["notes","Observaciones"]];
+ const buttons=s.flora.map((f,i)=>{const b=el("button",f.name);b.type="button";b.dataset.node=f.node;b.style.setProperty("--choice-color",f.color);b.onclick=()=>select(i);group.append(b);return b;});
+ function select(i){
+  const f=s.flora[i],list=el("dl");group.dataset.selected=f.node;
+  buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+  for(const [key,label] of fields){const row=el("div");row.append(el("dt",label),el("dd",f[key]));list.append(row);}
+  card.replaceChildren(el("strong",f.name+" ("+f.scientific+")"),list);
+  document.dispatchEvent(new CustomEvent("study:choice",{detail:{id:s.id,node:f.node}}));
+ }
+ panel.append(group,card);select(0);
+}
 // PRE-12 layout: the UAM logo in a round bubble, followed by the sheet's three text blocks.
 function conceptBubble(panel,s){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
@@ -206,6 +221,7 @@ async function init(){
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
+  if(s.flora)floraCard(panel,s);
   if(s.carousel){carousels.set(s.id,carousel(s));part.classList.add("has-carousel");}
   if(s.zones){
    const legend=el("ul");legend.className="risk-legend zone-legend";legend.setAttribute("aria-label","Distribución del área libre en la maqueta");
