@@ -214,13 +214,19 @@ export async function start(sections) {
   const solarMarker = new THREE.Mesh(new THREE.SphereGeometry(span*.032,24,16),new THREE.MeshBasicMaterial({color:0xffaf23}));
   solar.add(orbitLine,solarMarker);
   const wind = [];
+  // Two flows keep the dominant NE/SW directions and converge on the plot centroid.
+  const windTarget=centroidAnchor ?? center;
   for(let i=0;i<6;i++){
-    const sign=i<3?1:-1, x=(i<3?.33:-.4)*span+(i%3-1)*span*.065;
-    const curve=new THREE.CatmullRomCurve3([0,.25,.5,.75,1].map(t=>new THREE.Vector3(
-      center.x+x+Math.sin(t*Math.PI*2+i*.2)*span*.023+(sign<0?t*span*.12:0),
-      siteBounds.max.y+5+2*Math.sin(t*Math.PI),center.z+sign*(-.35+t*.44)*span)));
+    const from=new THREE.Vector3(i<3?.2:-.24,0,i<3?-.21:.21).multiplyScalar(span), dir=from.clone().normalize();
+    const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar((i%3-1)*span*.05);
+    const to=dir.clone().multiplyScalar(span*.04).addScaledVector(side,.2);
+    from.add(side);
+    const curve=new THREE.CatmullRomCurve3([0,.25,.5,.75,1].map(t=>from.clone().lerp(to,t).add(windTarget)
+      .addScaledVector(side,Math.sin(t*Math.PI*2+i*.2)*.3).setY(siteBounds.max.y+5+2*Math.sin(t*Math.PI))));
     const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(36)),new THREE.LineBasicMaterial({color:0x438bbc}));
     const arrow=new THREE.ArrowHelper(curve.getTangent(0),curve.getPoint(0),span*.076,0x126894,span*.04,span*.025);
+    // Converging flows cross the massing, so draw them on top of it.
+    [line,arrow.line,arrow.cone].forEach(o=>{o.material.depthTest=false;o.renderOrder=2;});
     solar.add(line,arrow);wind.push({curve,arrow});
   }
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
