@@ -586,8 +586,13 @@ export async function start(sections) {
     queueDraw();
   }
 
+  const picked = new Map();
   function apply(section, first = false) {
     if (!section) return;
+    // A carousel item reframes its section on its own node (highlighted, rest ghosted) and camera.
+    const item = section.carousel?.[picked.get(section.id) ?? 0];
+    if (item) section = { ...section, focus: item.node ?? section.focus, isolate: item.node ? [item.node] : section.isolate,
+      show: item.node ? [] : section.show, camera: item.camera ?? section.camera, target: item.target ?? section.target };
     if (controls.enabled) aim.copy(controls.target);
     controls.enabled = false;
     motion?.kill();
@@ -721,6 +726,10 @@ export async function start(sections) {
   document.addEventListener("study:section", event => {
     const section = event.detail.section;
     if (section !== current) apply(section);
+  });
+  document.addEventListener("study:item", e => {
+    picked.set(e.detail.id, e.detail.index);
+    if (current?.id === e.detail.id) apply(sections.find(s => s.id === e.detail.id));
   });
   isolate?.addEventListener("change", styleScene);
   reduced.addEventListener("change", () => {

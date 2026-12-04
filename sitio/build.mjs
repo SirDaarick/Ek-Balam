@@ -10,6 +10,7 @@ const files = new Set([
   ...sections.flatMap(section => (section.images ?? []).map(image => image.src)),
   ...sections.flatMap(section => (section.layers ?? []).flatMap(layer => layer.map ?? [])),
   ...sections.flatMap(section => (section.photos ?? []).map(photo => photo.src)),
+  ...sections.flatMap(section => (section.carousel ?? []).map(item => item.src)),
 ]);
 for (const file of [...files, "modelo/maqueta.glb"]) {
   const target = new URL(file, out);

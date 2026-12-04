@@ -83,6 +83,14 @@ for(const p of urban.photos){
  assert.match(p.src,/^imagen-urbana\/[a-z0-9-]+\.webp$/);assert.ok((await stat(here(p.src))).size>1000,p.src);assert.ok(p.alt,p.src);
  assert.ok(p.at.length===2&&p.at.every(v=>Number.isFinite(v)&&Math.abs(v)<1000),p.src+" position");
 }
+// S1: dwelling types from PRE-12-A in a bottom carousel, each framing its own model node.
+assert.deepEqual(sections.filter(s=>s.carousel).map(s=>s.id),["tipos-vivienda"]);
+assert.deepEqual(sections.find(s=>s.id==="tipos-vivienda").carousel.map(c=>[c.label,c.node]),[["Viviendas tipo A","zona_vivienda_A"],["Viviendas tipo B","zona_vivienda_B"],["Viviendas tipo C","zona_vivienda_C"],["Cubículos en azotea","azotea"]]);
+for(const s of sections.filter(s=>s.carousel))for(const c of s.carousel){
+ assert.match(c.src,/^[a-z-]+\/[a-z0-9-]+\.webp$/);assert.ok((await stat(here(c.src))).size>1000,c.src);assert.ok(c.label&&c.alt,c.src);
+ if(c.node)assert.ok(names.has(c.node),c.src+": "+c.node);
+ for(const v of [c.camera,c.target].filter(Boolean))assert.ok(v.length===3&&v.every(Number.isFinite),c.src+" pose");
+}
 for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");
  assert.ok(["left","right"].includes(s.side),s.id+" missing panel placement");

@@ -4054,6 +4054,41 @@
         "alt": "ZONIFICACIÓN"
       }
     ],
+    "carouselLabel": "Tipos de vivienda",
+    "carousel": [
+      {
+        "label": "Viviendas tipo A",
+        "src": "habitaciones/vivienda-tipo-a.webp",
+        "alt": "Departamento tipo A · Sección B-B´ (PRE-26)",
+        "node": "zona_vivienda_A",
+        "camera": [105, 110, 140],
+        "target": [0, 0, 0]
+      },
+      {
+        "label": "Viviendas tipo B",
+        "src": "habitaciones/vivienda-tipo-b.webp",
+        "alt": "Departamento tipo B · Sección B-B´ (PRE-27)",
+        "node": "zona_vivienda_B",
+        "camera": [105, 110, 140],
+        "target": [0, 0, 0]
+      },
+      {
+        "label": "Viviendas tipo C",
+        "src": "habitaciones/vivienda-tipo-c.webp",
+        "alt": "Departamento tipo C · Sección B-B´ (PRE-28)",
+        "node": "zona_vivienda_C",
+        "camera": [105, 110, 140],
+        "target": [0, 0, 0]
+      },
+      {
+        "label": "Cubículos en azotea",
+        "src": "habitaciones/cubiculos-azotea.webp",
+        "alt": "Cubículos en azotea · Conceptualización (PRE-12-A)",
+        "node": "azotea",
+        "camera": [150, 150, 190],
+        "target": [0, 0, 0]
+      }
+    ],
     "section": "VI",
     "item": 4,
     "key": ""

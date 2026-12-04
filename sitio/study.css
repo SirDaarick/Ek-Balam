@@ -153,3 +153,21 @@ footer{font-size:.62rem;gap:.8rem}footer span{min-width:0}#folio{font-weight:600
 @media(max-width:760px){.panel.concept-panel{border-radius:18px}.panel .concept-bubble{width:118px;margin-bottom:.4rem}}
 #compass{position:fixed;left:calc(var(--rail) + 12px);top:67px;width:64px;height:64px;z-index:2;display:none;pointer-events:none;overflow:visible;filter:drop-shadow(0 1px 3px #00295b33)}body:has(canvas[data-ready=true]) #compass{display:block}#compass circle{fill:#fffffff0;stroke:var(--line)}#compass .needle-n{fill:var(--primary)}#compass .needle-s{fill:#91acc8}#compass text{font:600 8px Montserrat,sans-serif;fill:#5b7593;text-anchor:middle;dominant-baseline:central}#compass text.n{font-size:10px;font-weight:700;fill:var(--primary)}
 @media(max-width:760px){#compass{top:54px;width:52px;height:52px}}
+/* Bottom carousel (S1 rooms, S9 fauna): the selected card sits in the middle and its neighbours step down. */
+.carousel{--card:150px;--gap:14px;position:fixed;z-index:3;bottom:46px;left:calc(var(--rail) + clamp(250px,25vw,390px) + clamp(16px,3vw,56px) + 24px);right:clamp(12px,2vw,32px);display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;pointer-events:none}
+.carousel[data-side=right]{left:calc(var(--rail) + 24px);right:calc(clamp(250px,25vw,390px) + clamp(16px,3vw,56px) + 24px)}
+.carousel>button{pointer-events:auto;width:44px;height:44px;border:1px solid var(--line);background:#fffffff5;color:var(--primary);font-size:1.6rem;line-height:1}
+.carousel>button:hover{background:#edf4fa}
+.carousel ul{position:relative;height:calc(var(--card) * .75 + 40px);margin:0;padding:0;list-style:none;overflow:hidden;touch-action:pan-y;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.carousel li{position:absolute;left:50%;top:0;transform:translateX(calc((var(--i) - var(--index,0)) * (var(--card) + var(--gap)) - 50%));transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.carousel li button{pointer-events:auto;display:grid;width:var(--card);padding:0;border:0;border-top:3px solid transparent;background:#fff;box-shadow:0 6px 20px #15254024;text-align:left;opacity:.62;transform:scale(.86);transform-origin:50% 100%;transition:transform .45s,opacity .45s;user-select:none}
+.carousel li button[aria-current=true]{opacity:1;transform:none;border-top-color:var(--primary);cursor:zoom-in}
+.carousel li button:focus-visible{outline-offset:-3px}
+.carousel img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#eef2f6}
+.carousel span{padding:.4rem .55rem .45rem;color:var(--primary);font-size:.72rem;font-weight:600;line-height:1.2}
+@media(prefers-reduced-motion:reduce){.carousel li,.carousel li button{transition:none}}
+@media(max-width:760px){
+ .carousel{--card:104px;--gap:8px;left:calc(var(--rail) + 4px);right:4px;bottom:50px;grid-template-columns:44px minmax(0,1fr) 44px;gap:2px}
+ .carousel span{font-size:.62rem;padding:.3rem .4rem}
+ section.has-carousel{padding-bottom:188px}section.has-carousel .panel{max-height:30svh}
+}

@@ -109,6 +109,32 @@ function conceptBubble(panel,s){
   panel.append(block);
  }
 }
+// Bottom carousel for any section with a `carousel` list; the viewer frames the selected item's node/camera.
+function carousel(s){
+ const root=el("div"),track=el("ul"),prev=el("button","‹"),next=el("button","›"),n=s.carousel.length;let index=0,swipe;
+ root.className="carousel";root.dataset.side=s.side||"left";root.hidden=true;root.setAttribute("role","group");root.setAttribute("aria-roledescription","carrusel");root.setAttribute("aria-label",s.carouselLabel??s.label);
+ prev.type=next.type="button";prev.className="carousel-prev";next.className="carousel-next";prev.setAttribute("aria-label","Anterior");next.setAttribute("aria-label","Siguiente");
+ const gallery=s.carousel.map(c=>({src:c.src,alt:c.label+" · "+c.alt}));
+ const buttons=s.carousel.map((c,i)=>{
+  const li=el("li"),b=el("button"),img=new Image();b.type="button";img.src=c.src;img.alt=c.alt;img.draggable=false;li.style.setProperty("--i",i);
+  b.append(img,el("span",c.label));li.append(b);track.append(li);
+  b.onclick=()=>{if(swipe===false){swipe=null;return;}if(i===index)document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:b}}));else select(i);};
+  return b;
+ });
+ function select(i,focus){
+  index=(i+n)%n;track.style.setProperty("--index",index);
+  buttons.forEach((b,j)=>{b.setAttribute("aria-current",String(j===index));b.setAttribute("aria-label",s.carousel[j].label+(j===index?" · ampliar imagen":""));});
+  if(focus)buttons[index].focus({preventScroll:true});
+  document.dispatchEvent(new CustomEvent("study:item",{detail:{id:s.id,index,item:s.carousel[index]}}));
+ }
+ prev.onclick=()=>select(index-1);next.onclick=()=>select(index+1);
+ root.addEventListener("keydown",e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();select(index+d,true);}});
+ track.onpointerdown=e=>{swipe=e.clientX;};
+ // A swipe leaves swipe===false so the click that follows it is ignored.
+ track.onpointerup=e=>{const dx=e.clientX-(swipe??e.clientX);swipe=null;if(Math.abs(dx)>40){swipe=false;setTimeout(()=>{if(swipe===false)swipe=null;});select(index+(dx<0?1:-1));}};
+ root.append(prev,track,next);document.body.append(root);select(0);
+ return root;
+}
 
 function createSheetViewer(){
  const dialog=$("#sheet-dialog"),stage=dialog.querySelector(".sheet-stage"),image=stage.querySelector("img");
@@ -147,7 +173,7 @@ function createSheetViewer(){
 async function init(){
  const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json();
  const addSheets=createSheetViewer();
- const parts=[],links=[],chapterLinks=new Map(),groups=new Map();
+ const parts=[],links=[],chapterLinks=new Map(),groups=new Map(),carousels=new Map();
  for(const [i,s] of sections.entries()){
   const chapter=s.section || (i ? "free" : "cover");
   const part=el("section");part.id=s.id;part.dataset.side=s.side||"left";part.dataset.chapter=chapter;
@@ -180,6 +206,7 @@ async function init(){
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
+  if(s.carousel){carousels.set(s.id,carousel(s));part.classList.add("has-carousel");}
   if(s.zones){
    const legend=el("ul");legend.className="risk-legend zone-legend";legend.setAttribute("aria-label","Distribución del área libre en la maqueta");
    for(const z of s.zones){const li=el("li",z.label);li.style.setProperty("--level-color",z.color);legend.append(li);}
@@ -212,6 +239,7 @@ async function init(){
  function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active)return;active=i;
   for(const a of [...links,...chapterLinks.values()])a?.removeAttribute("aria-current");links[i]?.setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
   $("#folio").textContent=[sections[i].key,sections[i].title].filter(Boolean).join(" · ");
+  for(const [id,c] of carousels)c.hidden=id!==sections[i].id;
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
  addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);new ResizeObserver(queue).observe($("#story"));
