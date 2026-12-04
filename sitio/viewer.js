@@ -438,9 +438,13 @@ export async function start(sections) {
     };
     const template=new THREE.Group();template.add(...models[layer.node]());
     const group=new THREE.Group(), size={alumbrado:2.5,alcantarillado:2.5,"toma-agua":6,"toma-luz":6}[layer.node] ?? 5;group.userData.infra=layer.node;
-    for(const p of layer.points){
-      const item=template.clone();item.position.copy(at(p));item.position.y=siteBounds.max.y;
-      item.rotation.y=Math.PI/4;item.scale.setScalar(size);group.add(item);
+    // Each point is [a, b, heading]: the heading (degrees in plot metres, 0 east, 90 south) points at the roadway.
+    // Lamp arms and the hydrant outlet point along +X; sign faces and the meter-box door face +Z.
+    const front={"doble-sentido":Math.PI/2,"un-sentido":Math.PI/2,"toma-luz":Math.PI/2}[layer.node] ?? 0;
+    for(const [a,b,heading] of layer.points){
+      const item=template.clone(), h=THREE.MathUtils.degToRad(heading), toward=east.clone().multiplyScalar(Math.cos(h)).addScaledVector(south,Math.sin(h));
+      item.position.copy(at([a,b]));item.position.y=siteBounds.max.y;
+      item.rotation.y=Math.atan2(-toward.z,toward.x)+front;item.scale.setScalar(size);group.add(item);
     }
     infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
   }

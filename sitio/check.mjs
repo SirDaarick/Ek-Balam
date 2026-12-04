@@ -66,7 +66,8 @@ assert.deepEqual(infra.layers.map(l=>l.label),["Todos","ALUMBRADO PUBLICO","ALCA
 assert.deepEqual(infra.layers.slice(1).map(l=>l.points.length),[34,22,10,0,3,6]);
 for(const l of infra.layers.slice(1)){
  assert.match(l.color,/^#[0-9a-f]{6}$/);
- for(const p of l.points)assert.ok(p.length===2&&p.every(Number.isFinite)&&p.every(v=>Math.abs(v)<200),l.label+" point");
+ // [a, b, heading]: heading in degrees in the plot frame (0 east, 90 south), toward the roadway.
+ for(const p of l.points)assert.ok(p.length===3&&p.every(Number.isFinite)&&p.every(v=>Math.abs(v)<360),l.label+" point");
 }
 // S3: the concept bubble and the terrain trace share one closed outline of the UAM logo.
 const concept=sections.find(s=>s.id==="concepto");
@@ -109,6 +110,51 @@ assert.deepEqual(flora.carousel.map(c=>[c.label,c.node]),[["Ajolote de Xochimilc
 assert.deepEqual(flora.carousel.map(c=>c.label),flora.table.rows.map(r=>r[0]),"carousel follows the fauna table");
 for(const c of flora.carousel)assert.ok(c.habitat.length===2&&c.habitat.every(Number.isFinite),c.label+" habitat");
 assert.ok(flora.water.length>=3&&flora.water.flat().every(Number.isFinite));
+// S7/S9 placement against the registered CAD streets (same linework as the GLB "calles"), in plot metres.
+// The street outlines are rasterized at 0.25 m; the roadway is the open area flooded from the street north of the plot,
+// minus strips narrower than 4 m (sidewalks between curb and property line and lot alleys, which the CAD leaves open at their ends).
+const streets=(()=>{
+ const [x0,y0]=parcel[0], A0=-110, B0=-100, W=1400, H=1160, c=.25, cell=(a,b)=>Math.floor((b-B0)/c)*W+Math.floor((a-A0)/c);
+ const line=new Uint8Array(W*H);
+ for(const stroke of svgPath(parcelMap,"registered-streets").split("M").filter(Boolean)){
+  const [[a1,b1],[a2,b2]]=stroke.trim().split(/\s+/).map(p=>p.split(",").map(Number)).map(([x,y])=>[x-x0,y-y0]);
+  const n=Math.ceil(Math.hypot(a2-a1,b2-b1)/.05)+1;
+  for(let i=0;i<=n;i++)line[cell(a1+(a2-a1)*i/n,b1+(b2-b1)*i/n)]=1;
+ }
+ const flood=new Uint8Array(W*H), stack=[cell(60,-8)];
+ while(stack.length){
+  const i=stack.pop();if(line[i]||flood[i])continue;flood[i]=1;const x=i%W;
+  if(x>0)stack.push(i-1);if(x<W-1)stack.push(i+1);if(i>=W)stack.push(i-W);if(i<W*(H-1))stack.push(i+W);
+ }
+ // Two-pass 8-neighbour chamfer distance (metres) to the cells where inSet is true.
+ const distance=inSet=>{
+  const d=new Float32Array(W*H);for(let i=0;i<W*H;i++)d[i]=inSet(i)?0:1e9;
+  const step=(i,j,w)=>{if(d[j]+w<d[i])d[i]=d[j]+w;}, s=c, t=c*Math.SQRT2;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(x>0)step(i,i-1,s);if(y>0){step(i,i-W,s);if(x>0)step(i,i-W-1,t);if(x<W-1)step(i,i-W+1,t);}}
+  for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(x<W-1)step(i,i+1,s);if(y<H-1){step(i,i+W,s);if(x<W-1)step(i,i+W+1,t);if(x>0)step(i,i+W-1,t);}}
+  return d;
+ };
+ const inner=distance(i=>!flood[i]), core=distance(i=>inner[i]>2);
+ const road=new Uint8Array(W*H);for(let i=0;i<W*H;i++)road[i]=flood[i]&&core[i]<=2;
+ const toRoad=distance(i=>road[i]), toCurb=distance(i=>!road[i]);
+ const inPlot=(a,b)=>{let inside=false;for(let i=0,j=5;i<6;j=i++){const [ai,bi]=parcel[i].map((v,k)=>v-[x0,y0][k]),[aj,bj]=parcel[j].map((v,k)=>v-[x0,y0][k]);if((bi>b)!==(bj>b)&&a<(aj-ai)*(b-bi)/(bj-bi)+ai)inside=!inside;}return inside;};
+ return {road:(a,b)=>road[cell(a,b)]===1,toRoad:(a,b)=>toRoad[cell(a,b)],toCurb:(a,b)=>toCurb[cell(a,b)],inPlot};
+})();
+assert.ok(streets.road(60,-8)&&streets.road(158,50)&&!streets.road(176.5,50)&&!streets.road(144.3,50)&&!streets.road(20,-15.4),"street model: roadway, square, east and north sidewalks");
+const sidewalk=([a,b],max)=>!streets.road(a,b)&&!streets.inPlot(a,b)&&streets.toRoad(a,b)<=max;
+for(const l of infra.layers.slice(1))for(const [a,b,h] of l.points){
+ const where=l.label+" ["+a+", "+b+"]", ahead=[a+2*Math.cos(h*Math.PI/180),b+2*Math.sin(h*Math.PI/180)];
+ // Drains sit on the roadway against the curb; the rest stand on the sidewalk facing the roadway.
+ if(l.node==="alcantarillado")assert.ok(streets.road(a,b)&&streets.toCurb(a,b)<=3,where+" must be on the roadway at the curb");
+ else assert.ok(sidewalk([a,b],l.node.startsWith("toma")?2.5:1.5)&&streets.road(...ahead),where+" must be on the sidewalk facing the roadway");
+}
+for(const f of flora.flora)for(const g of f.groups){
+ // Same spots as the viewer: a row of four along the curb, or a 2 x 2 cluster inside a planted square; shrubs between trees.
+ const [a,b]=g.at, spots=g.row?[-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]):[[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
+ const pairs=g.row?[[0,1],[1,2],[2,3]]:[[0,1],[2,3],[0,2],[1,3]];
+ for(const p of [...spots,...pairs.map(([i,j])=>[(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2])])
+  assert.ok(sidewalk(p,5)&&streets.toRoad(...p)>=.75,f.name+" tree or shrub at ["+p.map(v=>v.toFixed(1))+"] must be on a sidewalk or square, off the roadway");
+}
 for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");
  assert.ok(["left","right"].includes(s.side),s.id+" missing panel placement");
