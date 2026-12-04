@@ -155,6 +155,23 @@ export async function start(sections) {
     pin.hidden=Math.abs(projected.x)>1 || Math.abs(projected.y)>1 || Math.abs(projected.z)>1;
     if(!pin.hidden){pin.style.left=(projected.x+1)*viewport.width/2+"px";pin.style.top=(1-projected.y)*viewport.height/2+"px";}
   }
+  // Inside the free stage the pin sits on its anchor; otherwise it is clamped to the stage border, pointing towards the anchor.
+  const viewSpace=new THREE.Vector3();
+  function placePhoto(pin,anchor,show){
+    pin.hidden=!show;if(!show)return;
+    const behind=viewSpace.copy(anchor).applyMatrix4(camera.matrixWorldInverse).z>0;
+    projected.copy(anchor).project(camera);
+    const x=(projected.x+1)*viewport.width/2, y=(1-projected.y)*viewport.height/2, {left,right,top,bottom}=stage;
+    // The bubble rises about 100 px above its spot, so the spot must sit that far below the top.
+    const edge=behind || x<left || x>right || y<top+100 || y>bottom;
+    pin.classList.toggle("is-edge",edge);
+    if(!edge){pin.style.left=x+"px";pin.style.top=y+"px";pin.style.translate="";return;}
+    const cx=(left+right)/2, cy=(top+bottom)/2, flip=behind?-1:1, dx=flip*(x-cx), dy=flip*(y-cy);
+    const k=Math.min((right-left)/2/Math.abs(dx),(bottom-top)/2/Math.abs(dy)), heading=Math.atan2(dy,dx);
+    pin.style.left=cx+dx*k+"px";pin.style.top=cy+dy*k+"px";
+    pin.style.translate=(-50-50*Math.cos(heading))+"% "+(-50-50*Math.sin(heading))+"%";
+    pin.style.setProperty("--heading",heading+"rad");
+  }
   function selectCut(node){
     document.querySelector("#poligonal .study-choices button[data-node='"+node+"']")?.click();
   }
@@ -323,6 +340,20 @@ export async function start(sections) {
       pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin)});
     }
   }
+  // S8: PRE-05 photos as round bubbles at their spot (plot metres from the sheet); off-screen ones become an arrow on the view edge.
+  const photoSection=sections.find(s=>s.photos), photoPins=[];
+  const gallery=photoSection?.photos.map(p=>({src:p.src,alt:p.label+" · "+p.alt})) ?? [];
+  for(const [i,photo] of (photoSection?.photos ?? []).entries()){
+    const pin=document.createElement("button");pin.type="button";pin.className="photo-pin";pin.dataset.label=photo.label;pin.hidden=true;
+    const image=new Image();image.src=photo.src;image.alt="";image.loading="lazy";
+    const name=document.createElement("strong");name.textContent=photo.label;pin.append(image,name);
+    for(const [text,className] of [[photo.category,"photo-category"],[photo.note,"photo-note"]]){
+      if(!text)continue;const span=document.createElement("span");span.className=className;span.textContent=text;pin.append(span);
+    }
+    pin.setAttribute("aria-label","Ver foto: "+photo.label+", "+photo.alt);
+    pin.onclick=()=>document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:pin}}));
+    document.body.append(pin);photoPins.push({pin,anchor:at(photo.at)});
+  }
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
@@ -348,6 +379,8 @@ export async function start(sections) {
   controls.maxDistance = camera.far * 0.6;
 
   let current, motion, frameTween, planned, viewport, pending = 0, lastTime = 0, elapsed = 0;
+  // Screen area left free by the rail, panel, masthead and footer (set in setFrame); photo pins stay inside it.
+  let stage = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
   const up = new THREE.Vector3(0, 1, 0);
   const orbit = new THREE.Vector3();
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass g");
@@ -456,6 +489,7 @@ export async function start(sections) {
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
     placePin(centroidPin,centroidAnchor,current.id==="centroide");
     for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
+    for(const p of photoPins)placePhoto(p.pin,p.anchor,Boolean(current.photos));
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
     if (moving()) queueDraw();
   }
@@ -468,6 +502,7 @@ export async function start(sections) {
     const rail = document.querySelector(".rail")?.getBoundingClientRect().right ?? 0;
     const left = !compact && panel && current.side !== "right" ? panel.right + 18 : rail + 10;
     const right = !compact && panel && current.side === "right" ? panel.left - 18 : width - 16;
+    stage = { left: left + 8, right: right - 8, top: compact ? 120 : 140, bottom: compact ? height * 0.46 : height - 44 };
     const x = 0.5 - (left + right) / (2 * width);
     const y = hero ? (compact ? 0.13 : 0.04) : compact ? 0.22 : 0.02;
     const maxX = Math.max(0.24, (right - left) / width) * 0.96;

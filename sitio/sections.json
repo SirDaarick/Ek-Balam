@@ -879,7 +879,7 @@
   },
   {
     "id": "imagen-urbana",
-    "label": "Imagen Urbana e Hitos",
+    "label": "Imagen urbana",
     "title": "IMAGEN URBANA",
     "ref": "PRE-05",
     "text": "UAM Xochimilco · Bordes · Hitos · Sendas",
@@ -917,6 +917,18 @@
         "key": "PRE-05",
         "alt": "PRE-05 · IMAGEN URBANA"
       }
+    ],
+    "photos": [
+      { "label": "NODOS", "src": "imagen-urbana/nodos.webp", "alt": "Parque al norte del predio", "at": [83, -240] },
+      { "label": "SENDAS", "src": "imagen-urbana/calle-norte.webp", "alt": "Calle junto a la esquina noreste del predio", "at": [136, -3] },
+      { "label": "TRANSPORTE", "src": "imagen-urbana/transporte-canal.webp", "alt": "Transporte público sobre Av. Canal Nacional", "at": [160, 50] },
+      { "label": "BORDES", "src": "imagen-urbana/bordes.webp", "alt": "Canal Nacional y la Ciénega", "at": [316, 212] },
+      { "label": "SENDAS", "src": "imagen-urbana/sendas-este.webp", "alt": "Calle al oriente del predio", "at": [165, 90] },
+      { "label": "SENDAS", "src": "imagen-urbana/andadores.webp", "alt": "Andadores al sureste del predio", "at": [148, 122] },
+      { "label": "SENDAS", "src": "imagen-urbana/sendas-oeste.webp", "alt": "Calle junto al lindero norte del predio", "at": [43, -1] },
+      { "label": "NODOS", "src": "imagen-urbana/nodos.webp", "alt": "Parque al suroeste del predio", "at": [-122, 149] },
+      { "label": "CALLES PRINCIPALES", "category": "TRANSPORTE", "src": "imagen-urbana/transporte-sur.webp", "alt": "Calle principal con transporte público", "at": [-150, 277] },
+      { "label": "UAM XOCHIMILCO", "category": "HITOS", "note": "5 minutos caminando", "src": "imagen-urbana/uam-xochimilco.webp", "alt": "Campus a 5 minutos caminando del predio", "at": [-65, 392] }
     ],
     "section": "I",
     "item": 8,

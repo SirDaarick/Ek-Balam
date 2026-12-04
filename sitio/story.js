@@ -134,6 +134,8 @@ function createSheetViewer(){
  stage.onpointerdown=e=>{dragged=false;if(zoom){drag=[e.clientX,e.clientY,x,y];stage.setPointerCapture(e.pointerId);}};
  stage.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(Math.hypot(dx,dy)>3)dragged=true;x=drag[2]+dx;y=drag[3]+dy;position();};
  stage.onlostpointercapture=()=>{drag=null;};image.onload=position;new ResizeObserver(position).observe(stage);
+ // The viewer's PRE-05 photo pins open their photos in this same dialog.
+ document.addEventListener("photo-open",e=>{sheets=e.detail.items;trigger=e.detail.trigger;dialog.showModal();show(e.detail.index);});
  return (panel,items)=>{
   const button=el("button");button.type="button";button.className="sheet-preview";button.setAttribute("aria-haspopup","dialog");
   const thumb=new Image();thumb.loading="lazy";thumb.src=items[0].src;thumb.alt=items[0].alt;

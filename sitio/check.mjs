@@ -73,6 +73,16 @@ const concept=sections.find(s=>s.id==="concepto");
 assert.match(concept.logo,/^(M[\d. ]+Z)+$/);
 assert.deepEqual(concept.concept.map(b=>[b.title,b.items.length]),[["Diseño",1],["Funcionalidad",4],["Simbolismo",4]]);
 assert.equal(sections.filter(s=>s.effect==="trace").map(s=>s.id).join(),"trazo");
+// S8: PRE-05 photos as 3D bubbles in plot metres, only in "imagen-urbana", with UAM Xochimilco as the HITOS landmark.
+assert.deepEqual(sections.filter(s=>s.photos).map(s=>s.id),["imagen-urbana"]);
+const urban=sections.find(s=>s.id==="imagen-urbana");
+assert.equal(urban.label,"Imagen urbana");
+assert.deepEqual([...new Set(urban.photos.map(p=>p.label))],["NODOS","SENDAS","TRANSPORTE","BORDES","CALLES PRINCIPALES","UAM XOCHIMILCO"]);
+assert.deepEqual(urban.photos.filter(p=>p.note).map(p=>[p.label,p.category,p.note]),[["UAM XOCHIMILCO","HITOS","5 minutos caminando"]]);
+for(const p of urban.photos){
+ assert.match(p.src,/^imagen-urbana\/[a-z0-9-]+\.webp$/);assert.ok((await stat(here(p.src))).size>1000,p.src);assert.ok(p.alt,p.src);
+ assert.ok(p.at.length===2&&p.at.every(v=>Number.isFinite(v)&&Math.abs(v)<1000),p.src+" position");
+}
 for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");
  assert.ok(["left","right"].includes(s.side),s.id+" missing panel placement");
