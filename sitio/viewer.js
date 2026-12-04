@@ -268,6 +268,32 @@ export async function start(sections) {
   const riskMap=new THREE.Mesh(new THREE.CircleGeometry(sections.find(s=>s.mapRadius)?.mapRadius ?? 1,96),new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false}));
   riskMap.rotation.x=-Math.PI/2;riskMap.position.set(plotCenter.x,siteBounds.min.y,plotCenter.z);riskMap.renderOrder=-1;riskMap.visible=false;scene.add(riskMap);
   const hiddenGround=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+  // S11: free-area zones in plot metres (a east along the north edge, b south) from the NW corner of the terrain.
+  const zoneGroup=new THREE.Group(), zonePins=[];zoneGroup.visible=false;scene.add(zoneGroup);
+  const zoneSection=sections.find(s=>s.zones);
+  if(zoneSection){
+    let nw,ne;
+    (named.get("terreno") ?? model).traverse(o=>{
+      const pos=o.geometry?.attributes.position;if(!pos)return;
+      for(let i=0;i<pos.count;i++){
+        const v=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+        if(!nw || v.x+v.z<nw.x+nw.z)nw=v;
+        if(!ne || v.x-v.z>ne.x-ne.z)ne=v;
+      }
+    });
+    const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
+    const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
+    for(const zone of zoneSection.zones){
+      const material=new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+      for(const area of zone.areas){
+        const shape=new THREE.Shape(area.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
+        const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),material);
+        mesh.position.y=siteBounds.max.y+.06;zoneGroup.add(mesh);
+      }
+      const pin=document.createElement("span");pin.className="zone-pin";pin.textContent=zone.label;pin.hidden=true;
+      pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin)});
+    }
+  }
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
@@ -391,6 +417,7 @@ export async function start(sections) {
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
     placePin(centroidPin,centroidAnchor,current.id==="centroide");
+    for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
     if (moving()) queueDraw();
   }
@@ -457,7 +484,7 @@ export async function start(sections) {
       // The flat block bases would cover the risk map; the houses parented to them stay.
       if(risk && object.name==="contexto")object.material=hiddenGround;
     }
-    riskMap.visible=Boolean(risk);
+    riskMap.visible=Boolean(risk);zoneGroup.visible=Boolean(current.zones);
     if(risk){
       if(!riskTextures.has(risk.map))riskTextures.set(risk.map,new THREE.TextureLoader().load(risk.map,texture=>{texture.colorSpace=THREE.SRGBColorSpace;queueDraw();}));
       riskMap.material.map=riskTextures.get(risk.map);riskMap.material.needsUpdate=true;

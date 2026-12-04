@@ -178,6 +178,11 @@ async function init(){
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
+  if(s.zones){
+   const legend=el("ul");legend.className="risk-legend zone-legend";legend.setAttribute("aria-label","Distribución del área libre en la maqueta");
+   for(const z of s.zones){const li=el("li",z.label);li.style.setProperty("--level-color",z.color);legend.append(li);}
+   panel.append(legend);
+  }
   if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","oferta-analoga":"Comparar rentas","viabilidad":"Costos e ingresos estimados"};
    const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row){
     const cell=el("td");if(/^(pasa|cumple|no pasa|no cumple)$/i.test(v)){

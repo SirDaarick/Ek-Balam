@@ -52,6 +52,11 @@ for(const l of risk.layers){assert.match(l.map,/^riesgos\/[a-z-]+\.webp$/);asser
 assert.deepEqual(risk.legend.map(([label])=>label),["RIESGO NULO","RIESGO MUY BAJO","RIESGO BAJO","RIESGO MODERADO","RIESGO ALTO"]);
 assert.deepEqual(risk.notes,["Radio: 500 m","Terreno ubicado en zonas TIPO II y III"]);
 assert.ok(risk.mapRadius>500);
+// S11: grey permeable and green garden zones, in plot metres, only in the free-area state.
+assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["absorcion"]);
+const zones=sections.find(s=>s.id==="absorcion").zones;
+assert.deepEqual(zones.map(z=>[z.label,z.color]),[["Permeable 30%","#8d949b"],["Jardín 70%","#5e9a4f"]]);
+for(const z of zones)for(const p of [z.pin,...z.areas.flat()])assert.ok(p[0]>=0&&p[0]<=143.1&&p[1]>=0&&p[1]<=104.7,z.label+" point outside the plot");
 // S3: the concept bubble and the terrain trace share one closed outline of the UAM logo.
 const concept=sections.find(s=>s.id==="concepto");
 assert.match(concept.logo,/^(M[\d. ]+Z)+$/);
