@@ -170,6 +170,282 @@
     ]
   },
   {
+    "id": "terreno",
+    "label": "Geometrización y Trazos Reguladores",
+    "title": "TERRENO",
+    "ref": "PRE-09",
+    "text": "El predio de 13,625.03 m² y su poligonal de seis vértices: el punto de partida de la geometrización.",
+    "side": "right",
+    "camera": [
+      5,
+      217,
+      58
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-21.jpg",
+        "key": "PRE-09",
+        "alt": "PRE-09 · MODULACIÓN POR REJILLA"
+      }
+    ],
+    "focus": "reticula",
+    "section": "I",
+    "item": 2,
+    "key": "PRE-09"
+  },
+  {
+    "id": "reticula",
+    "label": "Geometrización y Trazos Reguladores",
+    "title": "MODULACIÓN POR REJILLA",
+    "ref": "PRE-09",
+    "text": "Modulación por rejilla",
+    "side": "right",
+    "camera": [
+      5,
+      217,
+      58
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono",
+      "reticula"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-21.jpg",
+        "key": "PRE-09",
+        "alt": "PRE-09 · MODULACIÓN POR REJILLA"
+      }
+    ],
+    "focus": "reticula",
+    "section": "I",
+    "item": 2,
+    "key": "PRE-09"
+  },
+  {
+    "id": "centroide",
+    "label": "Geometrización y Trazos Reguladores",
+    "title": "CENTROIDE",
+    "ref": "PRE-10",
+    "text": "Centroide · Construcción del centroide",
+    "side": "right",
+    "camera": [
+      5,
+      217,
+      58
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono",
+      "centroide",
+      "reticula",
+      "trazos_reguladores"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-22.jpg",
+        "key": "PRE-10",
+        "alt": "PRE-10 · CENTROIDE"
+      },
+      {
+        "src": "laminas/page-21.jpg",
+        "key": "PRE-09",
+        "alt": "PRE-09 · MODULACIÓN POR REJILLA"
+      }
+    ],
+    "focus": "reticula",
+    "layers": [
+      {
+        "node": "trazos_reguladores",
+        "label": "Construcción del centroide",
+        "description": "Construcción del centroide"
+      },
+      {
+        "node": "reticula",
+        "label": "Retícula",
+        "description": "Retícula"
+      }
+    ],
+    "section": "I",
+    "item": 2,
+    "key": "PRE-10"
+  },
+  {
+    "id": "concepto",
+    "label": "Proceso Conceptual",
+    "title": "CONCEPTO",
+    "ref": "PRE-12",
+    "text": "",
+    "side": "left",
+    "camera": [
+      5,
+      217,
+      58
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-25.jpg",
+        "key": "PRE-12",
+        "alt": "PRE-12 · CONCEPTUALIZACIÓN"
+      },
+      {
+        "src": "laminas/page-23.jpg",
+        "key": "PRE-11",
+        "alt": "PRE-11 · CONCEPTO"
+      }
+    ],
+    "focus": "reticula",
+    "logo": "M42.5 15.5 40.3 18.8 28 47.5 26.3 49.8 20 63.8 7 93.5 7.5 95 32.3 95 33.8 94 46.3 64.5 55 46.5 57 49 59.3 54.3 59.3 56 42.5 92.5 42.8 95 68 94.8 72.3 86 73.5 86.5 75 90.5 77 93 81.8 95 126.8 94.8 131.5 91.8 134.3 86 135.3 86.5 139.5 95 164.5 95 165 93 155.5 72.8 151 61.3 148 56 149 51.8 152.3 46.3 153.3 47 173.8 94.3 175 95 200.5 94.8 200.5 93.3 198.8 91 176.3 38.8 174 35.5 165.5 15.8 139.5 15.5 138.5 16.3 135 24 133.8 23.8 130.8 17.8 127.3 15.5 79.8 15.8 76 18.3 73.5 23.8 72.3 24.3 68.5 15.8ZM47.8 18.8 66.5 19 76 41.3 78.3 44.8 86.5 63.3 92.8 78.8 95.5 83 98.3 85 101.3 86 105.8 86 110.5 84 113.3 81 121.8 61 123.3 60 132.5 80 132.5 82.3 128.5 90.5 126.5 91.5 79.8 91 76 85.3 55.5 37.5 50.8 28.5 47 20ZM141.5 18.8 160 19.3 154.8 32.5 146.3 50.3 145 49.5 136.5 29.8 137.3 26.5 140.5 19.5ZM103.5 27.3 107.8 28.3 110.8 31.3 121 54.5 111 78.5 108.3 81.8 105 83 101.3 82.8 98.5 81.5 96.8 79.5 86.3 55.8 96.8 30.8 100.5 27.8Z",
+    "concept": [
+      {
+        "title": "Diseño",
+        "items": [
+          "El diseño se inspira en la fuerza de la pantera negra y la estructura de la UAM."
+        ]
+      },
+      {
+        "title": "Funcionalidad",
+        "items": [
+          "Prioriza la iluminación natural.",
+          "Mejora la ventilación cruzada.",
+          "Organización jerárquica de espacios (privado vs. común).",
+          "Zonas de servicios concentradas."
+        ]
+      },
+      {
+        "title": "Simbolismo",
+        "lead": "Logo de la UAM",
+        "items": [
+          "Conocimiento (Estructuras de estudio)",
+          "Apertura (Interacción social)",
+          "Identidad (Sentido de pertenencia)",
+          "Crecimiento (Forma acendente)"
+        ]
+      }
+    ],
+    "section": "I",
+    "item": 3,
+    "key": "PRE-12"
+  },
+  {
+    "id": "trazo",
+    "label": "Proceso Conceptual",
+    "title": "TRAZO EN TERRENO",
+    "ref": "PRE-12",
+    "text": "Paso 1 · Concepto unificado: el logo de la UAM se traza sobre el terreno.",
+    "side": "right",
+    "camera": [
+      5,
+      217,
+      58
+    ],
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible",
+      "edificio"
+    ],
+    "show": [],
+    "isolate": [
+      "terreno",
+      "poligono"
+    ],
+    "images": [
+      {
+        "src": "laminas/page-25.jpg",
+        "key": "PRE-12",
+        "alt": "PRE-12 · CONCEPTUALIZACIÓN"
+      }
+    ],
+    "focus": "reticula",
+    "effect": "trace",
+    "section": "I",
+    "item": 3,
+    "key": "PRE-12"
+  },
+  {
     "id": "analisis-sitio",
     "label": "Análisis de Sitio (Lámina PRE-01)",
     "title": "ANÁLISIS DE SITIO",
@@ -210,7 +486,7 @@
     ],
     "effect": "sun",
     "section": "I",
-    "item": 2,
+    "item": 4,
     "key": "PRE-01"
   },
   {
@@ -324,7 +600,7 @@
       }
     ],
     "section": "I",
-    "item": 3,
+    "item": 5,
     "key": "PRE-02A",
     "table": {
       "headers": [
@@ -444,7 +720,7 @@
       }
     ],
     "section": "I",
-    "item": 4,
+    "item": 6,
     "key": "PRE-03"
   },
   {
@@ -490,7 +766,7 @@
     ],
     "focus": "poligono",
     "section": "I",
-    "item": 5,
+    "item": 7,
     "key": "PRE-04"
   },
   {
@@ -535,7 +811,7 @@
       }
     ],
     "section": "I",
-    "item": 6,
+    "item": 8,
     "key": "PRE-05"
   },
   {
@@ -581,7 +857,7 @@
     ],
     "focus": "arboles",
     "section": "I",
-    "item": 7,
+    "item": 9,
     "key": "PRE-06",
     "table": {
       "headers": [
@@ -684,7 +960,7 @@
     ],
     "focus": "envolvente_normativa",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07",
     "stats": [
       [
@@ -745,7 +1021,7 @@
     ],
     "focus": "plano_virtual",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07"
   },
   {
@@ -791,7 +1067,7 @@
     ],
     "focus": "jardin",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07"
   },
   {
@@ -849,7 +1125,7 @@
     ],
     "focus": "azotea",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07-A"
   },
   {
@@ -896,7 +1172,7 @@
       }
     ],
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07-F",
     "stats": [
       [
@@ -951,7 +1227,7 @@
     ],
     "focus": "ruta_accesible",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07-A"
   },
   {
@@ -996,7 +1272,7 @@
     ],
     "focus": "nucleo_escaleras",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07-H"
   },
   {
@@ -1045,7 +1321,7 @@
     ],
     "focus": "elevadores",
     "section": "I",
-    "item": 8,
+    "item": 10,
     "key": "PRE-07-C"
   },
   {
@@ -1087,121 +1363,12 @@
       }
     ],
     "section": "I",
-    "item": 9,
+    "item": 11,
     "key": "PRE-08"
   },
   {
-    "id": "reticula",
-    "label": "Geometrización y Trazos Reguladores",
-    "title": "MODULACIÓN POR REJILLA",
-    "ref": "PRE-09",
-    "text": "Modulación por rejilla · Centroide",
-    "side": "right",
-    "camera": [
-      5,
-      217,
-      58
-    ],
-    "target": [
-      0,
-      0,
-      0
-    ],
-    "hide": [
-      "envolvente_normativa",
-      "plano_virtual",
-      "sol",
-      "vientos",
-      "ruta_accesible",
-      "edificio"
-    ],
-    "show": [],
-    "isolate": [
-      "terreno",
-      "poligono",
-      "centroide",
-      "reticula",
-      "trazos_reguladores"
-    ],
-    "images": [
-      {
-        "src": "laminas/page-21.jpg",
-        "key": "PRE-09",
-        "alt": "PRE-09 · MODULACIÓN POR REJILLA"
-      },
-      {
-        "src": "laminas/page-22.jpg",
-        "key": "PRE-10",
-        "alt": "PRE-10 · CENTROIDE"
-      }
-    ],
-    "focus": "reticula",
-    "layers": [
-      {
-        "node": "reticula",
-        "label": "Retícula",
-        "description": "Retícula"
-      },
-      {
-        "node": "trazos_reguladores",
-        "label": "Construcción del centroide",
-        "description": "Construcción del centroide"
-      }
-    ],
-    "section": "I",
-    "item": 10,
-    "key": "PRE-09"
-  },
-  {
-    "id": "concepto",
-    "label": "Proceso Conceptual y Volumetría",
-    "title": "CONCEPTO",
-    "ref": "PRE-11",
-    "text": "El diseño se inspira en la fuerza de la pantera negra y la estructura de la UAM.",
-    "side": "left",
-    "camera": [
-      142,
-      150,
-      180
-    ],
-    "target": [
-      0,
-      4,
-      0
-    ],
-    "hide": [
-      "reticula",
-      "trazos_reguladores",
-      "centroide",
-      "envolvente_normativa",
-      "plano_virtual",
-      "sol",
-      "vientos",
-      "ruta_accesible"
-    ],
-    "show": [
-      "edificio"
-    ],
-    "isolate": [],
-    "images": [
-      {
-        "src": "laminas/page-23.jpg",
-        "key": "PRE-11",
-        "alt": "PRE-11 · CONCEPTO"
-      },
-      {
-        "src": "laminas/page-25.jpg",
-        "key": "PRE-12",
-        "alt": "PRE-12 · CONCEPTUALIZACIÓN"
-      }
-    ],
-    "section": "I",
-    "item": 11,
-    "key": "PRE-11"
-  },
-  {
     "id": "volumetria",
-    "label": "Proceso Conceptual y Volumetría",
+    "label": "Volumetría",
     "title": "VOLUMETRÍA",
     "ref": "PRE-11-A",
     "text": "Conceptualización · Vivienda colectiva estudiantil",
@@ -1259,7 +1426,7 @@
     "focus": "edificio",
     "effect": "growth",
     "section": "I",
-    "item": 11,
+    "item": 12,
     "key": "PRE-11-A"
   },
   {

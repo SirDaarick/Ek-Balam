@@ -229,6 +229,36 @@ export async function start(sections) {
     [line,arrow.line,arrow.cone].forEach(o=>{o.material.depthTest=false;o.renderOrder=2;});
     solar.add(line,arrow);wind.push({curve,arrow});
   }
+  // S3 trace: the UAM-logo outline from the concept bubble, drawn on the plot around its centroid.
+  const trace=new THREE.Group();trace.visible=false;scene.add(trace);
+  let traceProgress=1, traceRibbon, traceFill;
+  const logo=sections.find(s=>s.logo)?.logo;
+  if(logo){
+    const loops=logo.split("M").filter(Boolean).map(loop=>{
+      const n=loop.replace("Z","").trim().split(/\s+/).map(Number);
+      return Array.from({length:n.length/2},(_,i)=>new THREE.Vector2(n[2*i]-103.75,n[2*i+1]-55.25));
+    });
+    const plot=bounds("poligono"), scale=(plot.max.x-plot.min.x)*.72/193.5, half=span*.0035/scale;
+    const ribbon=[], shape=new THREE.ShapePath(), d=new THREE.Vector2(), n=new THREE.Vector2();
+    for(const loop of loops){
+      shape.moveTo(loop[0].x,loop[0].y);loop.slice(1).forEach(p=>shape.lineTo(p.x,p.y));
+      loop.forEach((a,i)=>{
+        // Short overlapping pieces (about 1 m) let the stroke grow smoothly and close its corners.
+        const b=loop[(i+1)%loop.length], steps=Math.max(1,Math.ceil(a.distanceTo(b)*scale));
+        d.subVectors(b,a).normalize().multiplyScalar(half);n.set(-d.y,d.x);
+        for(let k=0;k<steps;k++){
+          const p=a.clone().lerp(b,k/steps).sub(d), q=a.clone().lerp(b,(k+1)/steps).add(d);
+          ribbon.push(p.x+n.x,p.y+n.y,0,p.x-n.x,p.y-n.y,0,q.x+n.x,q.y+n.y,0,q.x+n.x,q.y+n.y,0,p.x-n.x,p.y-n.y,0,q.x-n.x,q.y-n.y,0);
+        }
+      });
+    }
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(ribbon,3));
+    traceRibbon=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0x003778,side:THREE.DoubleSide,depthTest:false}));
+    traceFill=new THREE.Mesh(new THREE.ShapeGeometry(shape.toShapes(false)),new THREE.MeshBasicMaterial({color:0x2776bb,transparent:true,opacity:0,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
+    traceRibbon.renderOrder=4;traceFill.renderOrder=3;trace.add(traceFill,traceRibbon);
+    const origin=centroidAnchor ?? center;
+    trace.rotation.x=Math.PI/2;trace.scale.setScalar(scale);trace.position.set(origin.x,plot.max.y+.3,origin.z);
+  }
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
   ground.rotation.x=-Math.PI/2;ground.position.set(center.x,siteBounds.min.y-.05,center.z);
   ground.receiveShadow=true;solar.add(ground);
@@ -262,7 +292,7 @@ export async function start(sections) {
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass g");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
-  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible));
+  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (trace.visible && traceProgress < 1));
   controls.addEventListener("change", queueDraw);
   controls.addEventListener("start", () => { manualView = true; });
   // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
@@ -337,6 +367,12 @@ export async function start(sections) {
       wind.forEach(({curve,arrow},i)=>{const t=reduced.matches?.55:(elapsed*.19+i*.24)%1;arrow.position.copy(curve.getPoint(t));arrow.setDirection(curve.getTangent(t));});
     }
 
+    if (trace.visible && traceRibbon) {
+      // Start once the camera has settled; reduced motion shows the finished drawing.
+      traceProgress = reduced.matches ? 1 : THREE.MathUtils.clamp((elapsed - 0.7) / 3.2, 0, 1);
+      traceRibbon.geometry.setDrawRange(0, Math.floor(traceProgress * traceRibbon.geometry.attributes.position.count / 6) * 6);
+      traceFill.material.opacity = 0.22 * THREE.MathUtils.smoothstep(traceProgress, 0.85, 1);
+    }
     const { width, height } = viewport;
     camera.zoom = frame.zoom;
     camera.setViewOffset(width, height, width * frame.x, height * frame.y, width, height);
@@ -402,7 +438,7 @@ export async function start(sections) {
       if(current.layers?.some(l=>names.has(l.node)) && !names.has(choice))object.visible=false;
       const reliefPart=Object.keys(reliefMats).find(key=>names.has(key));
       if(reliefPart){object.material=reliefMats[reliefPart];continue;}
-      const terrainStudy=(current.profiles || current.layers) && names.has("terreno");
+      const terrainStudy=(current.profiles || current.layers || mode()==="trace") && names.has("terreno");
       const ink=cut ? (cut.node===choice ? cut.color : "#828993") : contour ? "#476e69" :
         terrainStudy ? "#edf1f3" : current.layers && names.has("centroide") ? "#be5b2e" : null;
       object.material = materialFor(
@@ -411,7 +447,7 @@ export async function start(sections) {
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
     }
-    solar.visible=mode()==="sun";
+    solar.visible=mode()==="sun";trace.visible=mode()==="trace";
     gl.shadowMap.enabled=key.castShadow=solar.visible;
     for(const {object,names,role} of renderables){
       if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;

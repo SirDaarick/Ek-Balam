@@ -87,6 +87,20 @@ function studyChoices(panel,s){
  }
  buttons.forEach((b,i)=>b.onclick=()=>select(i));panel.append(group,figure);select(0);
 }
+// PRE-12 layout: the UAM logo in a round bubble, followed by the sheet's three text blocks.
+function conceptBubble(panel,s){
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+ svg.setAttribute("viewBox","2 10 204 90");svg.setAttribute("role","img");svg.setAttribute("aria-label","Logo de la UAM");
+ path.setAttribute("d",s.logo);path.setAttribute("fill-rule","evenodd");svg.append(path);
+ const bubble=el("figure");bubble.className="concept-bubble";bubble.append(svg);panel.classList.add("concept-panel");panel.append(bubble);
+ for(const b of s.concept){
+  const block=el("div");block.className="concept-block";block.append(el("h3",b.title));
+  if(b.lead)block.append(el("p",b.lead));
+  if(b.items.length>1){const list=el("ul");for(const t of b.items)list.append(el("li",t));block.append(list);}
+  else block.append(el("p",b.items[0]));
+  panel.append(block);
+ }
+}
 
 function createSheetViewer(){
  const dialog=$("#sheet-dialog"),stage=dialog.querySelector(".sheet-stage"),image=stage.querySelector("img");
@@ -144,6 +158,7 @@ async function init(){
    if(words.length<=70)panel.append(el("p",t));
    else{panel.append(el("p",words.slice(0,70).join(" ")));disclosures(panel,"Ver más").append(el("p",words.slice(70).join(" ")));}
   }
+  if(s.concept)conceptBubble(panel,s);
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
    for(const [id,label] of [["seccion-i","Iniciar recorrido"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));

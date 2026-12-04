@@ -5,7 +5,7 @@ const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
-assert.equal(sections.length,57);
+assert.equal(sections.length,60);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
 const [districtMap,parcelMap]=await Promise.all(["culhuacan","predio"].map(id=>readFile(here("mapas/"+id+".svg"),"utf8")));
@@ -43,7 +43,12 @@ for(const i of contours.children){
  assert.ok(elevationRange(node).every(y=>Math.abs(y-h)<.07),node.name+" must lie at its documented height");
 }
 assert.deepEqual(contours.children.map(i=>model.nodes[i].extras.relative_elevation_m).sort((a,b)=>a-b),[-5,-4,-3,-2,-1,0]);
-assert.deepEqual(sections.find(s=>s.id==="reticula").layers.map(l=>l.node),["reticula","trazos_reguladores"]);
+assert.deepEqual(sections.find(s=>s.id==="centroide").layers.map(l=>l.node),["trazos_reguladores","reticula"]);
+// S3: the concept bubble and the terrain trace share one closed outline of the UAM logo.
+const concept=sections.find(s=>s.id==="concepto");
+assert.match(concept.logo,/^(M[\d. ]+Z)+$/);
+assert.deepEqual(concept.concept.map(b=>[b.title,b.items.length]),[["Diseño",1],["Funcionalidad",4],["Simbolismo",4]]);
+assert.equal(sections.filter(s=>s.effect==="trace").map(s=>s.id).join(),"trazo");
 for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");
  assert.ok(["left","right"].includes(s.side),s.id+" missing panel placement");
@@ -66,7 +71,7 @@ for(const s of sections){
 }
 // Page 02 is the navigation contract; repeated states share an index item.
 const expectedGroups=[
- ["localizacion","analisis-sitio","poligonal","riesgo","infraestructura","imagen-urbana","flora-fauna","cos-cus alturas absorcion instalaciones-azotea numero-viviendas accesibilidad incendio circulacion-vertical","programa","reticula","concepto volumetria"],
+ ["localizacion","terreno reticula centroide","concepto trazo","analisis-sitio","poligonal","riesgo","infraestructura","imagen-urbana","flora-fauna","cos-cus alturas absorcion instalaciones-azotea numero-viviendas accesibilidad incendio circulacion-vertical","programa","volumetria"],
  ["usuario","radio-influencia","perfil-estudiantil","oferta-analoga","viabilidad","pro-forma"],
  ["anexo","mobiliario","vm-houses"],
  ["fichas-normativas","propiedad","condominio","emplazamiento","espacios","dimensiones","inclusion"],
