@@ -44,6 +44,14 @@ for(const i of contours.children){
 }
 assert.deepEqual(contours.children.map(i=>model.nodes[i].extras.relative_elevation_m).sort((a,b)=>a-b),[-5,-4,-3,-2,-1,0]);
 assert.deepEqual(sections.find(s=>s.id==="centroide").layers.map(l=>l.node),["trazos_reguladores","reticula"]);
+// S5: the five PRE-03 risk maps, their symbology and the 500 m radius note.
+const risk=sections.find(s=>s.id==="riesgo");
+assert.equal(risk.side,"right");
+assert.deepEqual(risk.layers.map(l=>l.label),["RIESGO POR SISMOS","RIESGO POR HUNDIMIENTOS","RIESGO POR LLUVIAS EXTREMAS","VULNERABILIDAD FÍSICA","VULNERABILIDAD SOCIAL"]);
+for(const l of risk.layers){assert.match(l.map,/^riesgos\/[a-z-]+\.webp$/);assert.ok((await stat(here(l.map))).size>1000,l.map);}
+assert.deepEqual(risk.legend.map(([label])=>label),["RIESGO NULO","RIESGO MUY BAJO","RIESGO BAJO","RIESGO MODERADO","RIESGO ALTO"]);
+assert.deepEqual(risk.notes,["Radio: 500 m","Terreno ubicado en zonas TIPO II y III"]);
+assert.ok(risk.mapRadius>500);
 // S3: the concept bubble and the terrain trace share one closed outline of the UAM logo.
 const concept=sections.find(s=>s.id==="concepto");
 assert.match(concept.logo,/^(M[\d. ]+Z)+$/);

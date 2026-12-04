@@ -262,6 +262,12 @@ export async function start(sections) {
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
   ground.rotation.x=-Math.PI/2;ground.position.set(center.x,siteBounds.min.y-.05,center.z);
   ground.receiveShadow=true;solar.add(ground);
+  // S5: a PRE-03 map draped on the ground around the plot; mapRadius is the image half-width in metres (north up = -Z).
+  // Drawn first without depth so the massing, plot and lines sit on it without z-fighting at long range.
+  const riskTextures=new Map(), plotCenter=bounds("poligono").getCenter(new THREE.Vector3());
+  const riskMap=new THREE.Mesh(new THREE.CircleGeometry(sections.find(s=>s.mapRadius)?.mapRadius ?? 1,96),new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false}));
+  riskMap.rotation.x=-Math.PI/2;riskMap.position.set(plotCenter.x,siteBounds.min.y,plotCenter.z);riskMap.renderOrder=-1;riskMap.visible=false;scene.add(riskMap);
+  const hiddenGround=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
@@ -384,7 +390,7 @@ export async function start(sections) {
     gl.render(scene, camera);
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
-    placePin(centroidPin,centroidAnchor,Boolean(current.layers));
+    placePin(centroidPin,centroidAnchor,current.id==="centroide");
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
     if (moving()) queueDraw();
   }
@@ -428,6 +434,7 @@ export async function start(sections) {
     const shown = filter ? [] : current.show;
     const choice=document.querySelector("#"+current.id+" .study-choices")?.dataset.selected;
     for(const cut of cuts)cut.button.setAttribute("aria-pressed",String(choice===cut.node));
+    const risk=current.mapRadius && current.layers.find(l=>l.node===choice);
     for (const { object, names, role, zone, sourceMaterial } of renderables) {
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
@@ -438,14 +445,22 @@ export async function start(sections) {
       if(current.layers?.some(l=>names.has(l.node)) && !names.has(choice))object.visible=false;
       const reliefPart=Object.keys(reliefMats).find(key=>names.has(key));
       if(reliefPart){object.material=reliefMats[reliefPart];continue;}
-      const terrainStudy=(current.profiles || current.layers || mode()==="trace") && names.has("terreno");
+      const centroidStudy=current.id==="centroide";
+      const terrainStudy=(current.profiles || centroidStudy || mode()==="trace") && names.has("terreno");
       const ink=cut ? (cut.node===choice ? cut.color : "#828993") : contour ? "#476e69" :
-        terrainStudy ? "#edf1f3" : current.layers && names.has("centroide") ? "#be5b2e" : null;
+        terrainStudy ? "#edf1f3" : centroidStudy && names.has("centroide") ? "#be5b2e" : null;
       object.material = materialFor(
         object, selected?.length && !highlighted ? "ghost" : role, highlighted,
         current.id === "zonificacion" && highlighted ? zone : undefined,
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
+      // The flat block bases would cover the risk map; the houses parented to them stay.
+      if(risk && object.name==="contexto")object.material=hiddenGround;
+    }
+    riskMap.visible=Boolean(risk);
+    if(risk){
+      if(!riskTextures.has(risk.map))riskTextures.set(risk.map,new THREE.TextureLoader().load(risk.map,texture=>{texture.colorSpace=THREE.SRGBColorSpace;queueDraw();}));
+      riskMap.material.map=riskTextures.get(risk.map);riskMap.material.needsUpdate=true;
     }
     solar.visible=mode()==="sun";trace.visible=mode()==="trace";
     gl.shadowMap.enabled=key.castShadow=solar.visible;

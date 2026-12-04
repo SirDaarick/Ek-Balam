@@ -688,8 +688,8 @@
     "side": "right",
     "camera": [
       0,
-      331,
-      140
+      1050,
+      430
     ],
     "target": [
       0,
@@ -718,6 +718,65 @@
         "key": "PRE-03",
         "alt": "PRE-03 · RIESGO Y VULNERABILIDAD"
       }
+    ],
+    "layers": [
+      {
+        "node": "sismos",
+        "label": "RIESGO POR SISMOS",
+        "description": "Geológicos",
+        "map": "riesgos/sismos.webp"
+      },
+      {
+        "node": "hundimientos",
+        "label": "RIESGO POR HUNDIMIENTOS",
+        "description": "Geológicos",
+        "map": "riesgos/hundimientos.webp"
+      },
+      {
+        "node": "lluvias",
+        "label": "RIESGO POR LLUVIAS EXTREMAS",
+        "description": "Hidrometeorológicos",
+        "map": "riesgos/lluvias.webp"
+      },
+      {
+        "node": "vulnerabilidad-fisica",
+        "label": "VULNERABILIDAD FÍSICA",
+        "description": "Vulnerabilidad",
+        "map": "riesgos/vulnerabilidad-fisica.webp"
+      },
+      {
+        "node": "vulnerabilidad-social",
+        "label": "VULNERABILIDAD SOCIAL",
+        "description": "Vulnerabilidad",
+        "map": "riesgos/vulnerabilidad-social.webp"
+      }
+    ],
+    "mapRadius": 581,
+    "legend": [
+      [
+        "RIESGO NULO",
+        "#79ae68"
+      ],
+      [
+        "RIESGO MUY BAJO",
+        "#b6d26b"
+      ],
+      [
+        "RIESGO BAJO",
+        "#faf971"
+      ],
+      [
+        "RIESGO MODERADO",
+        "#f3c057"
+      ],
+      [
+        "RIESGO ALTO",
+        "#fa8c6a"
+      ]
+    ],
+    "notes": [
+      "Radio: 500 m",
+      "Terreno ubicado en zonas TIPO II y III"
     ],
     "section": "I",
     "item": 6,

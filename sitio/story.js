@@ -66,7 +66,7 @@ function profileChart(profile) {
 }
 function studyChoices(panel,s){
  const profiles=Boolean(s.profiles), options=s.profiles||s.layers;
- const group=el("div");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label",profiles?"Seleccionar corte":"Vista del centroide");
+ const group=el("div");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label",profiles?"Seleccionar corte":s.legend?"Seleccionar mapa de riesgo":"Vista del centroide");
  const figure=el("figure");figure.className="study-reading";
  const desc=el("figcaption");desc.setAttribute("aria-live","polite");
  const buttons=options.map(o=>{
@@ -80,12 +80,20 @@ function studyChoices(panel,s){
   if(profiles){
    figure.append(el("strong","Perfil "+choice.label+" · cota relativa (m)"),profileChart(choice));
   }else{
-   const fallback=new Image();fallback.className="layer-fallback";fallback.alt=s.images[i].alt;fallback.src=s.images[i].src;figure.append(fallback);
+   const image=choice.map?{src:choice.map,alt:"Mapa: "+choice.label}:s.images[i];
+   const fallback=new Image();fallback.className="layer-fallback";fallback.alt=image.alt;fallback.src=image.src;figure.append(fallback);
   }
   figure.append(desc);
   document.dispatchEvent(new CustomEvent("study:choice",{detail:{id:s.id,node:choice.node}}));
  }
- buttons.forEach((b,i)=>b.onclick=()=>select(i));panel.append(group,figure);select(0);
+ buttons.forEach((b,i)=>b.onclick=()=>select(i));panel.append(group,figure);
+ if(s.legend){
+  const legend=el("ul");legend.className="risk-legend";legend.setAttribute("aria-label","Simbología");
+  for(const [label,color] of s.legend){const li=el("li",label);li.style.setProperty("--level-color",color);legend.append(li);}
+  const notes=el("ul");notes.className="risk-notes";for(const t of s.notes)notes.append(el("li",t));
+  panel.append(legend,notes);
+ }
+ select(0);
 }
 // PRE-12 layout: the UAM logo in a round bubble, followed by the sheet's three text blocks.
 function conceptBubble(panel,s){

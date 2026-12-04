@@ -8,6 +8,7 @@ const sections = JSON.parse((await readFile(new URL("sections.json", site), "utf
 const files = new Set([
   "index.html", "story.js", "viewer.js", "study.css", "sections.json",
   ...sections.flatMap(section => (section.images ?? []).map(image => image.src)),
+  ...sections.flatMap(section => (section.layers ?? []).flatMap(layer => layer.map ?? [])),
 ]);
 for (const file of [...files, "modelo/maqueta.glb"]) {
   const target = new URL(file, out);
