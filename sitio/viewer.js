@@ -416,7 +416,7 @@ export async function start(sections) {
   });
   const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
   const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
-  // S7: PRE-04 infrastructure as low-poly models built here, enlarged (poles and drains 2.5x, signs 5x, connections 6x) so they read from the section camera.
+  // S7: PRE-04 infrastructure as low-poly models built here, enlarged just enough to read from the section camera while fitting a 2 m sidewalk.
   const infraGroup=new THREE.Group(), infraParts=new Map();infraGroup.visible=false;scene.add(infraGroup);
   let emphasized=null;
   for(const layer of sections.find(s=>s.layers?.some(l=>l.points))?.layers.filter(l=>l.points) ?? []){
@@ -437,13 +437,15 @@ export async function start(sections) {
       "toma-luz":()=>[part(box(.35,1.6,.25),tint,0,.8),part(box(.3,.4,.1),light,0,1.15,.17),part(box(.48,.06,.36),ink,0,1.63)],
     };
     const template=new THREE.Group();template.add(...models[layer.node]());
-    const group=new THREE.Group(), size={alumbrado:2.5,alcantarillado:2.5,"toma-agua":6,"toma-luz":6}[layer.node] ?? 5;group.userData.infra=layer.node;
+    const group=new THREE.Group(), size={alumbrado:1.3,alcantarillado:1.3}[layer.node] ?? 2;group.userData.infra=layer.node;
     // Each point is [a, b, heading]: the heading (degrees in plot metres, 0 east, 90 south) points at the roadway.
     // Lamp arms and the hydrant outlet point along +X; sign faces and the meter-box door face +Z.
     const front={"doble-sentido":Math.PI/2,"un-sentido":Math.PI/2,"toma-luz":Math.PI/2}[layer.node] ?? 0;
     for(const [a,b,heading] of layer.points){
       const item=template.clone(), h=THREE.MathUtils.degToRad(heading), toward=east.clone().multiplyScalar(Math.cos(h)).addScaledVector(south,Math.sin(h));
       item.position.copy(at([a,b]));item.position.y=siteBounds.max.y;
+      // Drain centres were placed 2.5 m off the curb for the old 2.5x cover; pull the smaller cover back against the curb.
+      if(layer.node==="alcantarillado")item.position.addScaledVector(toward,-(2.5-.95*size));
       item.rotation.y=Math.atan2(-toward.z,toward.x)+front;item.scale.setScalar(size);group.add(item);
     }
     infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
@@ -496,13 +498,14 @@ export async function start(sections) {
       for(const [gi,g] of species.groups.entries()){
         const [a,b]=g.at, spots=g.row ? [-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]) : [[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
         spots.forEach((p,k)=>{
-          const tree=variants[(k+gi)%2].clone(),s=.9+.07*((k+gi)%3);tree.position.copy(foot(p));
-          tree.rotation.set(.03*(k%3-1),k*2.1+gi,.03*((k+1)%3-1));tree.scale.set(s,s*(.94+.06*((k+1)%3)),s);treeGroup.add(tree);
+          // Sidewalk rows get narrower, shorter crowns so they fit the 2 m sidewalk; squares keep full size.
+          const tree=variants[(k+gi)%2].clone(),s=.9+.07*((k+gi)%3),w=g.row?.55:1,v=g.row?.8:1;tree.position.copy(foot(p));
+          tree.rotation.set(.03*(k%3-1),k*2.1+gi,.03*((k+1)%3-1));tree.scale.set(s*w,s*v*(.94+.06*((k+1)%3)),s*w);treeGroup.add(tree);
         });
         // Shrubs sit between neighbouring trees.
         for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]]){
           const bush=new THREE.Mesh(shrubs[(i+j)%2],shrub);bush.position.copy(foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]));
-          bush.rotation.y=i+j;bush.scale.setScalar(1+.1*(i%2));floraGroup.add(bush);
+          bush.rotation.y=i+j;bush.scale.setScalar((g.row?.6:1)*(1+.1*(i%2)));floraGroup.add(bush);
         }
       }
     }
