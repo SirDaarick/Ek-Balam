@@ -5,7 +5,7 @@ const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
-assert.equal(sections.length,60);
+assert.equal(sections.length,57);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
 const [districtMap,parcelMap]=await Promise.all(["culhuacan","predio"].map(id=>readFile(here("mapas/"+id+".svg"),"utf8")));
@@ -147,6 +147,15 @@ for(const l of infra.layers.slice(1))for(const [a,b,h] of l.points){
  // Drains sit on the roadway against the curb; the rest stand on the sidewalk facing the roadway.
  if(l.node==="alcantarillado")assert.ok(streets.road(a,b)&&streets.toCurb(a,b)<=3,where+" must be on the roadway at the curb");
  else assert.ok(sidewalk([a,b],l.node.startsWith("toma")?2.5:1.5)&&streets.road(...ahead),where+" must be on the sidewalk facing the roadway");
+ // Client round 2: traffic direction is painted on the roadway, one arrow per lane (same offsets as viewer.js).
+ for(const into of {"doble-sentido":[3,6],"un-sentido":[4.5]}[l.node] ?? [])
+  assert.ok(streets.road(a+into*Math.cos(h*Math.PI/180),b+into*Math.sin(h*Math.PI/180)),where+" floor arrow "+into+" m in must be on the roadway");
+}
+// Client round 2: bus routes run on the roadway, sampled every 2 m.
+assert.ok(urban.routes.length>=1&&urban.routes.every(r=>r.label&&r.note&&r.buses>=1&&r.path.length>=2),"transport routes");
+for(const r of urban.routes)for(let i=1;i<r.path.length;i++){
+ const [[a1,b1],[a2,b2]]=[r.path[i-1],r.path[i]],n=Math.ceil(Math.hypot(a2-a1,b2-b1)/2);
+ for(let k=0;k<=n;k++)assert.ok(streets.road(a1+(a2-a1)*k/n,b1+(b2-b1)*k/n),r.label+" route must stay on the roadway");
 }
 for(const f of flora.flora)for(const g of f.groups){
  // Same spots as the viewer: a row of four along the curb, or a 2 x 2 cluster inside a planted square; shrubs between trees.
@@ -166,7 +175,7 @@ for(const s of sections){
    assert.match(svg,/<g id="map"/);assert.match(svg,/<path /);assert.doesNotMatch(svg,/<image\b|data:image/i);assert.ok(im.alt);continue;
   }assert.match(im.src,/^laminas\/(page-\d+|concepto)\.jpg$/);assert.ok(im.alt);assert.ok((await stat(here(im.src))).size>1000);}
 }
-const order=["I","II","III","IV","V","VI"];
+const order=["I","II","III","IV","V"];
 assert.deepEqual([...new Set(sections.map(s=>s.section).filter(Boolean))],order);
 assert.equal(sections[0].id,"portada");assert.equal(sections.at(-1).id,"recorrido-libre");
 for(const s of sections){
@@ -177,9 +186,8 @@ for(const s of sections){
 }
 // Page 02 is the navigation contract; repeated states share an index item.
 const expectedGroups=[
- ["localizacion","terreno reticula centroide","concepto trazo","analisis-sitio","poligonal","riesgo","infraestructura","imagen-urbana","flora-fauna","cos-cus alturas absorcion instalaciones-azotea numero-viviendas accesibilidad incendio circulacion-vertical","programa","volumetria"],
- ["usuario","radio-influencia","perfil-estudiantil","oferta-analoga","viabilidad","pro-forma"],
- ["anexo","mobiliario","vm-houses"],
+ ["localizacion","terreno reticula centroide","concepto trazo trazo-edificio trazo-jardin jardin-final edificio-jardin","analisis-sitio","poligonal","riesgo","infraestructura","imagen-urbana","flora-fauna","cos-cus alturas absorcion instalaciones-azotea numero-viviendas accesibilidad incendio circulacion-vertical","programa","volumetria"],
+ ["usuario","viabilidad","pro-forma"],
  ["fichas-normativas","propiedad","condominio","emplazamiento","espacios","dimensiones","inclusion"],
  ["prototipo-1","prototipo-2","prototipo-3","prototipo-4","prototipo-5 prototipo-6 prototipo-7","","","prototipo-8"],
  ["contexto-urbano","zonificacion jardin","niveles","tipos-vivienda"]
@@ -201,7 +209,9 @@ const pageKeys=new Map(firstKeys.map((key,i)=>[i+3,key]));
 for(const [first,last,start] of [[31,41,15],[43,52,26],[54,75,36],[78,92,58]]){
  for(let page=first;page<=last;page++)pageKeys.set(page,"PRE-"+String(start+page-first).padStart(2,"0"));
 }
-pageKeys.set(76,"PRE-57");for(let page=94;page<=97;page++)pageKeys.set(page,"");
+pageKeys.set(76,"PRE-57");
+// Client round 2: PRE-18 (pages 34-39) and the area studies PRE-26 to PRE-35 (pages 43-52) were removed.
+for(const page of [34,35,36,37,38,39,43,44,45,46,47,48,49,50,51,52])pageKeys.delete(page);for(let page=94;page<=97;page++)pageKeys.set(page,"");
 const used=new Set();
 for(const s of sections){
  for(const im of s.images.filter(im=>im.src.endsWith(".jpg"))){
@@ -214,4 +224,15 @@ for(const s of sections){
 assert.equal(used.size,pageKeys.size,"missing sheet");
 assert.doesNotMatch(JSON.stringify(sections),/409|requiere revisión|por verificar|parece calculado|no sustituye|no acredita|no representa|aproximad|por confirmar/i);
 assert.ok(sections.some(s=>s.text.includes("98 viviendas (provisional)")));
-console.log(`Verified ${sections.length} states, six sections, camera targets, GLB references and sheet assets.`);
+// Client round 2: Section I cover carries the project title; the three market sheets share one state.
+// S1 concept sequence: logo trace, scroll-driven morph into the two-block footprint, garden over its guides, built massing.
+const step=id=>sections.find(s=>s.id===id);
+assert.deepEqual(["trazo","trazo-edificio","trazo-jardin","jardin-final","edificio-jardin"].map(id=>step(id).effect ?? ""),["trace","morph","garden","planted","built"]);
+assert.ok(step("trazo-edificio").scrub && step("trazo-jardin").scrub);
+assert.equal(step("trazo-edificio").footprint.length,2);
+for(const loop of step("trazo-edificio").footprint)assert.ok(loop.length>=4 && loop.every(([a,b])=>a>=0 && a<=130 && b>=0 && b<=110));
+assert.ok(step("trazo-jardin").garden.split("M").filter(Boolean).length>100 && step("trazo-jardin").guides.every(g=>g.length===3 && g[2]>0));
+assert.deepEqual(["title","subtitle"].map(k=>sections.find(s=>s.id==="seccion-i")[k]),["VIVIENDA ESTUDIANTIL - EK' BALAM","Metodología y análisis de sitio"]);
+assert.deepEqual(sections.find(s=>s.id==="usuario").images.map(i=>i.src),["laminas/page-31.jpg","laminas/page-32.jpg","laminas/page-33.jpg"]);
+for(const id of ["radio-influencia","perfil-estudiantil","oferta-analoga","anexo","mobiliario","vm-houses"])assert.ok(!sections.some(s=>s.id===id),id+" was removed");
+console.log(`Verified ${sections.length} states, five sections, camera targets, GLB references and sheet assets.`);

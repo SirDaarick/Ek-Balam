@@ -1,4 +1,4 @@
-const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: ESTUDIO DE ÁREAS Y MODELOS ANÁLOGOS", "IV": "SECCIÓN IV: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "V": "SECCIÓN V: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA", "VI": "SECCIÓN VI: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
+const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "IV": "SECCIÓN IV: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA", "V": "SECCIÓN V: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
 const $=s=>document.querySelector(s);
 function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;}
 function link(s,label){const a=el("a",label);a.href="#"+s.id;return a;}
@@ -194,11 +194,13 @@ async function init(){
   const part=el("section");part.id=s.id;part.dataset.side=s.side||"left";part.dataset.chapter=chapter;
   const panel=el("div");panel.className=s.divider?"divider-heading":"panel";
   if(s.divider)part.className="divider";
+  if(s.scrub)part.classList.add("scrub");
   if(s.section){
    panel.append(el("small","SECCIÓN "+s.section+(s.item?" · "+s.item:"")));
    if(s.key){const chip=el("span",s.key);chip.className="sheet-key";panel.append(chip);}
   }
   panel.append(el(i?"h2":"h1",s.title));
+  if(s.subtitle){const sub=el("p",s.subtitle);sub.className="subtitle";panel.append(sub);}
   if(s.stats){
    const stats=el("dl");stats.className="stats";
    for(const [value,label] of s.stats){const tile=el("div");tile.append(el("dt",label),el("dd",value));stats.append(tile);}
@@ -228,7 +230,7 @@ async function init(){
    for(const z of s.zones){const li=el("li",z.label);li.style.setProperty("--level-color",z.color);legend.append(li);}
    panel.append(legend);
   }
-  if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","oferta-analoga":"Comparar rentas","viabilidad":"Costos e ingresos estimados"};
+  if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","viabilidad":"Costos e ingresos estimados"};
    const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row){
     const cell=el("td");if(/^(pasa|cumple|no pasa|no cumple)$/i.test(v)){
      const badge=el("span",v);badge.className="verdict "+(/^no /i.test(v)?"fail":"pass");cell.append(badge);
@@ -252,11 +254,17 @@ async function init(){
 
  }
  $("#loading").remove();let active=-1,queued=false;const journey=locationJourney(document.getElementById("localizacion"));
- function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active)return;active=i;
+ // A scrub state is taller than the screen; its scroll progress (0-1) drives the viewer, forward and backward.
+ function scrub(i){
+  if(!sections[i].scrub)return;
+  const rect=parts[i].getBoundingClientRect(),value=Math.min(1,Math.max(0,-rect.top/Math.max(1,rect.height-innerHeight)));
+  document.dispatchEvent(new CustomEvent("study:progress",{detail:{id:sections[i].id,value}}));
+ }
+ function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active){scrub(i);return;}active=i;
   for(const a of [...links,...chapterLinks.values()])a?.removeAttribute("aria-current");links[i]?.setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
   $("#folio").textContent=[sections[i].key,sections[i].title].filter(Boolean).join(" · ");
   for(const [id,c] of carousels)c.hidden=id!==sections[i].id;
-  document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));}
+  document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));scrub(i);}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
  addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);new ResizeObserver(queue).observe($("#story"));
  document.addEventListener("keydown",e=>{

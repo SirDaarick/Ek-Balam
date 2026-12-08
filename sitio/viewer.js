@@ -190,7 +190,7 @@ export async function start(sections) {
     const names = new Set();
     for (let node = object; node; node = node.parent) names.add(node.name);
     const role = hasAny(names, markNames) ? "mark" : hasAny(names, surfaceNames) ? "surface" : "solid";
-    renderables.push({ object, names, role, sourceMaterial: object.material, zone: zoneNames.find(name => names.has(name)) });
+    renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry, zone: zoneNames.find(name => names.has(name)) });
   });
 
   const bounds = name => new THREE.Box3().setFromObject(named.get(name) ?? model);
@@ -350,61 +350,34 @@ export async function start(sections) {
   const solarMarker = new THREE.Mesh(new THREE.SphereGeometry(span*.032,24,16),new THREE.MeshBasicMaterial({color:0xffaf23}));
   solar.add(orbitLine,solarMarker);
   const wind = [];
-  // Two flows keep the dominant NE/SW directions and converge on the plot centroid.
-  const windTarget=centroidAnchor ?? center;
-  for(let i=0;i<6;i++){
-    const from=new THREE.Vector3(i<3?.2:-.24,0,i<3?-.21:.21).multiplyScalar(span), dir=from.clone().normalize();
-    const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar((i%3-1)*span*.05);
-    const to=dir.clone().multiplyScalar(span*.04).addScaledVector(side,.2);
+  // Two flows from the client's arrows, nearly north-south (N from slightly east, S from slightly west), converge on the centroid.
+  // Each streamline is cut where it first meets the massing and fades out towards that point; dashes travel along it.
+  const windTarget=centroidAnchor ?? center, massing=renderables.filter(r=>r.object.isMesh && hasAny(r.names,["edificio","contexto"])).map(r=>r.object);
+  const windRay=new THREE.Raycaster(), windMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    uniforms:{time:{value:0},color:{value:new THREE.Color(0x2b7fb8)}},
+    vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader:`varying vec2 vUv; uniform float time; uniform vec3 color; uniform float phase, len;
+      void main(){ float u=vUv.x, fade=smoothstep(0.,.12,u)*(1.-smoothstep(.62,1.,u));
+        float dash=pow(fract(u*len/14.-time+phase),4.); gl_FragColor=vec4(color,fade*(.16+.84*dash)); }`});
+  for(let i=0;i<14;i++){
+    const north=i<7, k=i%7, from=new THREE.Vector3(north?.1:-.1,0,north?-.5:.5).multiplyScalar(span), dir=from.clone().normalize();
+    const side=new THREE.Vector3(-dir.z,0,dir.x).multiplyScalar((k-3)*span*.035), height=siteBounds.max.y+6+2.5*(k%4);
+    const to=dir.clone().multiplyScalar(span*.03).addScaledVector(side,.15);
     from.add(side);
     const curve=new THREE.CatmullRomCurve3([0,.25,.5,.75,1].map(t=>from.clone().lerp(to,t).add(windTarget)
-      .addScaledVector(side,Math.sin(t*Math.PI*2+i*.2)*.3).setY(siteBounds.max.y+5+2*Math.sin(t*Math.PI))));
-    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(36)),new THREE.LineBasicMaterial({color:0x438bbc}));
-    const arrow=new THREE.ArrowHelper(curve.getTangent(0),curve.getPoint(0),span*.076,0x126894,span*.04,span*.025);
-    // Converging flows cross the massing, so draw them on top of it.
-    [line,arrow.line,arrow.cone].forEach(o=>{o.material.depthTest=false;o.renderOrder=2;});
-    solar.add(line,arrow);wind.push({curve,arrow});
-  }
-  // S3 trace: the UAM-logo outline from the concept bubble, drawn on the plot around its centroid.
-  const trace=new THREE.Group();trace.visible=false;scene.add(trace);
-  let traceProgress=1, traceRibbon, traceFill;
-  const logo=sections.find(s=>s.logo)?.logo;
-  if(logo){
-    const loops=logo.split("M").filter(Boolean).map(loop=>{
-      const n=loop.replace("Z","").trim().split(/\s+/).map(Number);
-      return Array.from({length:n.length/2},(_,i)=>new THREE.Vector2(n[2*i]-103.75,n[2*i+1]-55.25));
-    });
-    const plot=bounds("poligono"), scale=(plot.max.x-plot.min.x)*.72/193.5, half=span*.0035/scale;
-    const ribbon=[], shape=new THREE.ShapePath(), d=new THREE.Vector2(), n=new THREE.Vector2();
-    for(const loop of loops){
-      shape.moveTo(loop[0].x,loop[0].y);loop.slice(1).forEach(p=>shape.lineTo(p.x,p.y));
-      loop.forEach((a,i)=>{
-        // Short overlapping pieces (about 1 m) let the stroke grow smoothly and close its corners.
-        const b=loop[(i+1)%loop.length], steps=Math.max(1,Math.ceil(a.distanceTo(b)*scale));
-        d.subVectors(b,a).normalize().multiplyScalar(half);n.set(-d.y,d.x);
-        for(let k=0;k<steps;k++){
-          const p=a.clone().lerp(b,k/steps).sub(d), q=a.clone().lerp(b,(k+1)/steps).add(d);
-          ribbon.push(p.x+n.x,p.y+n.y,0,p.x-n.x,p.y-n.y,0,q.x+n.x,q.y+n.y,0,q.x+n.x,q.y+n.y,0,p.x-n.x,p.y-n.y,0,q.x-n.x,q.y-n.y,0);
-        }
-      });
+      .addScaledVector(side,Math.sin(t*Math.PI*2+i*.7)*.25).setY(height+1.5*Math.sin(t*Math.PI))));
+    let points=curve.getPoints(80);
+    for(let p=1;p<points.length;p++){
+      const step=points[p].clone().sub(points[p-1]);windRay.set(points[p-1],step.clone().normalize());windRay.far=step.length();
+      const hit=windRay.intersectObjects(massing,false)[0];
+      if(hit){points=[...points.slice(0,p),hit.point];break;}
     }
-    const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.Float32BufferAttribute(ribbon,3));
-    traceRibbon=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:0x003778,side:THREE.DoubleSide,depthTest:false}));
-    traceFill=new THREE.Mesh(new THREE.ShapeGeometry(shape.toShapes(false)),new THREE.MeshBasicMaterial({color:0x2776bb,transparent:true,opacity:0,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
-    traceRibbon.renderOrder=4;traceFill.renderOrder=3;trace.add(traceFill,traceRibbon);
-    const origin=centroidAnchor ?? center;
-    trace.rotation.x=Math.PI/2;trace.scale.setScalar(scale);trace.position.set(origin.x,plot.max.y+.3,origin.z);
+    if(points.length<4)continue;
+    const kept=new THREE.CatmullRomCurve3(points), length=kept.getLength();
+    const material=windMaterial.clone();material.uniforms.time=windMaterial.uniforms.time;material.uniforms.phase={value:i*.37};material.uniforms.len={value:length};
+    const tube=new THREE.Mesh(new THREE.TubeGeometry(kept,Math.max(8,Math.round(length/1.5)),span*.003,5),material);tube.renderOrder=2;
+    solar.add(tube);wind.push(tube);
   }
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
-  ground.rotation.x=-Math.PI/2;ground.position.set(center.x,siteBounds.min.y-.05,center.z);
-  ground.receiveShadow=true;solar.add(ground);
-  // S5: a PRE-03 map draped on the ground around the plot; mapRadius is the image half-width in metres (north up = -Z).
-  // Drawn first without depth so the massing, plot and lines sit on it without z-fighting at long range.
-  const riskTextures=new Map(), plotCenter=bounds("poligono").getCenter(new THREE.Vector3());
-  const riskMap=new THREE.Mesh(new THREE.CircleGeometry(sections.find(s=>s.mapRadius)?.mapRadius ?? 1,96),new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false}));
-  riskMap.rotation.x=-Math.PI/2;riskMap.position.set(plotCenter.x,siteBounds.min.y,plotCenter.z);riskMap.renderOrder=-1;riskMap.visible=false;scene.add(riskMap);
-  const hiddenGround=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
-  // Plot metres (a east along the north edge, b south) from the NW corner of the terrain; used by S11 zones and S7 infrastructure.
   let nw,ne;
   (named.get("terreno") ?? model).traverse(o=>{
     const pos=o.geometry?.attributes.position;if(!pos)return;
@@ -416,6 +389,131 @@ export async function start(sections) {
   });
   const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
   const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
+  // S1 concept sequence on the plot, everything in plot metres: the UAM logo turned to the building's north-south orientation
+  // (timed trace), its outline morphing into the two-block footprint as the story scrolls, then the garden traced in green over
+  // its guide circles, and finally the footprint raised as a volume next to the model's garden.
+  const trace=new THREE.Group(), volumeGroup=new THREE.Group();trace.visible=volumeGroup.visible=false;scene.add(trace,volumeGroup);
+  let traceProgress=1, scrubProgress=0, updateScrub=()=>{};
+  const logo=sections.find(s=>s.logo)?.logo, footprint=sections.find(s=>s.footprint)?.footprint, gardenState=sections.find(s=>s.garden);
+  const traceLift=bounds("poligono").max.y+.3, half=span*.0035, toWorld=p=>at(p).setY(traceLift);
+  // Thick strokes are short overlapping pieces (about 1 m), so they grow smoothly and close their corners.
+  function stroke(paths,width,closed){
+    const out=[], d=new THREE.Vector3(), n=new THREE.Vector3(), y=traceLift;
+    for(const path of paths){
+      const pts=path.map(toWorld);
+      for(let i=0;i<(closed?pts.length:pts.length-1);i++){
+        const a=pts[i], b=pts[(i+1)%pts.length], steps=Math.max(1,Math.ceil(a.distanceTo(b)));
+        d.subVectors(b,a).normalize().multiplyScalar(width);n.set(-d.z,0,d.x);
+        for(let k=0;k<steps;k++){
+          const p=a.clone().lerp(b,k/steps).sub(d), q=a.clone().lerp(b,(k+1)/steps).add(d);
+          out.push(p.x+n.x,y,p.z+n.z,p.x-n.x,y,p.z-n.z,q.x+n.x,y,q.z+n.z,q.x+n.x,y,q.z+n.z,p.x-n.x,y,p.z-n.z,q.x-n.x,y,q.z-n.z);
+        }
+      }
+    }
+    return new THREE.BufferAttribute(new Float32Array(out),3);
+  }
+  const strokeMesh=(color,opacity=1)=>{
+    const mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,opacity}));
+    mesh.renderOrder=4;mesh.frustumCulled=false;trace.add(mesh);return mesh;
+  };
+  const fillMesh=(loops,color)=>{
+    const shape=new THREE.ShapePath();
+    for(const loop of loops){const [first,...rest]=loop.map(toWorld);shape.moveTo(first.x,first.z);rest.forEach(v=>shape.lineTo(v.x,v.z));}
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape.toShapes(false)).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
+    mesh.position.y=traceLift;mesh.renderOrder=3;trace.add(mesh);return mesh;
+  };
+  const traceParts={};
+  if(logo && footprint){
+    const corners=footprint.flat(), a=corners.map(p=>p[0]), b=corners.map(p=>p[1]);
+    const mid=[(Math.min(...a)+Math.max(...a))/2,(Math.min(...b)+Math.max(...b))/2], s=(Math.max(...b)-Math.min(...b))*.92/193.5;
+    // Logo units (y down, 193.5 wide) turned a quarter clockwise so the logo runs north-south over the building.
+    const logoLoops=logo.split("M").filter(Boolean).map(loop=>{
+      const n=loop.replace("Z","").trim().split(/\s+/).map(Number);
+      return Array.from({length:n.length/2},(_,i)=>[mid[0]-(n[2*i+1]-55.25)*s,mid[1]+(n[2*i]-103.75)*s]);
+    });
+    traceParts.logo=strokeMesh(0x003778);traceParts.logo.geometry.setAttribute("position",stroke(logoLoops,half,true));
+    traceParts.logoFill=fillMesh(logoLoops,0x2776bb);
+    // Each logo loop morphs into one block: both resampled to the same count, same winding, starting at their north-west point.
+    const resample=(loop,count)=>{
+      let pts=loop.map(p=>new THREE.Vector2(...p));
+      if(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p.x*q.y-q.x*p.y;},0)<0)pts.reverse();
+      const start=pts.reduce((best,p,i)=>p.x+p.y<pts[best].x+pts[best].y?i:best,0);
+      pts=[...pts.slice(start),...pts.slice(0,start),pts[start]];
+      const lengths=[0];for(let i=1;i<pts.length;i++)lengths.push(lengths[i-1]+pts[i].distanceTo(pts[i-1]));
+      const out=[];let k=1;
+      for(let j=0;j<count;j++){const d=lengths.at(-1)*j/count;while(lengths[k]<d)k++;out.push(pts[k-1].clone().lerp(pts[k],(d-lengths[k-1])/(lengths[k]-lengths[k-1]||1)));}
+      return out;
+    };
+    const pairs=logoLoops.map((loop,i)=>[resample(loop,240),resample(footprint[i%footprint.length],240)]);
+    traceParts.morph=strokeMesh(0x003778);traceParts.footprintFill=fillMesh(footprint,0x2776bb);
+    traceParts.footprint=strokeMesh(0x1760a0,.55);traceParts.footprint.geometry.setAttribute("position",stroke(footprint,half*.7,true));
+    let morphed=-1;
+    const morph=value=>{
+      const e=value*value*(3-2*value);if(e===morphed)return;morphed=e;
+      traceParts.morph.geometry.setAttribute("position",stroke(pairs.map(([from,to])=>from.map((p,j)=>[p.x+(to[j].x-p.x)*e,p.y+(to[j].y-p.y)*e])),half,true));
+      traceParts.footprintFill.material.opacity=.22*THREE.MathUtils.smoothstep(value,.85,1);
+    };
+    // Garden: guide circles first, then the green linework; both grow with the scroll.
+    const circles=(gardenState?.guides ?? []).map(([ca,cb,r])=>Array.from({length:73},(_,i)=>[ca+r*Math.cos(i*Math.PI/36),cb+r*Math.sin(i*Math.PI/36)]));
+    const lines=(gardenState?.garden ?? "").split("M").filter(Boolean).map(path=>{const n=path.trim().split(/\s+/).map(Number);return Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]);});
+    traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
+    traceParts.garden=strokeMesh(0x237a35);traceParts.garden.geometry.setAttribute("position",stroke(lines,half*.5,false));
+    const grow=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
+    updateScrub=()=>{
+      const value=reduced.matches ? 1 : scrubProgress, m=mode();
+      for(const [name,mesh] of Object.entries(traceParts))mesh.visible={trace:["logo","logoFill"],morph:["morph","footprintFill"],garden:["footprint","guides","garden"],planted:["footprint","garden"],built:["garden"]}[m]?.includes(name) ?? false;
+      if(m==="morph")morph(value);
+      if(m==="garden"){grow(traceParts.guides,value/.55);grow(traceParts.garden,(value-.4)/.6);}else grow(traceParts.garden,1);
+      traceParts.garden.material.depthTest=m==="built"; // the raised volume hides the garden behind it
+      queueDraw();
+    };
+    // Final step: the footprint raised to the study massing's height as a light volume.
+    const height=bounds("edificio").getSize(new THREE.Vector3()).y || 14;
+    const shape=new THREE.ShapePath();
+    for(const loop of footprint){const [first,...rest]=loop.map(toWorld);shape.moveTo(first.x,first.z);rest.forEach(v=>shape.lineTo(v.x,v.z));}
+    const volume=new THREE.Mesh(new THREE.ExtrudeGeometry(shape.toShapes(false),{depth:height,bevelEnabled:false}).rotateX(Math.PI/2),
+      new THREE.MeshStandardMaterial({color:0x2776bb,roughness:.85,transparent:true,opacity:.88}));
+    volume.position.y=siteBounds.max.y+height;volumeGroup.add(volume);
+  }
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
+  ground.rotation.x=-Math.PI/2;ground.position.set(center.x,siteBounds.min.y-.05,center.z);
+  ground.receiveShadow=true;solar.add(ground);
+  // S5: PRE-03 risk levels painted on the modeled context and plot. Each triangle takes the legend color that wins a vote of
+  // the map pixels around its centre (mapRadius = image half-width in metres, north up = -Z); unclassified spots stay neutral.
+  // All five maps are read once up front, so switching maps only swaps a color attribute.
+  const riskSection=sections.find(s=>s.mapRadius), plotCenter=bounds("poligono").getCenter(new THREE.Vector3());
+  const riskMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
+  if(riskSection){
+    const legend=riskSection.legend.map(([,hex])=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]);
+    const paint=[...riskSection.legend.map(([,hex])=>new THREE.Color(hex)),new THREE.Color(0xe0e5ea)];
+    const load=src=>new Promise((ok,fail)=>{const image=new Image();image.onload=()=>ok(image);image.onerror=fail;image.src=src;});
+    Promise.all(riskSection.layers.map(l=>load(l.map))).then(images=>{
+      const maps=images.map(image=>{const c=document.createElement("canvas");c.width=image.width;c.height=image.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(image,0,0);return g.getImageData(0,0,c.width,c.height);});
+      const level=({data,width,height},x,z)=>{
+        const votes=legend.map(()=>0), u=((x-plotCenter.x)/(2*riskSection.mapRadius)+.5)*width, v=((z-plotCenter.z)/(2*riskSection.mapRadius)+.5)*height;
+        for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+          const px=Math.round(u+dx*1.5), py=Math.round(v+dy*1.5);if(px<0||py<0||px>=width||py>=height)continue;
+          const i=4*(py*width+px);if(data[i+3]<200)continue;
+          let best=-1,bestD=2200;legend.forEach(([r,g,b],k)=>{const d=(data[i]-r)**2+(data[i+1]-g)**2+(data[i+2]-b)**2;if(d<bestD){bestD=d;best=k;}});
+          if(best>=0)votes[best]++;
+        }
+        const top=votes.indexOf(Math.max(...votes));return votes[top]>=3 ? top : legend.length;
+      };
+      const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+      for(const r of renderables){
+        if(!r.object.isMesh || !hasAny(r.names,["contexto","terreno"]))continue;
+        const geometry=r.sourceGeometry.index ? r.sourceGeometry.toNonIndexed() : r.sourceGeometry.clone(), pos=geometry.attributes.position;
+        const colors=maps.map(()=>new Float32Array(pos.count*3));
+        for(let i=0;i<pos.count;i+=3){
+          a.fromBufferAttribute(pos,i).applyMatrix4(r.object.matrixWorld);b.fromBufferAttribute(pos,i+1).applyMatrix4(r.object.matrixWorld);c.fromBufferAttribute(pos,i+2).applyMatrix4(r.object.matrixWorld);
+          maps.forEach((map,m)=>{const col=paint[level(map,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3)];for(let k=0;k<3;k++)col.toArray(colors[m],(i+k)*3);});
+        }
+        r.risk={geometry,colors:colors.map(array=>new THREE.BufferAttribute(array,3))};
+      }
+      if(current?.mapRadius)styleScene();
+    }).catch(error=>console.warn("risk maps unavailable",error));
+  }
+  // Plot metres (a east along the north edge, b south) from the NW corner of the terrain; used by S11 zones and S7 infrastructure.
   // S7: PRE-04 infrastructure as low-poly models built here, enlarged just enough to read from the section camera while fitting a 2 m sidewalk.
   const infraGroup=new THREE.Group(), infraParts=new Map();infraGroup.visible=false;scene.add(infraGroup);
   let emphasized=null;
@@ -425,28 +523,34 @@ export async function start(sections) {
     tint.emissive.set(layer.color);tint.emissiveIntensity=0;
     const part=(geometry,material,x,y,z=0,rz=0)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.rotation.z=rz;return m;};
     const cyl=(r,h,n=8)=>new THREE.CylinderGeometry(r,r,h,n), box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
-    // Road sign facing +Z: post, red disc, white face, black arrows (vertical pair for two-way, one horizontal for one-way).
-    const sign=arrows=>[part(cyl(.06,2.4,6),light,0,1.2),part(cyl(.45,.06,16).rotateX(Math.PI/2),tint,0,2.6),part(cyl(.36,.02,16).rotateX(Math.PI/2),light,0,2.6,.035),
-      ...arrows.flatMap(([x,y,r])=>[part(box(.07,.4,.02),ink,x,y,.05,r),part(new THREE.ConeGeometry(.11,.16,3),ink,x-Math.sin(r)*.24,y+Math.cos(r)*.24,.05,r)])];
+    // Traffic direction is painted on the roadway: a flat arrow 3.4 m long pointing along local +X.
+    const floorArrow=()=>{
+      const s=new THREE.Shape([[-1.7,-.16],[.5,-.16],[.5,-.55],[1.7,0],[.5,.55],[.5,.16],[-1.7,.16]].map(([x,y])=>new THREE.Vector2(x,y)));
+      Object.assign(tint,{polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+      return [part(new THREE.ShapeGeometry(s).rotateX(-Math.PI/2),tint,0,.04)];
+    };
     const models={
       alumbrado:()=>[part(cyl(.25,.4),ink,0,.2),part(cyl(.12,7,6),tint,0,3.5),part(box(1.8,.14,.14),tint,.85,6.95),part(box(.75,.22,.4),light,1.6,6.82)],
       alcantarillado:()=>[part(cyl(.95,.12,12),light,0,.06),part(cyl(.8,.2,12),tint,0,.12),...[-.4,0,.4].map(x=>part(box(.08,.06,1.2),light,x,.24))],
-      "doble-sentido":()=>sign([[-.1,2.6,0],[.1,2.6,Math.PI]]),
-      "un-sentido":()=>sign([[0,2.6,Math.PI/2]]),
+      "doble-sentido":floorArrow,
+      "un-sentido":floorArrow,
       "toma-agua":()=>[part(cyl(.22,.75),tint,0,.375),part(cyl(.27,.12),tint,0,.8),part(new THREE.ConeGeometry(.2,.22,8),tint,0,.97),part(cyl(.08,.7),light,0,.5,0,Math.PI/2)],
       "toma-luz":()=>[part(box(.35,1.6,.25),tint,0,.8),part(box(.3,.4,.1),light,0,1.15,.17),part(box(.48,.06,.36),ink,0,1.63)],
     };
     const template=new THREE.Group();template.add(...models[layer.node]());
-    const group=new THREE.Group(), size={alumbrado:1.3,alcantarillado:1.3}[layer.node] ?? 2;group.userData.infra=layer.node;
+    const group=new THREE.Group(), size={alumbrado:1.3,alcantarillado:1.3,"doble-sentido":1,"un-sentido":1}[layer.node] ?? 2;group.userData.infra=layer.node;
     // Each point is [a, b, heading]: the heading (degrees in plot metres, 0 east, 90 south) points at the roadway.
-    // Lamp arms and the hydrant outlet point along +X; sign faces and the meter-box door face +Z.
-    const front={"doble-sentido":Math.PI/2,"un-sentido":Math.PI/2,"toma-luz":Math.PI/2}[layer.node] ?? 0;
-    for(const [a,b,heading] of layer.points){
+    // Lamp arms and the hydrant outlet point along +X; the meter-box door faces +Z.
+    const front={"toma-luz":Math.PI/2}[layer.node] ?? 0;
+    // Floor arrows: [metres into the roadway from the sidewalk point, turn]; traffic keeps the sidewalk on its right, so the near lane
+    // runs a quarter turn clockwise from the heading (seen from above) and the far lane the other way. Same offsets in check.mjs.
+    const lanes={"doble-sentido":[[3,-Math.PI/2],[6,Math.PI/2]],"un-sentido":[[4.5,-Math.PI/2]]}[layer.node] ?? [[0,front]];
+    for(const [a,b,heading] of layer.points)for(const [into,turn] of lanes){
       const item=template.clone(), h=THREE.MathUtils.degToRad(heading), toward=east.clone().multiplyScalar(Math.cos(h)).addScaledVector(south,Math.sin(h));
-      item.position.copy(at([a,b]));item.position.y=siteBounds.max.y;
+      item.position.copy(at([a,b])).addScaledVector(toward,into);item.position.y=siteBounds.max.y;
       // Drain centres were placed 2.5 m off the curb for the old 2.5x cover; pull the smaller cover back against the curb.
       if(layer.node==="alcantarillado")item.position.addScaledVector(toward,-(2.5-.95*size));
-      item.rotation.y=Math.atan2(-toward.z,toward.x)+front;item.scale.setScalar(size);group.add(item);
+      item.rotation.y=Math.atan2(-toward.z,toward.x)+turn;item.scale.setScalar(size);group.add(item);
     }
     infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
   }
@@ -476,19 +580,60 @@ export async function start(sections) {
       if(!text)continue;const span=document.createElement("span");span.className=className;span.textContent=text;pin.append(span);
     }
     pin.setAttribute("aria-label","Ver foto: "+photo.label+", "+photo.alt);
-    pin.onclick=()=>document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:pin}}));
-    document.body.append(pin);photoPins.push({pin,anchor:at(photo.at)});
+    // Touch screens have no hover: the first tap highlights the element, the second opens the photo.
+    pin.onclick=()=>{
+      if(matchMedia("(hover: none)").matches && hot!==i){setHot(i);return;}
+      document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:pin}}));
+    };
+    pin.onpointerenter=pin.onfocus=()=>setHot(i);pin.onpointerleave=pin.onblur=()=>{if(hot===i)setHot(null);};
+    document.body.append(pin);photoPins.push({pin,anchor:at(photo.at),label:photo.label});
+  }
+  // S7: the hovered bubble grows and a pulsing ring marks its element on the ground; TRANSPORTE also lights the bus routes,
+  // their labels and the buses that loop along them (`routes` in plot metres, checked against the roadway in check.mjs).
+  const urbanGroup=new THREE.Group(), rings=[], buses=[], routePins=[];urbanGroup.visible=false;scene.add(urbanGroup);
+  let hot=null;
+  function setHot(index){
+    hot=index;photoPins.forEach(({pin},i)=>pin.classList.toggle("is-hot",i===index));queueDraw();
+  }
+  const ringGeometry=new THREE.RingGeometry(.8,1,48).rotateX(-Math.PI/2), discGeometry=new THREE.CircleGeometry(.8,48).rotateX(-Math.PI/2);
+  for(const {pin,anchor} of photoPins){
+    const color=new THREE.Color(getComputedStyle(pin).getPropertyValue("--photo-color").trim() || "#7d9eab"), ring=new THREE.Group();
+    ring.add(new THREE.Mesh(ringGeometry,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false})),
+      new THREE.Mesh(discGeometry,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.22,depthWrite:false})));
+    ring.position.copy(anchor).y+=.2;ring.renderOrder=3;ring.visible=false;urbanGroup.add(ring);rings.push(ring);
+  }
+  const routeMaterial=new THREE.MeshBasicMaterial({color:0x8a8660,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const busBody=new THREE.MeshStandardMaterial({color:0xf1efe6,roughness:.6}), busStripe=new THREE.MeshStandardMaterial({color:0x6f8a3c,roughness:.6}), busDark=new THREE.MeshStandardMaterial({color:0x26313b,roughness:.4});
+  const bus=new THREE.Group();
+  for(const [geometry,material,x,y,z] of [[new THREE.BoxGeometry(10,2.4,2.5),busBody,0,1.75,0],[new THREE.BoxGeometry(10.04,.45,2.54),busStripe,0,1.15,0],
+    [new THREE.BoxGeometry(8.6,.8,2.56),busDark,-.4,2.25,0],[new THREE.BoxGeometry(.1,1.1,2.1),busDark,5,2.1,0],
+    ...[-3.3,3.3].flatMap(x=>[-1.1,1.1].map(z=>[new THREE.CylinderGeometry(.5,.5,.3,10).rotateX(Math.PI/2),busDark,x,.5,z]))]){
+    const part=new THREE.Mesh(geometry,material);part.position.set(x,y,z);bus.add(part);
+  }
+  for(const route of photoSection?.routes ?? []){
+    const points=route.path.map(p=>at(p).setY(siteBounds.max.y+.08)), lengths=[0];
+    for(let k=1;k<points.length;k++){
+      const a=points[k-1],b=points[k],length=a.distanceTo(b);lengths.push(lengths[k-1]+length);
+      const strip=new THREE.Mesh(new THREE.PlaneGeometry(length,1.4).rotateX(-Math.PI/2),routeMaterial);
+      strip.position.copy(a).lerp(b,.5);strip.rotation.y=Math.atan2(-(b.z-a.z),b.x-a.x);urbanGroup.add(strip);
+    }
+    for(let k=0;k<route.buses;k++){const item=bus.clone();urbanGroup.add(item);buses.push({item,points,lengths,offset:k/route.buses});}
+    const pin=document.createElement("span");pin.className="route-pin";pin.hidden=true;pin.append(Object.assign(document.createElement("strong"),{textContent:route.label})," "+route.note);
+    document.body.append(pin);routePins.push({pin,anchor:points[0].clone().lerp(points.at(-1),.35)});
   }
   // S9: PRE-06 trees off the roadway (sidewalks and the squares east of the plot), four per group with shrubs, one species per group;
   // fauna groups in a canal patch east of the squares (Canal Nacional is outside the modeled context). All in plot metres.
-  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), floraTints=new Map();
-  floraGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup);
+  // Client round 2: these organized trees replace the model's own trees in every section; fauna and water stay in flora-fauna.
+  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), faunaGroup=new THREE.Group(), floraTints=new Map(), treeMaterials=[], fauna=[];
+  floraGroup.visible=faunaGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup,faunaGroup);
   if(floraSection){
-    const foot=p=>at(p).setY(siteBounds.max.y), reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true});
+    const foot=p=>at(p).setY(siteBounds.max.y), reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true,transparent:true});
     const shrub=painted(), shrubs=[11,12].map(seed=>{const kit=treeKit(seed);shrubForm(kit);return shade(mergeGeometries(kit.leaf),0x557f3e,"#d8e6a0");});
+    treeMaterials.push({materials:[shrub]});
     for(const [n,species] of floraSection.flora.entries()){
       const leaf=painted();leaf.emissive.set(species.color);leaf.emissiveIntensity=0;floraTints.set(species.node,leaf);
-      const [light,barkColor,build]=treeForms[species.node], bark=lowPoly(barkColor);
+      const [light,barkColor,build]=treeForms[species.node], bark=Object.assign(lowPoly(barkColor),{transparent:true});
+      treeMaterials.push({node:species.node,materials:[leaf,bark]});
       // Two seeded variants per species; clones share their geometry and materials.
       const variants=[1,2].map(v=>{
         const kit=treeKit(n*10+v);build(kit);const template=new THREE.Group();template.userData.species=species.node;
@@ -505,14 +650,14 @@ export async function start(sections) {
         // Shrubs sit between neighbouring trees.
         for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]]){
           const bush=new THREE.Mesh(shrubs[(i+j)%2],shrub);bush.position.copy(foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]));
-          bush.rotation.y=i+j;bush.scale.setScalar((g.row?.6:1)*(1+.1*(i%2)));floraGroup.add(bush);
+          bush.rotation.y=i+j;bush.scale.setScalar((g.row?.6:1)*(1+.1*(i%2)));treeGroup.add(bush);
         }
       }
     }
     if(floraSection.water){
       const shape=new THREE.Shape(floraSection.water.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
       const water=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
-      water.position.y=siteBounds.max.y+.12;water.renderOrder=1;floraGroup.add(water);
+      water.position.y=siteBounds.max.y+.12;water.renderOrder=1;faunaGroup.add(water);
     }
     const spread=[[0,0],[2.6,1.8],[-2.2,2.4],[1.4,-2.6],[-2.8,-1.2]];
     for(const item of floraSection.carousel?.filter(c=>c.habitat) ?? []){
@@ -520,13 +665,15 @@ export async function start(sections) {
       for(const [k,[x,y]] of spread.slice(0,kind.count).entries()){
         const animal=template.clone();animal.scale.setScalar(kind.size);animal.rotation.y=k*1.9+.4;
         animal.position.copy(foot([item.habitat[0]+x*kind.size*.45,item.habitat[1]+y*kind.size*.45])).y+=kind.lift;herd.add(animal);
+        animal.children.forEach(part=>{part.userData.y0=part.position.y;});
+        fauna.push({animal,kind,base:animal.position.clone(),heading:animal.rotation.y,phase:k*1.7+herd.children.length*.3});
       }
       // Reed tufts mark the habitat's water edge.
       for(const [x,y] of [[-5,3],[4.5,-4],[5,5]])for(let r=0;r<3;r++){
         const base=foot([item.habitat[0]+x+r*.4,item.habitat[1]+y-r*.3]);
         herd.add(piece(spike,reed,[base.x,base.y+.9,base.z],[.08,1.8+.3*r,.08],[.12*(r-1),0,.1*(r-1)]));
       }
-      herd.name=item.node;named.set(item.node,herd);floraGroup.add(herd);
+      herd.name=item.node;named.set(item.node,herd);faunaGroup.add(herd);
     }
   }
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -561,7 +708,7 @@ export async function start(sections) {
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass g");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
-  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (trace.visible && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)));
+  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
   controls.addEventListener("change", queueDraw);
   controls.addEventListener("start", () => { manualView = true; });
   // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
@@ -633,14 +780,14 @@ export async function start(sections) {
       key.intensity=1.7+direction.y*.65;slider.value=hour;
       const mins=Math.round(hour*60), label="Equinoccio · hora solar "+Math.floor(mins/60)+":"+String(mins%60).padStart(2,"0");
       if(readout.textContent!==label)readout.textContent=label;
-      wind.forEach(({curve,arrow},i)=>{const t=reduced.matches?.55:(elapsed*.19+i*.24)%1;arrow.position.copy(curve.getPoint(t));arrow.setDirection(curve.getTangent(t));});
+      windMaterial.uniforms.time.value=reduced.matches?0:elapsed*.55;
     }
 
-    if (trace.visible && traceRibbon) {
+    if (mode() === "trace" && traceParts.logo) {
       // Start once the camera has settled; reduced motion shows the finished drawing.
       traceProgress = reduced.matches ? 1 : THREE.MathUtils.clamp((elapsed - 0.7) / 3.2, 0, 1);
-      traceRibbon.geometry.setDrawRange(0, Math.floor(traceProgress * traceRibbon.geometry.attributes.position.count / 6) * 6);
-      traceFill.material.opacity = 0.22 * THREE.MathUtils.smoothstep(traceProgress, 0.85, 1);
+      traceParts.logo.geometry.setDrawRange(0, Math.floor(traceProgress * traceParts.logo.geometry.attributes.position.count / 6) * 6);
+      traceParts.logoFill.material.opacity = 0.22 * THREE.MathUtils.smoothstep(traceProgress, 0.85, 1);
     }
     if (infraGroup.visible) {
       // The selected category pulses and glows; reduced motion holds it enlarged.
@@ -649,6 +796,46 @@ export async function start(sections) {
         const on = node === emphasized;
         tint.emissiveIntensity = on ? 0.25 + 0.35 * wave : 0;
         for (const item of group.children) item.scale.setScalar(size * (on ? 1.15 + 0.15 * wave : 1));
+      }
+    }
+    if (urbanGroup.visible) {
+      const transport = hot !== null && photoPins[hot].label === "TRANSPORTE", wave = reduced.matches ? 1 : (1 + Math.sin(elapsed * 4)) / 2;
+      rings.forEach((ring, i) => { ring.visible = i === hot; ring.scale.setScalar(14 + 4 * wave); });
+      routeMaterial.opacity = transport ? 0.55 + 0.35 * wave : 0.3;
+      busStripe.emissive.set(transport ? 0x6f8a3c : 0x000000);busStripe.emissiveIntensity = 0.4 + 0.4 * wave;
+      // Buses loop along their route at about 8 m/s, turning with each segment; reduced motion parks them.
+      for (const { item, points, lengths, offset } of buses) {
+        const total = lengths.at(-1), d = (((reduced.matches ? 0 : elapsed * 8) / total + offset) % 1) * total;
+        let k = 1;while (k < lengths.length - 1 && lengths[k] < d) k++;
+        const a = points[k - 1], b = points[k];
+        item.position.copy(a).lerp(b, (d - lengths[k - 1]) / (lengths[k] - lengths[k - 1]));
+        item.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);item.scale.setScalar(transport ? 1.25 : 1);
+      }
+    }
+    if (faunaGroup.visible && !reduced.matches) {
+      // S8: one representative loop per kind; reduced motion leaves them at rest.
+      for (const { animal, kind, base, heading, phase } of fauna) {
+        const t = elapsed + phase, s = kind.size, parts = animal.children;
+        animal.position.copy(base);animal.rotation.set(0, heading, 0);
+        if (kind === faunaModels["fauna-ajolote"]) {
+          // Swims a slow loop under the surface, body swaying.
+          const w = t * 0.5;animal.position.x += Math.cos(w) * s * 0.5;animal.position.z += Math.sin(w) * s * 0.5;
+          animal.rotation.y = Math.atan2(-Math.cos(w), -Math.sin(w)) + 0.2 * Math.sin(t * 5);
+        } else if (kind === faunaModels["fauna-rana"]) {
+          // Hops on its lily pad every few seconds; the pad stays on the water.
+          const h = (t / 2.8) % 1, hop = h < 0.22 ? Math.sin(h / 0.22 * Math.PI) * 0.22 : 0;
+          parts.forEach((part, i) => { if (i) part.position.y = part.userData.y0 + hop; });
+        } else if (kind === faunaModels["fauna-acocil"]) {
+          // Crawls back and forth on the bottom with small turns.
+          animal.translateX(Math.sin(t * 0.7) * s * 0.25);animal.rotation.y += 0.15 * Math.sin(t * 1.3);
+        } else if (kind === faunaModels["fauna-pato"]) {
+          // Floats in a wide circle, bobbing on the surface.
+          const w = t * 0.18;animal.position.x += Math.cos(w) * s * 0.9;animal.position.z += Math.sin(w) * s * 0.9;animal.position.y += 0.03 * Math.sin(t * 2.2);
+          animal.rotation.y = Math.atan2(-Math.cos(w), -Math.sin(w));
+        } else if (kind === faunaModels["fauna-garza"]) {
+          // Wades slowly and dips its head to fish.
+          animal.translateX(Math.sin(t * 0.25) * s * 0.4);animal.rotation.z = -0.55 * Math.max(0, Math.sin(t * 0.9)) ** 6;
+        }
       }
     }
     const { width, height } = viewport;
@@ -665,6 +852,16 @@ export async function start(sections) {
     placePin(centroidPin,centroidAnchor,current.id==="centroide");
     for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
     for(const p of photoPins)placePhoto(p.pin,p.anchor,Boolean(current.photos));
+    if(wallAnchor)placePin(wallPin,wallAnchor,true);
+    for(const r of routePins)placePin(r.pin,r.anchor,Boolean(current.photos) && hot!==null && photoPins[hot].label==="TRANSPORTE");
+    // Edge arrows that land on top of each other are pushed apart along their border.
+    const edges=photoPins.filter(p=>!p.pin.hidden && p.pin.classList.contains("is-edge")).map(p=>({pin:p.pin,r:p.pin.getBoundingClientRect()}));
+    for(let i=1;i<edges.length;i++)for(let j=0;j<i;j++){
+      const a=edges[i].r,b=edges[j].r;if(!(a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom))continue;
+      const across=Math.abs(a.bottom-stage.bottom)<30 || Math.abs(a.top-stage.top)<30, pin=edges[i].pin;
+      if(across)pin.style.left=parseFloat(pin.style.left)+(b.right-a.left+6)+"px";else pin.style.top=parseFloat(pin.style.top)+(b.bottom-a.top+6)+"px";
+      edges[i].r=pin.getBoundingClientRect();j=-1;
+    }
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
     if (moving()) queueDraw();
   }
@@ -709,8 +906,10 @@ export async function start(sections) {
     const shown = filter ? [] : current.show;
     const choice=document.querySelector("#"+current.id+" .study-choices")?.dataset.selected;
     for(const cut of cuts)cut.button.setAttribute("aria-pressed",String(choice===cut.node));
-    const risk=current.mapRadius && current.layers.find(l=>l.node===choice);
-    for (const { object, names, role, zone, sourceMaterial } of renderables) {
+    const riskIndex=current.mapRadius ? current.layers.findIndex(l=>l.node===choice) : -1;
+    let treesShown=false;
+    for (const { object, names, role, zone, sourceMaterial, sourceGeometry, risk } of renderables) {
+      object.geometry=sourceGeometry;
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
       const cut=cuts.find(c=>names.has(c.node));
@@ -718,10 +917,12 @@ export async function start(sections) {
       if(relief && (current.profiles || names.has("estudio_relieve")))object.visible=Boolean(current.profiles && names.has("estudio_relieve"));
       else if(cut || contour)object.visible=Boolean(current.profiles);
       if(current.layers?.some(l=>names.has(l.node)) && !names.has(choice))object.visible=false;
+      // The model's trees only tell where trees show; the code-built ones stand in for them.
+      if(names.has("arboles")){treesShown||=object.visible;object.visible=false;}
       const reliefPart=Object.keys(reliefMats).find(key=>names.has(key));
       if(reliefPart){object.material=reliefMats[reliefPart];continue;}
       const centroidStudy=current.id==="centroide";
-      const terrainStudy=(current.profiles || centroidStudy || mode()==="trace") && names.has("terreno");
+      const terrainStudy=(current.profiles || centroidStudy || ["trace","morph","garden","planted","built"].includes(mode())) && names.has("terreno");
       const ink=cut ? (cut.node===choice ? cut.color : "#828993") : contour ? "#476e69" :
         terrainStudy ? "#edf1f3" : centroidStudy && names.has("centroide") ? "#be5b2e" : null;
       object.material = materialFor(
@@ -729,20 +930,17 @@ export async function start(sections) {
         current.id === "zonificacion" && highlighted ? zone : undefined,
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
-      // The flat block bases would cover the risk map; the houses parented to them stay.
-      if(risk && object.name==="contexto")object.material=hiddenGround;
+      if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }
-    riskMap.visible=Boolean(risk);zoneGroup.visible=Boolean(current.zones);
+    zoneGroup.visible=Boolean(current.zones);urbanGroup.visible=Boolean(current.photos);if(!current.photos && hot!==null)setHot(null);
     infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
     emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
     for(const [node,{group}] of infraParts)group.visible=!emphasized || node===emphasized;
-    floraGroup.visible=Boolean(current.flora);
-    for(const [node,leaf] of floraTints)leaf.emissiveIntensity=floraGroup.visible && node===choice ? .35 : 0;
-    if(risk){
-      if(!riskTextures.has(risk.map))riskTextures.set(risk.map,new THREE.TextureLoader().load(risk.map,texture=>{texture.colorSpace=THREE.SRGBColorSpace;queueDraw();}));
-      riskMap.material.map=riskTextures.get(risk.map);riskMap.material.needsUpdate=true;
-    }
-    solar.visible=mode()==="sun";trace.visible=mode()==="trace";
+    // Trees stay faint until the flora study focuses one species, which then shows solid and tinted.
+    floraGroup.visible=Boolean(current.flora) || treesShown;faunaGroup.visible=Boolean(current.flora);
+    for(const {node,materials} of treeMaterials)for(const m of materials)m.opacity=current.flora && node===choice ? 1 : .28;
+    for(const [node,leaf] of floraTints)leaf.emissiveIntensity=current.flora && node===choice ? .35 : 0;
+    solar.visible=mode()==="sun";trace.visible=["trace","morph","garden","planted","built"].includes(mode());volumeGroup.visible=mode()==="built";
     gl.shadowMap.enabled=key.castShadow=solar.visible;
     for(const {object,names,role} of renderables){
       if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;
@@ -763,6 +961,34 @@ export async function start(sections) {
     queueDraw();
   }
 
+  function moveCamera(position, target, subjectBounds, animate) {
+    planned = { position, target, bounds: subjectBounds };
+    if (viewport) setFrame(animate);
+    if (animate) {
+      motion = window.gsap.timeline({ onUpdate: queueDraw, onComplete: enableControls });
+      const tween = { duration: 0.85, ease: "power2.inOut" };
+      motion.to(camera.position, { x: position.x, y: position.y, z: position.z, ...tween }, 0);
+      motion.to(aim, { x: target.x, y: target.y, z: target.z, ...tween }, 0);
+    } else {
+      camera.position.copy(position);
+      aim.copy(target);
+      enableControls();
+    }
+  }
+  // S8: choosing a species flies the camera over all its trees, keeping the current viewing direction.
+  function frameSpecies(node) {
+    const box = new THREE.Box3();
+    for (const tree of treeGroup.children) if (tree.userData.species === node) box.expandByObject(tree);
+    if (box.isEmpty()) return;
+    if (controls.enabled) aim.copy(controls.target);
+    controls.enabled = false;
+    motion?.kill();
+    const target = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    const from = camera.position.clone().sub(aim).normalize();
+    from.y = Math.max(from.y, 1.2);
+    moveCamera(target.clone().addScaledVector(from.normalize(), Math.max(size.x, size.z) * 0.65 + 20), target, box, !reduced.matches && Boolean(window.gsap));
+  }
+
   const picked = new Map();
   function apply(section, first = false) {
     if (!section) return;
@@ -776,7 +1002,7 @@ export async function start(sections) {
     for (const { node, origin } of floors) node.position.copy(origin);
 
     current = section;
-    inspected=null;
+    inspected=null;closeWall();
     if(section.profiles){
       const output=document.querySelector(".relief-tools output");if(output)output.textContent="Las cotas se expresan en metros respecto al nivel 0.";
     }
@@ -785,6 +1011,7 @@ export async function start(sections) {
     manualView = false;
     elapsed = 0;
     lastTime = 0;
+    traceProgress = 0;
     const effect = mode();
     const animate = !first && !reduced.matches && Boolean(window.gsap);
     if (isolate) isolate.value = "";
@@ -795,6 +1022,8 @@ export async function start(sections) {
     canvas.dataset.mode = effect;
     if (caption) caption.textContent = section.sceneCaption ?? `${section.label} · Maqueta de estudio`;
     styleScene();
+    scrubProgress = 0;
+    updateScrub();
 
     model.updateMatrixWorld(true);
     const subject = section.focus && named.has(section.focus) ? bounds(section.focus) : null;
@@ -803,19 +1032,7 @@ export async function start(sections) {
     const target = new THREE.Vector3(...(section.target ?? section.lookAt ?? [0, 0, 0])).add(center);
     const subjectBounds = (subject && !subject.isEmpty() ? subject : siteBounds).clone();
     if (effect === "levels" && floors.length > 0) subjectBounds.max.y += floorGap * (levels.length - 1);
-    planned = { position, target, bounds: subjectBounds };
-    if (viewport) setFrame(animate);
-
-    if (animate) {
-      motion = window.gsap.timeline({ onUpdate: queueDraw, onComplete: enableControls });
-      const tween = { duration: 0.85, ease: "power2.inOut" };
-      motion.to(camera.position, { x: position.x, y: position.y, z: position.z, ...tween }, 0);
-      motion.to(aim, { x: target.x, y: target.y, z: target.z, ...tween }, 0);
-    } else {
-      camera.position.copy(position);
-      aim.copy(target);
-      enableControls();
-    }
+    moveCamera(position, target, subjectBounds, animate);
 
     if (effect === "levels") {
       for (const { node, origin, delta } of floors) {
@@ -845,11 +1062,31 @@ export async function start(sections) {
     setFrame(false);
   }
 
+  // S9: clicking an exterior wall (a side of the building envelope) opens a bubble there; hovering or tapping it shows the Blokey
+  // system the walls are built with (copy from https://www.arkinovsystems.com/blokey, read 2026-12-07).
+  const wallPin = document.createElement("div");
+  wallPin.className = "wall-pin";wallPin.hidden = true;
+  wallPin.innerHTML = `<button type="button" aria-expanded="false">Muro de Blokey</button><div class="wall-info" role="region" aria-label="Sistema Blokey">
+    <strong>Blokey · Arkinov Systems</strong><p>Sistema de bloques reciclados que se ensamblan sin mezcla, sin cortes y sin herramientas especiales.</p>
+    <ul><li>Hasta 70% menos tiempo de obra</li><li>Se ensamblan a mano</li><li>Cero merma: cada pieza se usa completa.</li><li>Hecho con material reciclado</li></ul>
+    <p>Piezas: Stándard, Esquinero, Intersección, Perforado, Medio y tapas.</p>
+    <a href="https://www.arkinovsystems.com/blokey" target="_blank" rel="noopener">Ficha del sistema en arkinovsystems.com</a></div>`;
+  document.body.append(wallPin);
+  const wallToggle = wallPin.querySelector("button");
+  wallToggle.onclick = () => { const open = !wallPin.classList.contains("is-open");wallPin.classList.toggle("is-open", open);wallToggle.setAttribute("aria-expanded", String(open)); };
+  let wallAnchor = null;
+  function closeWall() { wallAnchor = null;wallPin.classList.remove("is-open");wallToggle.setAttribute("aria-expanded", "false");wallPin.hidden = true; }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && wallAnchor) closeWall(); });
+  const shown = object => { for (let n = object; n; n = n.parent) if (!n.visible) return false; return true; };
+  const wallTargets = renderables.filter(r => r.object.isMesh && r.names.has("edificio")).map(r => r.object);
+  // Walls answer clicks only where no other study uses them.
+  const wallsClickable = () => mode() !== "free" && !current?.profiles && !current?.flora && !infraGroup.visible && wallTargets.some(shown);
+
   const ray = new THREE.Raycaster();
   const point = new THREE.Vector2();
   let pointerStart;
   canvas.addEventListener("pointerdown", event => {
-    pointerStart = (current?.profiles || infraGroup.visible || floraGroup.visible || (mode() === "free" && isolate)) && controls.enabled && event.isPrimary && event.button === 0
+    pointerStart = (current?.profiles || infraGroup.visible || current?.flora || (mode() === "free" && isolate) || wallsClickable()) && controls.enabled && event.isPrimary && event.button === 0
       ? { id: event.pointerId, x: event.clientX, y: event.clientY }
       : undefined;
   });
@@ -869,7 +1106,7 @@ export async function start(sections) {
     point.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
     camera.updateMatrixWorld();
     ray.setFromCamera(point, camera);
-    if(floraGroup.visible){
+    if(current.flora){
       let node=ray.intersectObject(treeGroup,true)[0]?.object;while(node && !node.userData.species)node=node.parent;
       if(node)document.querySelector("#"+current.id+" .study-choices button[data-node='"+node.userData.species+"']")?.click();
       return;
@@ -895,6 +1132,14 @@ export async function start(sections) {
       }
       return;
     }
+    if (wallsClickable()) {
+      // The study massing has floor plates, not wall objects: a click entering its envelope through a side face hits an exterior wall.
+      const envelope = new THREE.Box3();
+      for (const object of wallTargets) if (shown(object)) envelope.expandByObject(object);
+      const entry = ray.ray.intersectBox(envelope, new THREE.Vector3());
+      if (entry && entry.y < envelope.max.y - 0.05) { wallAnchor = entry;wallPin.hidden = false;queueDraw(); } else closeWall();
+      return;
+    }
     const hit = ray.intersectObjects([...picks.keys()].filter(object => object.visible), false)[0];
     if (!hit) return;
     const choice = picks.get(hit.object);
@@ -903,7 +1148,14 @@ export async function start(sections) {
   });
 
   document.addEventListener("study:choice", e=>{
-    if(current?.id===e.detail.id)styleScene();
+    if(current?.id!==e.detail.id)return;
+    styleScene();
+    if(current.flora)frameSpecies(e.detail.node);
+  });
+  document.addEventListener("study:progress", e => {
+    if (current?.id !== e.detail.id || !current.scrub) return;
+    scrubProgress = e.detail.value;
+    updateScrub();
   });
   document.addEventListener("study:section", event => {
     const section = event.detail.section;
