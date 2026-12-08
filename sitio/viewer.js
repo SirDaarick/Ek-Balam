@@ -441,10 +441,12 @@ export async function start(sections) {
     const mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthTest:false,depthWrite:false,transparent:true,opacity}));
     mesh.renderOrder=4;mesh.frustumCulled=false;trace.add(mesh);return mesh;
   };
-  const fillMesh=(loops,color)=>{
-    const shape=new THREE.ShapePath();
-    for(const loop of loops){const [first,...rest]=loop.map(toWorld);shape.moveTo(first.x,first.z);rest.forEach(v=>shape.lineTo(v.x,v.z));}
-    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape.toShapes(false)).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
+  // Evenodd paths (the logo) let three.js find the holes; separate solids (the two blocks) each get their own shape, since
+  // toShapes would turn a block wound the other way into a hole of its neighbour.
+  const pathShapes=loops=>{const shape=new THREE.ShapePath();for(const loop of loops){const [first,...rest]=loop.map(toWorld);shape.moveTo(first.x,first.z);rest.forEach(v=>shape.lineTo(v.x,v.z));}return shape.toShapes(false);};
+  const solidShapes=loops=>loops.map(loop=>new THREE.Shape(loop.map(toWorld).map(v=>new THREE.Vector2(v.x,v.z))));
+  const fillMesh=(shapes,color)=>{
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0,side:THREE.DoubleSide,depthTest:false,depthWrite:false}));
     mesh.position.y=traceLift;mesh.renderOrder=3;trace.add(mesh);return mesh;
   };
   const traceParts={};
@@ -457,7 +459,7 @@ export async function start(sections) {
       return Array.from({length:n.length/2},(_,i)=>[mid[0]-(n[2*i+1]-55.25)*s,mid[1]+(n[2*i]-103.75)*s]);
     });
     traceParts.logo=strokeMesh(0x003778);traceParts.logo.geometry.setAttribute("position",stroke(logoLoops,half,true));
-    traceParts.logoFill=fillMesh(logoLoops,0x2776bb);
+    traceParts.logoFill=fillMesh(pathShapes(logoLoops),0x2776bb);
     // Each logo loop morphs into one block: both resampled to the same count, same winding, starting at their north-west point.
     const resample=(loop,count)=>{
       let pts=loop.map(p=>new THREE.Vector2(...p));
@@ -470,7 +472,7 @@ export async function start(sections) {
       return out;
     };
     const pairs=logoLoops.map((loop,i)=>[resample(loop,240),resample(footprint[i%footprint.length],240)]);
-    traceParts.morph=strokeMesh(0x003778);traceParts.footprintFill=fillMesh(footprint,0x2776bb);
+    traceParts.morph=strokeMesh(0x003778);traceParts.footprintFill=fillMesh(solidShapes(footprint),0x2776bb);
     traceParts.footprint=strokeMesh(0x1760a0,.55);traceParts.footprint.geometry.setAttribute("position",stroke(footprint,half*.7,true));
     let morphed=-1;
     const morph=value=>{
@@ -482,7 +484,7 @@ export async function start(sections) {
     const circles=(gardenState?.guides ?? []).map(([ca,cb,r])=>Array.from({length:73},(_,i)=>[ca+r*Math.cos(i*Math.PI/36),cb+r*Math.sin(i*Math.PI/36)]));
     const paths=text=>(text ?? "").split("M").filter(Boolean).map(path=>{const n=path.trim().split(/\s+/).map(Number);return Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]);});
     const lines=paths(gardenState?.garden);
-    // The building's structural axes (DWG layer "LINEA DE EJE") clipped to the blocks, as on the client's plans.
+    // The block grid as on the client's building plan (6 columns, 3 rows per zig-zag arm), generated from the footprint.
     traceParts.grid=strokeMesh(0x2f6fc0,.9);traceParts.grid.geometry.setAttribute("position",stroke(paths(sections.find(s=>s.grid)?.grid),half*.25,false));
     traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
     traceParts.garden=strokeMesh(0x237a35);traceParts.garden.geometry.setAttribute("position",stroke(lines,half*.5,false));
@@ -497,9 +499,7 @@ export async function start(sections) {
     };
     // Final step: the footprint raised to the study massing's height as a light volume.
     const height=bounds("edificio").getSize(new THREE.Vector3()).y || 14;
-    const shape=new THREE.ShapePath();
-    for(const loop of footprint){const [first,...rest]=loop.map(toWorld);shape.moveTo(first.x,first.z);rest.forEach(v=>shape.lineTo(v.x,v.z));}
-    const volume=new THREE.Mesh(new THREE.ExtrudeGeometry(shape.toShapes(false),{depth:height,bevelEnabled:false}).rotateX(Math.PI/2),
+    const volume=new THREE.Mesh(new THREE.ExtrudeGeometry(solidShapes(footprint),{depth:height,bevelEnabled:false}).rotateX(Math.PI/2),
       new THREE.MeshStandardMaterial({color:0x2776bb,roughness:.85,transparent:true,opacity:.88}));
     volume.position.y=siteBounds.max.y+height;volumeGroup.add(volume);
   }
@@ -519,8 +519,8 @@ export async function start(sections) {
       const maps=images.map(image=>{const c=document.createElement("canvas");c.width=image.width;c.height=image.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(image,0,0);return g.getImageData(0,0,c.width,c.height);});
       const level=({data,width,height},x,z)=>{
         const votes=legend.map(()=>0), u=((x-plotCenter.x)/(2*riskSection.mapRadius)+.5)*width, v=((z-plotCenter.z)/(2*riskSection.mapRadius)+.5)*height;
-        for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
-          const px=Math.round(u+dx*1.5), py=Math.round(v+dy*1.5);if(px<0||py<0||px>=width||py>=height)continue;
+        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+          const px=Math.round(u+dx), py=Math.round(v+dy);if(px<0||py<0||px>=width||py>=height)continue;
           const i=4*(py*width+px);if(data[i+3]<200)continue;
           let best=-1,bestD=2200;legend.forEach(([r,g,b],k)=>{const d=(data[i]-r)**2+(data[i+1]-g)**2+(data[i+2]-b)**2;if(d<bestD){bestD=d;best=k;}});
           if(best>=0)votes[best]++;
@@ -530,12 +530,31 @@ export async function start(sections) {
       const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
       for(const r of renderables){
         if(!r.object.isMesh || !hasAny(r.names,["contexto","terreno"]))continue;
-        const geometry=r.sourceGeometry.index ? r.sourceGeometry.toNonIndexed() : r.sourceGeometry.clone(), pos=geometry.attributes.position;
+        // Large ground triangles are split (longest edge first, same winding) until no edge exceeds 6 m, so each piece
+        // takes the color under it instead of one color for a whole plot-sized triangle.
+        const source=r.sourceGeometry.index ? r.sourceGeometry.toNonIndexed() : r.sourceGeometry, src=source.attributes.position, world=r.object.matrixWorld, out=[];
+        const split=(p,q,s)=>{
+          const lengths=[a.copy(p).applyMatrix4(world).distanceTo(b.copy(q).applyMatrix4(world)),b.distanceTo(c.copy(s).applyMatrix4(world)),c.distanceTo(a)];
+          const k=lengths.indexOf(Math.max(...lengths));
+          if(lengths[k]<6){out.push(...p.toArray(),...q.toArray(),...s.toArray());return;}
+          const [x,y,z]=[[p,q,s],[q,s,p],[s,p,q]][k], mid=x.clone().lerp(y,.5);
+          split(x,mid,z);split(mid,y,z);
+        };
+        for(let i=0;i<src.count;i+=3)split(new THREE.Vector3().fromBufferAttribute(src,i),new THREE.Vector3().fromBufferAttribute(src,i+1),new THREE.Vector3().fromBufferAttribute(src,i+2));
+        const geometry=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(out,3));geometry.computeVertexNormals();
+        const pos=geometry.attributes.position;
         const colors=maps.map(()=>new Float32Array(pos.count*3));
         for(let i=0;i<pos.count;i+=3){
           a.fromBufferAttribute(pos,i).applyMatrix4(r.object.matrixWorld);b.fromBufferAttribute(pos,i+1).applyMatrix4(r.object.matrixWorld);c.fromBufferAttribute(pos,i+2).applyMatrix4(r.object.matrixWorld);
           maps.forEach((map,m)=>{const col=paint[level(map,(a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3)];for(let k=0;k<3;k++)col.toArray(colors[m],(i+k)*3);});
         }
+        // The plot is one zone: it takes the level most of its (equal-sized) pieces fall on, so the map's few-metre
+        // registration error does not speckle it with the streets around it.
+        if(r.names.has("terreno"))colors.forEach(array=>{
+          const counts=new Map();for(let i=0;i<array.length;i+=9){const key=array.slice(i,i+3).join();counts.set(key,(counts.get(key)??0)+1);}
+          const neutral=Float32Array.from(paint.at(-1).toArray()).join(), ranked=[...counts].filter(([key])=>key!==neutral).sort((x,y)=>y[1]-x[1]);
+          if(ranked.length)for(let i=0;i<array.length;i+=3)array.set(ranked[0][0].split(",").map(Number),i);
+        });
         r.risk={geometry,colors:colors.map(array=>new THREE.BufferAttribute(array,3))};
       }
       if(current?.mapRadius)styleScene();
@@ -719,7 +738,7 @@ export async function start(sections) {
   slider.type="range";slider.min="5";slider.max="20";slider.step=".05";slider.setAttribute("aria-label","Hora solar local en el equinoccio");
   play.type="button";play.textContent="Pausar";clock.append(readout,slider);panel?.append(clock,play);
   slider.oninput=()=>{manualHour=Number(slider.value);play.textContent="Reanudar";queueDraw();};
-  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=Math.acos(THREE.MathUtils.clamp((12.5-manualHour)/7.5,-1,1))*12;manualHour=null;play.textContent="Pausar";}queueDraw();};
+  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=(manualHour-5)*2.4;manualHour=null;play.textContent="Pausar";}queueDraw();};
   const camera = new THREE.PerspectiveCamera(42, 1, Math.max(0.05, modelSize / 7000), Math.max(1600, modelSize * 8));
   camera.position.set(1, 1, 1);
   const aim = new THREE.Vector3();
@@ -805,8 +824,8 @@ export async function start(sections) {
       camera.position.copy(aim).add(orbit);
     }
     if (solar.visible) {
-      // From before dawn (5:00) to night (20:00): the sun rises at 6 and sets at 18 on the equinox; light and sky follow it.
-      const hour=manualHour??(reduced.matches?12:12.5-7.5*Math.cos(elapsed/12));
+      // From before dawn (5:00) to night (20:00): the sun rises at 6 and sets at 18 on the equinox; light and sky follow it. After 20:00 the day restarts at 5:00 (36 s per day).
+      const hour=manualHour??(reduced.matches?12:5+(elapsed/2.4)%15);
       const direction=sunDirection(hour), day=THREE.MathUtils.smoothstep(direction.y,-.12,.18), dusk=1-THREE.MathUtils.smoothstep(Math.abs(direction.y),0,.3);
       solarMarker.position.copy(markerAt(hour));solarMarker.visible=direction.y>-.06;key.position.copy(center).addScaledVector(direction,span*2);
       key.target.position.copy(center);key.color.setHSL(.07+.035*day,.15+.5*(1-direction.y),.82);
