@@ -9,12 +9,22 @@
 <body><a class="skip" href="#story">Saltar al recorrido</a>
 <canvas aria-label="Maqueta interactiva de vivienda colectiva estudiantil en Culhuacán"></canvas>
 <header class="mast"><a href="#portada">Vivienda Colectiva Estudiantil</a><nav aria-label="Accesos al proyecto"><a href="#localizacion">Sitio</a><a href="#usuario">Mercado</a><a href="#prototipo-1">Prototipos</a><a href="#contexto-urbano">Zonificación</a><a href="#recorrido-libre">Explorar en 3D</a></nav></header>
-<aside class="rail" aria-label="Navegación del proyecto"><button id="menu" aria-label="Abrir índice de secciones" aria-expanded="false" aria-controls="drawer"><i></i><i></i><i></i></button><nav id="chapters" aria-label="Capítulos"></nav><span class="rail-end">7AM02</span></aside>
-<svg id="compass" viewBox="-32 -32 64 64" role="img" aria-label="Norte de la maqueta"><circle r="30"/><g><path class="needle-s" d="M0 0 4 2 0 15-4 2Z"/><path class="needle-n" d="M0-15 4-2 0 0-4-2Z"/><text class="n" y="-22">N</text><text x="22">E</text><text y="22">S</text><text x="-22">O</text></g></svg>
+<aside class="rail" aria-label="Navegación del proyecto"><button id="menu" aria-label="Abrir índice de secciones" aria-expanded="false" aria-controls="drawer"><i></i><i></i><i></i></button>
+<nav id="chapters" aria-label="Capítulos"></nav><span class="rail-end">7AM02</span></aside>
 <div id="drawer" hidden><h2>Índice del recorrido</h2><nav aria-label="Todas las secciones"></nav></div>
 <main id="story" tabindex="-1"><p id="loading">Cargando el recorrido…</p></main>
 <div id="view-tools" role="group" aria-label="Controles de la maqueta" hidden>
-<span>Arrastra para girar</span><button id="zoom-in" type="button" aria-label="Acercar la maqueta" title="Acercar">+</button><button id="zoom-out" type="button" aria-label="Alejar la maqueta" title="Alejar">−</button><button id="view-reset" type="button" aria-label="Restablecer la vista de esta sección" title="Restablecer vista">↺</button>
+<div class="zoom-controls"><span>Arrastra para girar</span><button id="zoom-in" type="button" aria-label="Acercar la maqueta" title="Acercar">+</button><button id="zoom-out" type="button" aria-label="Alejar la maqueta" title="Alejar">−</button><button id="view-reset" type="button" aria-label="Restablecer la vista de esta sección" title="Restablecer vista">↺</button></div>
+<svg id="compass" viewBox="-50 -50 100 100" role="img" aria-label="Brújula de la maqueta: la aguja roja indica el norte">
+  <circle r="48" fill="white" stroke="#c7d6e5" stroke-width="1.25"/>
+  <g class="compass-rose">
+    <path d="M-48 0h7M48 0h-7M0 48v-7" stroke="#6d89a5" stroke-width="1.6"/>
+    <path d="M0-24 6 0H-6Z" fill="#c23c31"/>
+    <path d="M0 24 6 0H-6Z" fill="#183e67"/>
+    <circle r="2.4" fill="white"/>
+    <text y="-35" text-anchor="middle" dominant-baseline="central">N</text>
+  </g>
+</svg>
 </div>
 <div id="free-tools" hidden><label>Ver <select id="isolate"></select></label><button id="back-story">Volver al recorrido</button></div>
 <dialog id="sheet-dialog" aria-labelledby="sheet-caption">

@@ -216,10 +216,6 @@ async function init(){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
    for(const [id,label] of [["seccion-i","Iniciar recorrido"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));
    panel.append(paths);
-   // The actual axonometric image from PRE-11-A stands in until the live scene is ready.
-   const ns="http://www.w3.org/2000/svg",poster=document.createElementNS(ns,"svg"),art=document.createElementNS(ns,"image");
-   poster.classList.add("cover-poster");poster.setAttribute("viewBox","280 288 759 415");poster.setAttribute("aria-hidden","true");
-   art.setAttribute("href","laminas/page-24.jpg");art.setAttribute("width","1218.75");art.setAttribute("height","793.5");poster.append(art);part.append(poster);
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
@@ -260,13 +256,34 @@ async function init(){
   const rect=parts[i].getBoundingClientRect(),value=Math.min(1,Math.max(0,-rect.top/Math.max(1,rect.height-innerHeight)));
   document.dispatchEvent(new CustomEvent("study:progress",{detail:{id:sections[i].id,value}}));
  }
- function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");if(i===active){scrub(i);return;}active=i;
+ // As a card scrolls out, keep its content below the fixed camera controls.
+ const toolbar=$("#view-tools");
+ let exitingCard;
+ function clearToolbar(i){
+  const tools=toolbar.getBoundingClientRect();
+  let card,cut;
+  if(tools.width){
+   for(const section of [parts[i-1],parts[i]]){
+    const panel=section?.querySelector(".panel,.divider-heading");
+    if(!panel)continue;
+    const r=panel.getBoundingClientRect();
+    if(r.right>tools.left && r.bottom>0 && r.top<tools.bottom+8){
+     card=panel;cut=tools.bottom+8-r.top;break;
+    }
+   }
+  }
+  if(exitingCard && exitingCard!==card)exitingCard.style.removeProperty("clip-path");
+  if(card)card.style.clipPath="inset("+cut+"px -48px -48px)";
+  exitingCard=card;
+ }
+ function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");clearToolbar(i);if(i===active){scrub(i);return;}active=i;
   for(const a of [...links,...chapterLinks.values()])a?.removeAttribute("aria-current");links[i]?.setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
   $("#folio").textContent=[sections[i].key,sections[i].title].filter(Boolean).join(" · ");
   for(const [id,c] of carousels)c.hidden=id!==sections[i].id;
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));scrub(i);}
  function queue(){if(!queued){queued=true;requestAnimationFrame(update);}}
- addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);new ResizeObserver(queue).observe($("#story"));
+ addEventListener("scroll",queue,{passive:true});addEventListener("resize",queue);
+ const layoutObserver=new ResizeObserver(queue);layoutObserver.observe($("#story"));layoutObserver.observe(toolbar);
  document.addEventListener("keydown",e=>{
   if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!drawer.hidden||document.querySelector("dialog[open]"))return;
   if(e.target.closest?.("input,textarea,select,button,summary,[contenteditable=true],[role=slider]"))return;

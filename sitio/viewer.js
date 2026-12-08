@@ -414,12 +414,11 @@ export async function start(sections) {
   });
   const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
   const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
-  // S1 concept sequence on the plot, everything in plot metres: the UAM logo turned to the building's north-south orientation
-  // (timed trace), its outline morphing into the two-block footprint as the story scrolls, then the garden traced in green over
-  // its guide circles, and finally the footprint raised as a volume next to the model's garden.
+  // The emblem, wings and planting plan share the surveyed plot axes, in metres.
   const trace=new THREE.Group(), volumeGroup=new THREE.Group();trace.visible=volumeGroup.visible=false;scene.add(trace,volumeGroup);
   let traceProgress=1, scrubProgress=0, updateScrub=()=>{};
-  const logo=sections.find(s=>s.logo)?.logo, footprint=sections.find(s=>s.footprint)?.footprint, gardenState=sections.find(s=>s.garden);
+  const logo=sections.find(s=>s.logo)?.logo, {footprint,wings}=sections.find(s=>s.footprint) ?? {};
+  const gardenState=sections.find(s=>s.garden), planted=sections.find(s=>s.effect==="planted");
   const traceLift=bounds("poligono").max.y+.3, half=span*.0035, toWorld=p=>at(p).setY(traceLift);
   // Thick strokes are short overlapping pieces (about 1 m), so they grow smoothly and close their corners.
   function stroke(paths,width,closed){
@@ -460,30 +459,72 @@ export async function start(sections) {
     });
     traceParts.logo=strokeMesh(0x003778);traceParts.logo.geometry.setAttribute("position",stroke(logoLoops,half,true));
     traceParts.logoFill=fillMesh(pathShapes(logoLoops),0x2776bb);
-    // Each logo loop morphs into one block: both resampled to the same count, same winding, starting at their north-west point.
-    const resample=(loop,count)=>{
-      let pts=loop.map(p=>new THREE.Vector2(...p));
-      if(pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+p.x*q.y-q.x*p.y;},0)<0)pts.reverse();
-      const start=pts.reduce((best,p,i)=>p.x+p.y<pts[best].x+pts[best].y?i:best,0);
-      pts=[...pts.slice(start),...pts.slice(0,start),pts[start]];
-      const lengths=[0];for(let i=1;i<pts.length;i++)lengths.push(lengths[i-1]+pts[i].distanceTo(pts[i-1]));
-      const out=[];let k=1;
-      for(let j=0;j<count;j++){const d=lengths.at(-1)*j/count;while(lengths[k]<d)k++;out.push(pts[k-1].clone().lerp(pts[k],(d-lengths[k-1])/(lengths[k]-lengths[k-1]||1)));}
-      return out;
-    };
-    const pairs=logoLoops.map((loop,i)=>[resample(loop,240),resample(footprint[i%footprint.length],240)]);
-    traceParts.morph=strokeMesh(0x003778);traceParts.footprintFill=fillMesh(solidShapes(footprint),0x2776bb);
-    traceParts.footprint=strokeMesh(0x1760a0,.55);traceParts.footprint.geometry.setAttribute("position",stroke(footprint,half*.7,true));
-    let morphed=-1;
-    const morph=value=>{
-      const e=value*value*(3-2*value);if(e===morphed)return;morphed=e;
-      traceParts.morph.geometry.setAttribute("position",stroke(pairs.map(([from,to])=>from.map((p,j)=>[p.x+(to[j].x-p.x)*e,p.y+(to[j].y-p.y)*e])),half,true));
-      traceParts.footprintFill.material.opacity=.22*THREE.MathUtils.smoothstep(value,.85,1);
-    };
+    // The white counters belong to the emblem, not the building. Reveal a pair of
+    // joined strips, slide them apart intact, then open their corresponding corners.
+    traceParts.morph=strokeMesh(0x003778);
+    traceParts.footprintFill=fillMesh(solidShapes(footprint),0x2776bb);
+    traceParts.footprint=strokeMesh(0x1760a0,.7);
+    traceParts.footprint.geometry.setAttribute("position",stroke(footprint,half*.7,true));
+    const smooth=THREE.MathUtils.smoothstep;
+    let lastProgress=-1;
+    function morph(value){
+      const reveal=smooth(value,0,.17), split=smooth(value,.17,.46), open=smooth(value,.49,.88);
+      traceParts.logo.geometry.setDrawRange(0,Infinity);
+      traceParts.logo.material.opacity=1-reveal;
+      traceParts.logoFill.material.opacity=.22*(1-reveal);
+      traceParts.morph.material.opacity=reveal;
+      traceParts.footprintFill.material.opacity=reveal*(.68-.46*open);
+      if(value===lastProgress)return;
+      lastProgress=value;
+      const blocks=wings.map((wing,i)=>wing.map(([x,y],j)=>{
+        const [a,b]=footprint[i][j], offset=(i===0?-10:10)*split;
+        return [(x+offset)*(1-open)+a*open,y*(1-open)+b*open];
+      }));
+      // Retire both GPU buffers when the fold changes, including on reverse scroll.
+      traceParts.morph.geometry.dispose();
+      traceParts.morph.geometry=new THREE.BufferGeometry().setAttribute("position",stroke(blocks,half,true));
+      traceParts.footprintFill.geometry.dispose();
+      traceParts.footprintFill.geometry=new THREE.ShapeGeometry(solidShapes(blocks)).rotateX(Math.PI/2);
+    }
     // Garden: guide circles first, then the green linework; both grow with the scroll.
     const circles=(gardenState?.guides ?? []).map(([ca,cb,r])=>Array.from({length:73},(_,i)=>[ca+r*Math.cos(i*Math.PI/36),cb+r*Math.sin(i*Math.PI/36)]));
     const paths=text=>(text ?? "").split("M").filter(Boolean).map(path=>{const n=path.trim().split(/\s+/).map(Number);return Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]);});
     const lines=paths(gardenState?.garden);
+    // The surveyed strokes are open arcs. Fill only enclosed beds, leaving the
+    // promenades, seating areas and entrances between them unpainted.
+    traceParts.beds=fillMesh(solidShapes(paths(planted.beds.join(""))),0x73b854);
+    traceParts.beds.material.opacity=1;
+    const bays=[], markings=[], cars=[], glass=[];
+    const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+    // Fit the two-way west aisle and the east service lane to the model's L-shaped lot.
+    const paving=[rect(2,2,18,46.5),rect(.5,35,2,5),rect(131.5,66,10.5,38)];
+    traceParts.paving=fillMesh(solidShapes(paving),0xdce2e7);
+    traceParts.paving.material.opacity=1;
+    traceParts.paving.renderOrder=2;
+    for(const [x,top,bottom] of [[11,5,47],[139.5,68,103]]){
+      for(let y=top;y<bottom-1;y+=3)markings.push([[x,y],[x,y+1.5]]);
+    }
+    for(const {x,y,count} of planted.parking){
+      const bank=rect(x,y,5,count*2.5);
+      bays.push(bank);
+      markings.push([...bank,bank[0]]);
+      for(let i=0;i<count;i++){
+        const top=y+i*2.5;
+        if(i)markings.push([[x,top],[x+5,top]]);
+        if((i+x)%4===0 || (i+x)%5===0)continue;
+        cars.push(rect(x+.5,top+.43,4,1.64));
+        glass.push(rect(x+1.15,top+.63,2.35,1.24));
+      }
+    }
+    traceParts.bays=fillMesh(solidShapes(bays),0xc1cbd3);
+    traceParts.cars=fillMesh(solidShapes(cars),0x455d73);
+    traceParts.glass=fillMesh(solidShapes(glass),0x91acbf);
+    for(const [order,mesh] of [traceParts.bays,traceParts.cars,traceParts.glass].entries()){
+      mesh.material.opacity=1;mesh.renderOrder=3+order;
+    }
+    traceParts.markings=strokeMesh(0xffffff);
+    traceParts.markings.geometry.setAttribute("position",stroke(markings,half*.33,false));
+
     // The block grid as on the client's building plan (6 columns, 3 rows per zig-zag arm), generated from the footprint.
     traceParts.grid=strokeMesh(0x2f6fc0,.9);traceParts.grid.geometry.setAttribute("position",stroke(paths(sections.find(s=>s.grid)?.grid),half*.25,false));
     traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
@@ -491,10 +532,21 @@ export async function start(sections) {
     const grow=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
     updateScrub=()=>{
       const value=reduced.matches ? 1 : scrubProgress, m=mode();
-      for(const [name,mesh] of Object.entries(traceParts))mesh.visible={trace:["logo","logoFill"],morph:["morph","footprintFill","grid"],garden:["footprint","grid","guides","garden"],planted:["footprint","garden"],built:["garden"]}[m]?.includes(name) ?? false;
-      if(m==="morph"){morph(value);grow(traceParts.grid,(value-.8)/.2);}else grow(traceParts.grid,1);
-      if(m==="garden"){grow(traceParts.guides,value/.55);grow(traceParts.garden,(value-.4)/.6);}else grow(traceParts.garden,1);
-      traceParts.garden.material.depthTest=m==="built"; // the raised volume hides the garden behind it
+      const landscape=["beds","garden","paving","bays","cars","glass","markings"];
+      const visible={
+        trace:["logo","logoFill"],
+        morph:["logo","logoFill","morph","footprintFill","grid"],
+        garden:["footprint","grid","guides","garden"],
+        planted:["footprint",...landscape],
+        built:landscape
+      }[m] ?? [];
+      for(const [name,mesh] of Object.entries(traceParts))mesh.visible=visible.includes(name);
+      if(m==="trace")traceParts.logo.material.opacity=1;
+      if(m==="morph")morph(value);
+      grow(traceParts.grid,m==="morph"?(value-.86)/.14:1);
+      grow(traceParts.guides,value/.55);
+      grow(traceParts.garden,m==="garden"?(value-.4)/.6:1);
+      for(const name of landscape)traceParts[name].material.depthTest=m==="built";
       queueDraw();
     };
     // Final step: the footprint raised to the study massing's height as a light volume.
@@ -756,7 +808,7 @@ export async function start(sections) {
   let stage = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
   const up = new THREE.Vector3(0, 1, 0);
   const orbit = new THREE.Vector3();
-  const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass g");
+  const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass .compass-rose");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
   const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
@@ -910,7 +962,9 @@ export async function start(sections) {
     else camera.lookAt(aim);
     // Screen-up in world = forward + camera up; its XZ heading turns the rose (north = -Z).
     camera.getWorldDirection(heading).add(screenUp.set(0, 1, 0).applyQuaternion(camera.quaternion));
-    compass?.setAttribute("transform", `rotate(${(-Math.atan2(heading.x, -heading.z) * 180 / Math.PI).toFixed(1)})`);
+    const bearing = Math.round(Math.atan2(heading.x, -heading.z) * 1800 / Math.PI) / 10;
+    compass.setAttribute("transform", `rotate(${-bearing})`);
+    compass.style.setProperty("--upright", `${bearing}deg`);
     gl.render(scene, camera);
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
@@ -934,15 +988,19 @@ export async function start(sections) {
     const { width, height } = viewport;
     const compact = width <= 760;
     const hero = current.id === "portada";
-    const panel = !hero && document.getElementById(current.id)?.querySelector(".panel")?.getBoundingClientRect();
+    const sideCover = hero && !compact && height<=520;
+    const panel = (!hero || sideCover) && document.getElementById(current.id)?.querySelector(".panel")?.getBoundingClientRect();
     const rail = document.querySelector(".rail")?.getBoundingClientRect().right ?? 0;
     const left = !compact && panel && current.side !== "right" ? panel.right + 18 : rail + 10;
     const right = !compact && panel && current.side === "right" ? panel.left - 18 : width - 16;
-    stage = { left: left + 8, right: right - 8, top: compact ? 120 : 140, bottom: compact ? height * 0.46 : height - 44 };
+    const dialBottom = viewTools.getBoundingClientRect().bottom;
+    stage = { left: left + 8, right: right - 8, top: dialBottom + 16, bottom: compact ? height * 0.46 : height - 44 };
     const x = 0.5 - (left + right) / (2 * width);
-    const y = hero ? (compact ? 0.13 : 0.04) : compact ? 0.22 : 0.02;
+    // Reserve the mobile tool strip above the drawing and the reading panel below.
+    const drawingTop = Math.min(dialBottom + 6, height * .28), drawingBottom = height * .46;
+    const y = hero ? (compact ? .15 : .04) : compact ? .5 - (drawingTop + drawingBottom) / (2 * height) : .01;
     const maxX = Math.max(0.24, (right - left) / width) * 0.96;
-    const maxY = compact ? (hero ? 0.55 : 0.36) : 0.84;
+    const maxY = compact ? (hero ? .51 : (drawingBottom - drawingTop) / height) : .84;
     const aspect = width / height;
     probe.aspect = aspect;
     probe.position.copy(planned.position);
@@ -1234,9 +1292,9 @@ export async function start(sections) {
     if (current) apply(current, true);
   });
   apply(sections.find(section => section.id === document.documentElement.dataset.section) ?? sections[0], true);
+  viewTools.hidden = false;
   resize();
   new ResizeObserver(resize).observe(canvas);
   canvas.dataset.ready = "true";
-  viewTools.hidden = false;
 }
 

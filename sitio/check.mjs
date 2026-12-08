@@ -230,6 +230,28 @@ const step=id=>sections.find(s=>s.id===id);
 assert.deepEqual(["trazo","trazo-edificio","trazo-jardin","jardin-final","edificio-jardin"].map(id=>step(id).effect ?? ""),["trace","morph","garden","planted","built"]);
 assert.ok(step("trazo-edificio").scrub && step("trazo-jardin").scrub);
 assert.equal(step("trazo-edificio").footprint.length,2);
+// A cut creates two whole wings. Corresponding corners must keep a simple outline during the fold.
+const {wings,footprint}=step("trazo-edificio");
+assert.equal(wings?.length,2,"The logo must resolve into two wings, not one block per counter");
+const turn=([x,y],[u,v],[a,b])=>(u-x)*(b-y)-(v-y)*(a-x);
+for(const [i,wing] of wings.entries()){
+ assert.equal(wing.length,footprint[i].length);
+ for(let k=0;k<=20;k++){
+  const p=wing.map(([x,y],j)=>{
+   const [a,b]=footprint[i][j],start=x+(i===0?-10:10);
+   return [start+(a-start)*k/20,y+(b-y)*k/20];
+  });
+  const next=j=>p[(j+1)%p.length];
+  for(const [j,a] of p.entries())for(const [l,b] of p.entries()){
+   const c=next(j),d=next(l);
+   assert.ok(!(turn(a,c,b)*turn(a,c,d)<0 && turn(b,d,a)*turn(b,d,c)<0),"Wing folds over itself");
+  }
+ }
+}
+const {beds,parking}=step("jardin-final");
+assert.ok(beds?.length>0 && beds.every(path=>/^M[\d. ]+$/.test(path) && path.split(" ").length>=6 && path.split(" ").length%2===0));
+assert.ok(parking.some(row=>row.x<30) && parking.some(row=>row.x>125));
+for(const {x,y,count} of parking)assert.ok(x>=0 && x+5<=143 && y>=0 && Number.isInteger(count) && count>0 && y+2.5*count<=104.65);
 for(const loop of step("trazo-edificio").footprint)assert.ok(loop.length>=4 && loop.every(([a,b])=>a>=0 && a<=130 && b>=0 && b<=110));
 // Structural axes from the DWG, drawn as "M a b a b" segments inside the plot.
 const axes=step("trazo-edificio").grid.split("M").filter(Boolean).map(p=>p.trim().split(/\s+/).map(Number));
