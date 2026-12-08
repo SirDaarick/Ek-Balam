@@ -151,8 +151,8 @@ for(const l of infra.layers.slice(1))for(const [a,b,h] of l.points){
  for(const into of {"doble-sentido":[3,6],"un-sentido":[4.5]}[l.node] ?? [])
   assert.ok(streets.road(a+into*Math.cos(h*Math.PI/180),b+into*Math.sin(h*Math.PI/180)),where+" floor arrow "+into+" m in must be on the roadway");
 }
-// Client round 2: bus routes run on the roadway, sampled every 2 m.
-assert.ok(urban.routes.length>=1&&urban.routes.every(r=>r.label&&r.note&&r.buses>=1&&r.path.length>=2),"transport routes");
+// Client round 2: bus paths (buses only, no drawn routes) run on the roadway, sampled every 2 m.
+assert.ok(urban.routes.length>=1&&urban.routes.every(r=>!r.label&&r.buses>=1&&r.path.length>=2),"transport routes");
 for(const r of urban.routes)for(let i=1;i<r.path.length;i++){
  const [[a1,b1],[a2,b2]]=[r.path[i-1],r.path[i]],n=Math.ceil(Math.hypot(a2-a1,b2-b1)/2);
  for(let k=0;k<=n;k++)assert.ok(streets.road(a1+(a2-a1)*k/n,b1+(b2-b1)*k/n),r.label+" route must stay on the roadway");
@@ -231,6 +231,9 @@ assert.deepEqual(["trazo","trazo-edificio","trazo-jardin","jardin-final","edific
 assert.ok(step("trazo-edificio").scrub && step("trazo-jardin").scrub);
 assert.equal(step("trazo-edificio").footprint.length,2);
 for(const loop of step("trazo-edificio").footprint)assert.ok(loop.length>=4 && loop.every(([a,b])=>a>=0 && a<=130 && b>=0 && b<=110));
+// Structural axes from the DWG, drawn as "M a b a b" segments inside the plot.
+const axes=step("trazo-edificio").grid.split("M").filter(Boolean).map(p=>p.trim().split(/\s+/).map(Number));
+assert.ok(axes.length>=20 && axes.every(p=>p.length===4 && p.every(Number.isFinite) && p.every((v,i)=>v>=0 && v<=(i%2?110:130))));
 assert.ok(step("trazo-jardin").garden.split("M").filter(Boolean).length>100 && step("trazo-jardin").guides.every(g=>g.length===3 && g[2]>0));
 assert.deepEqual(["title","subtitle"].map(k=>sections.find(s=>s.id==="seccion-i")[k]),["VIVIENDA ESTUDIANTIL - EK' BALAM","Metodología y análisis de sitio"]);
 assert.deepEqual(sections.find(s=>s.id==="usuario").images.map(i=>i.src),["laminas/page-31.jpg","laminas/page-32.jpg","laminas/page-33.jpg"]);

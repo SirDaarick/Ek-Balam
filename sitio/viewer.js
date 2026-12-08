@@ -40,42 +40,65 @@ function piece(geometry, material, [x, y, z], [sx, sy, sz], [rx, ry, rz] = [0, 0
   mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz); mesh.rotation.set(rx, ry, rz);
   return mesh;
 }
-// PRE-06 fauna, facing +X, about 1 unit long; `size` enlarges each kind so it reads from the section camera, `lift` sets it below/on the water.
+// PRE-06 fauna, facing +X, about 1 unit long, smooth-shaded. Named groups ("tail", "gills", "frog", "hind", "claws", "head",
+// "neck", "legL"/"legR") are the joints the draw loop animates. `size` enlarges each kind so it reads from the section camera;
+// `lift` sets it relative to the water surface (negative = submerged); `spread` is the herd's spacing along the canal in metres.
+const smooth = new THREE.IcosahedronGeometry(1, 3), tube = new THREE.CylinderGeometry(1, 1, 1, 10);
+const skinOf = (color, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
+const joint = (name, [x, y, z], ...children) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); g.add(...children); return g; };
 export const faunaModels = {
-  "fauna-ajolote": { size: 2.6, count: 4, lift: -0.35, parts: () => {
-    const skin = lowPoly(0xeea5b3), gill = lowPoly(0xc94f6d), eye = lowPoly(0x2a2224);
-    return [piece(ball, skin, [0, 0.13, 0], [0.42, 0.12, 0.14]), piece(ball, skin, [0.44, 0.15, 0], [0.15, 0.1, 0.17]),
-      piece(ball, skin, [-0.55, 0.14, 0], [0.3, 0.09, 0.03]),
-      ...[-1, 1].flatMap(s => [0, 1, 2].map(k => piece(spike, gill, [0.36, 0.2, s * 0.15], [0.03, 0.18, 0.03], [s * (0.5 + 0.45 * k), 0, 0.4]))),
-      ...[[0.22, 1], [0.22, -1], [-0.22, 1], [-0.22, -1]].map(([x, s]) => piece(stick, skin, [x, 0.06, s * 0.16], [0.025, 0.14, 0.025], [s * 1.1, 0, 0])),
-      ...[-1, 1].map(s => piece(ball, eye, [0.53, 0.2, s * 0.08], [0.025, 0.025, 0.025]))];
+  "fauna-ajolote": { size: 2.4, count: 4, lift: -0.32, spread: 3.2, parts: () => {
+    const skin = skinOf(0xf0b2bd, 0.45), gill = skinOf(0xd2536f, 0.5), eye = skinOf(0x1d1719, 0.2);
+    const gills = joint("gills", [0.36, 0.14, 0], ...[-1, 1].flatMap(s => [0, 1, 2].map(k => {
+      const stem = piece(tube, gill, [-0.02, 0.05 + 0.02 * k, s * (0.1 + 0.02 * k)], [0.012, 0.16, 0.012], [s * (0.55 + 0.4 * k), 0, 0.55]);
+      return stem;
+    })), ...[-1, 1].flatMap(s => [0, 1, 2].map(k => piece(smooth, gill, [-0.05, 0.11 + 0.035 * k, s * (0.15 + 0.05 * k)], [0.03, 0.03, 0.05]))));
+    const tail = joint("tail", [-0.28, 0.1, 0], piece(smooth, skin, [-0.2, 0, 0], [0.24, 0.07, 0.035]), piece(smooth, skin, [-0.34, 0.01, 0], [0.18, 0.09, 0.012]));
+    return [piece(smooth, skin, [0, 0.1, 0], [0.3, 0.085, 0.1]), piece(smooth, skin, [0.32, 0.11, 0], [0.13, 0.07, 0.14]),
+      piece(smooth, skin, [0.42, 0.1, 0], [0.06, 0.04, 0.11]), gills, tail,
+      ...[[0.17, 1], [0.17, -1], [-0.17, 1], [-0.17, -1]].map(([x, s]) => piece(tube, skin, [x, 0.06, s * 0.12], [0.02, 0.12, 0.02], [s * 1.2, 0, x > 0 ? -0.4 : 0.4])),
+      ...[-1, 1].map(s => piece(smooth, eye, [0.39, 0.15, s * 0.1], [0.02, 0.02, 0.02]))];
   } },
-  "fauna-rana": { size: 2, count: 4, lift: 0.14, parts: () => {
-    const pad = lowPoly(0x4f8a3a), frog = lowPoly(0x6f9b3c), eye = lowPoly(0xd9c25a);
-    return [piece(stick, pad, [0, 0, 0], [0.55, 0.02, 0.55]), piece(ball, frog, [0, 0.16, 0], [0.3, 0.16, 0.24]),
-      piece(ball, frog, [0.22, 0.2, 0], [0.15, 0.11, 0.18]),
-      ...[-1, 1].flatMap(s => [piece(ball, eye, [0.27, 0.31, s * 0.09], [0.06, 0.06, 0.06]), piece(ball, frog, [-0.18, 0.1, s * 0.22], [0.2, 0.06, 0.08], [0, s * 0.5, 0])])];
+  "fauna-rana": { size: 1.8, count: 4, lift: 0.02, spread: 2.6, parts: () => {
+    const pad = skinOf(0x4b8a3c, 0.7), frog = skinOf(0x6c9a3d, 0.5), belly = skinOf(0xc9cf8a, 0.6), eye = skinOf(0xd8b84a, 0.3), pupil = skinOf(0x151515, 0.2);
+    const padMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 28, 1, false, 0.35, Math.PI * 2 - 0.7), pad); padMesh.position.y = 0.01;
+    const hind = joint("hind", [-0.12, 0.08, 0], ...[-1, 1].flatMap(s => [piece(smooth, frog, [0, 0.02, s * 0.15], [0.15, 0.06, 0.07], [0, s * 0.5, 0]),
+      piece(smooth, frog, [0.06, 0, s * 0.22], [0.13, 0.035, 0.045], [0, -s * 0.6, 0])]));
+    const frogBody = joint("frog", [0, 0.02, 0], piece(smooth, frog, [0, 0.12, 0], [0.2, 0.11, 0.16], [0, 0, 0.3]), piece(smooth, belly, [0.02, 0.08, 0], [0.17, 0.07, 0.13], [0, 0, 0.3]),
+      piece(smooth, frog, [0.17, 0.18, 0], [0.11, 0.07, 0.13]),
+      ...[-1, 1].flatMap(s => [piece(smooth, eye, [0.2, 0.25, s * 0.07], [0.045, 0.045, 0.045]), piece(smooth, pupil, [0.235, 0.26, s * 0.075], [0.02, 0.02, 0.02]),
+        piece(tube, frog, [0.12, 0.05, s * 0.1], [0.02, 0.12, 0.02], [s * 0.3, 0, -0.3])]), hind);
+    return [padMesh, frogBody];
   } },
-  "fauna-acocil": { size: 3, count: 5, lift: -0.2, parts: () => {
-    const shell = lowPoly(0xb4532a), dark = lowPoly(0x7d3a1e);
-    return [piece(ball, shell, [0, 0.08, 0], [0.22, 0.07, 0.09]), piece(ball, shell, [-0.25, 0.07, 0], [0.12, 0.055, 0.08]),
-      piece(ball, shell, [-0.38, 0.06, 0], [0.08, 0.045, 0.07]), piece(ball, dark, [-0.48, 0.05, 0], [0.05, 0.02, 0.1]),
-      ...[-1, 1].flatMap(s => [piece(stick, shell, [0.28, 0.08, s * 0.08], [0.015, 0.18, 0.015], [0, s * 0.4, -Math.PI / 2]),
-        piece(ball, dark, [0.42, 0.08, s * 0.13], [0.07, 0.03, 0.04], [0, s * 0.4, 0]),
-        piece(stick, dark, [0.4, 0.12, s * 0.03], [0.006, 0.4, 0.006], [0, s * 0.2, -1.3])])];
+  "fauna-acocil": { size: 2.6, count: 5, lift: -0.48, spread: 2.4, parts: () => {
+    const shell = skinOf(0xa8512d, 0.45), dark = skinOf(0x6e3018, 0.45);
+    const claws = joint("claws", [0.22, 0.06, 0], ...[-1, 1].flatMap(s => [piece(tube, shell, [0.08, 0, s * 0.07], [0.014, 0.18, 0.014], [0, s * 0.5, -Math.PI / 2]),
+      piece(smooth, shell, [0.2, 0, s * 0.13], [0.07, 0.025, 0.035], [0, s * 0.45, 0]),
+      piece(spike, dark, [0.29, 0, s * 0.17], [0.012, 0.09, 0.012], [0, 0, -Math.PI / 2])]));
+    return [piece(smooth, shell, [0.08, 0.07, 0], [0.16, 0.06, 0.07]),
+      ...[0, 1, 2, 3].map(k => piece(smooth, shell, [-0.1 - 0.09 * k, 0.065 - 0.006 * k, 0], [0.055, 0.045 - 0.004 * k, 0.06 - 0.007 * k])),
+      ...[-1, 0, 1].map(s => piece(spike, dark, [-0.48, 0.04, s * 0.035], [0.025, 0.08, 0.01], [0, s * 0.5, Math.PI / 2])), claws,
+      ...[-1, 1].flatMap(s => [0, 1, 2, 3].map(k => piece(tube, dark, [0.06 - 0.05 * k, 0.03, s * 0.07], [0.006, 0.1, 0.006], [s * 1.1, 0, 0]))),
+      ...[-1, 1].map(s => piece(tube, dark, [0.36, 0.1, s * 0.03], [0.004, 0.38, 0.004], [s * 0.25, 0, -1.35]))];
   } },
-  "fauna-pato": { size: 2.2, count: 3, lift: 0.1, parts: () => {
-    const body = lowPoly(0x7b5b3a), wing = lowPoly(0x5d4630), bill = lowPoly(0xc8b13a);
-    return [piece(ball, body, [0, 0.18, 0], [0.3, 0.15, 0.18]), piece(ball, wing, [-0.03, 0.25, 0], [0.22, 0.08, 0.17]),
-      piece(ball, wing, [-0.3, 0.24, 0], [0.1, 0.04, 0.1]), piece(ball, body, [0.26, 0.38, 0], [0.1, 0.1, 0.09]),
-      piece(ball, bill, [0.38, 0.36, 0], [0.08, 0.025, 0.045])];
+  "fauna-pato": { size: 2.2, count: 3, lift: 0.02, spread: 3, parts: () => {
+    const body = skinOf(0x7a5c3d), dark = skinOf(0x4e3a27), speculum = skinOf(0x4b5fb0, 0.35), bill = skinOf(0xbfae3c, 0.4), eye = skinOf(0x111111, 0.2);
+    const head = joint("head", [0.2, 0.22, 0], piece(tube, body, [0.03, 0.08, 0], [0.05, 0.16, 0.05], [0, 0, -0.25]),
+      piece(smooth, body, [0.07, 0.17, 0], [0.085, 0.075, 0.07]), piece(smooth, bill, [0.17, 0.155, 0], [0.07, 0.018, 0.035]),
+      ...[-1, 1].map(s => piece(smooth, eye, [0.11, 0.19, s * 0.06], [0.012, 0.012, 0.012])));
+    return [piece(smooth, body, [0, 0.12, 0], [0.27, 0.11, 0.15]), piece(smooth, dark, [-0.03, 0.17, 0], [0.2, 0.06, 0.14]),
+      ...[-1, 1].map(s => piece(smooth, speculum, [-0.08, 0.15, s * 0.13], [0.06, 0.025, 0.02])),
+      piece(spike, dark, [-0.3, 0.17, 0], [0.06, 0.12, 0.04], [0, 0, 1.2]), head];
   } },
-  "fauna-garza": { size: 2, count: 3, lift: 0, parts: () => {
-    const white = lowPoly(0xf4f4ef), leg = lowPoly(0x2b2b2b), beak = lowPoly(0xe2b52b);
-    return [...[-1, 1].map(s => piece(stick, leg, [0, 0.45, s * 0.05], [0.012, 0.9, 0.012])),
-      piece(ball, white, [0, 1, 0], [0.28, 0.16, 0.14], [0, 0, 0.25]),
-      piece(stick, white, [0.22, 1.2, 0], [0.03, 0.36, 0.03], [0, 0, -0.5]), piece(stick, white, [0.27, 1.5, 0], [0.028, 0.3, 0.028], [0, 0, 0.4]),
-      piece(ball, white, [0.22, 1.66, 0], [0.07, 0.05, 0.05]), piece(spike, beak, [0.36, 1.65, 0], [0.02, 0.2, 0.02], [0, 0, -Math.PI / 2])];
+  "fauna-garza": { size: 2.4, count: 3, lift: -0.25, spread: 3.6, parts: () => {
+    const white = skinOf(0xf6f5ee, 0.55), leg = skinOf(0x262626, 0.5), beak = skinOf(0xe3b42a, 0.4), eye = skinOf(0xe6c64a, 0.3);
+    const legOf = (name, z) => joint(name, [0, 0.95, z], piece(tube, leg, [0, -0.25, 0], [0.012, 0.5, 0.012]), piece(tube, leg, [0, -0.72, 0], [0.01, 0.46, 0.01]),
+      piece(spike, leg, [0.06, -0.95, 0], [0.012, 0.14, 0.01], [0, 0, -Math.PI / 2]));
+    const neck = joint("neck", [0.18, 1.1, 0], piece(tube, white, [0.02, 0.14, 0], [0.028, 0.3, 0.028], [0, 0, -0.35]), piece(tube, white, [0.02, 0.38, 0], [0.024, 0.24, 0.024], [0, 0, 0.45]),
+      piece(smooth, white, [0.06, 0.52, 0], [0.06, 0.045, 0.045]), piece(spike, beak, [0.2, 0.51, 0], [0.018, 0.22, 0.018], [0, 0, -Math.PI / 2]),
+      ...[-1, 1].map(s => piece(smooth, eye, [0.08, 0.535, s * 0.035], [0.01, 0.01, 0.01])));
+    return [legOf("legL", 0.05), legOf("legR", -0.05), piece(smooth, white, [0, 1.05, 0], [0.26, 0.13, 0.12], [0, 0, 0.2]),
+      piece(spike, white, [-0.27, 1.0, 0], [0.07, 0.2, 0.05], [0, 0, 1.9]), neck];
   } },
 };
 // PRE-06 trees: seeded builders merge tapered limbs (bark) and jittered foliage lumps into two geometries per variant,
@@ -163,6 +186,8 @@ export async function start(sections) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xffffff);
   const sky = new THREE.HemisphereLight(0xffffff, 0xabb4c1, 1.5);
+  // Sun-study sky tones: day (the default look), dawn/dusk glow and night.
+  const daySky = new THREE.Color(0xffffff), dayGround = new THREE.Color(0xabb4c1), dawnSky = new THREE.Color(0xf3c08f), nightSky = new THREE.Color(0x1b2740), nightGround = new THREE.Color(0x2b3447);
   scene.add(sky);
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.position.set(-100, 200, 115);
@@ -346,7 +371,7 @@ export async function start(sections) {
   };
   const markerAt = hour => sunDirection(hour).multiplyScalar(span*.49).add(center);
   const orbitLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
-    Array.from({length:65},(_,i)=>markerAt(8+i/8))), new THREE.LineBasicMaterial({color:0xe4af52}));
+    Array.from({length:97},(_,i)=>markerAt(6+i/8))), new THREE.LineBasicMaterial({color:0xe4af52}));
   const solarMarker = new THREE.Mesh(new THREE.SphereGeometry(span*.032,24,16),new THREE.MeshBasicMaterial({color:0xffaf23}));
   solar.add(orbitLine,solarMarker);
   const wind = [];
@@ -455,14 +480,17 @@ export async function start(sections) {
     };
     // Garden: guide circles first, then the green linework; both grow with the scroll.
     const circles=(gardenState?.guides ?? []).map(([ca,cb,r])=>Array.from({length:73},(_,i)=>[ca+r*Math.cos(i*Math.PI/36),cb+r*Math.sin(i*Math.PI/36)]));
-    const lines=(gardenState?.garden ?? "").split("M").filter(Boolean).map(path=>{const n=path.trim().split(/\s+/).map(Number);return Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]);});
+    const paths=text=>(text ?? "").split("M").filter(Boolean).map(path=>{const n=path.trim().split(/\s+/).map(Number);return Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]);});
+    const lines=paths(gardenState?.garden);
+    // The building's structural axes (DWG layer "LINEA DE EJE") clipped to the blocks, as on the client's plans.
+    traceParts.grid=strokeMesh(0x2f6fc0,.9);traceParts.grid.geometry.setAttribute("position",stroke(paths(sections.find(s=>s.grid)?.grid),half*.25,false));
     traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
     traceParts.garden=strokeMesh(0x237a35);traceParts.garden.geometry.setAttribute("position",stroke(lines,half*.5,false));
     const grow=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
     updateScrub=()=>{
       const value=reduced.matches ? 1 : scrubProgress, m=mode();
-      for(const [name,mesh] of Object.entries(traceParts))mesh.visible={trace:["logo","logoFill"],morph:["morph","footprintFill"],garden:["footprint","guides","garden"],planted:["footprint","garden"],built:["garden"]}[m]?.includes(name) ?? false;
-      if(m==="morph")morph(value);
+      for(const [name,mesh] of Object.entries(traceParts))mesh.visible={trace:["logo","logoFill"],morph:["morph","footprintFill","grid"],garden:["footprint","grid","guides","garden"],planted:["footprint","garden"],built:["garden"]}[m]?.includes(name) ?? false;
+      if(m==="morph"){morph(value);grow(traceParts.grid,(value-.8)/.2);}else grow(traceParts.grid,1);
       if(m==="garden"){grow(traceParts.guides,value/.55);grow(traceParts.garden,(value-.4)/.6);}else grow(traceParts.garden,1);
       traceParts.garden.material.depthTest=m==="built"; // the raised volume hides the garden behind it
       queueDraw();
@@ -588,9 +616,9 @@ export async function start(sections) {
     pin.onpointerenter=pin.onfocus=()=>setHot(i);pin.onpointerleave=pin.onblur=()=>{if(hot===i)setHot(null);};
     document.body.append(pin);photoPins.push({pin,anchor:at(photo.at),label:photo.label});
   }
-  // S7: the hovered bubble grows and a pulsing ring marks its element on the ground; TRANSPORTE also lights the bus routes,
-  // their labels and the buses that loop along them (`routes` in plot metres, checked against the roadway in check.mjs).
-  const urbanGroup=new THREE.Group(), rings=[], buses=[], routePins=[];urbanGroup.visible=false;scene.add(urbanGroup);
+  // S7: the hovered bubble grows and a pulsing ring marks its element on the ground; TRANSPORTE also lights the buses that loop
+  // along the streets (`routes` paths in plot metres, checked against the roadway in check.mjs; the routes themselves are not drawn).
+  const urbanGroup=new THREE.Group(), rings=[], buses=[];urbanGroup.visible=false;scene.add(urbanGroup);
   let hot=null;
   function setHot(index){
     hot=index;photoPins.forEach(({pin},i)=>pin.classList.toggle("is-hot",i===index));queueDraw();
@@ -602,7 +630,6 @@ export async function start(sections) {
       new THREE.Mesh(discGeometry,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.22,depthWrite:false})));
     ring.position.copy(anchor).y+=.2;ring.renderOrder=3;ring.visible=false;urbanGroup.add(ring);rings.push(ring);
   }
-  const routeMaterial=new THREE.MeshBasicMaterial({color:0x8a8660,transparent:true,opacity:.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const busBody=new THREE.MeshStandardMaterial({color:0xf1efe6,roughness:.6}), busStripe=new THREE.MeshStandardMaterial({color:0x6f8a3c,roughness:.6}), busDark=new THREE.MeshStandardMaterial({color:0x26313b,roughness:.4});
   const bus=new THREE.Group();
   for(const [geometry,material,x,y,z] of [[new THREE.BoxGeometry(10,2.4,2.5),busBody,0,1.75,0],[new THREE.BoxGeometry(10.04,.45,2.54),busStripe,0,1.15,0],
@@ -613,18 +640,14 @@ export async function start(sections) {
   for(const route of photoSection?.routes ?? []){
     const points=route.path.map(p=>at(p).setY(siteBounds.max.y+.08)), lengths=[0];
     for(let k=1;k<points.length;k++){
-      const a=points[k-1],b=points[k],length=a.distanceTo(b);lengths.push(lengths[k-1]+length);
-      const strip=new THREE.Mesh(new THREE.PlaneGeometry(length,1.4).rotateX(-Math.PI/2),routeMaterial);
-      strip.position.copy(a).lerp(b,.5);strip.rotation.y=Math.atan2(-(b.z-a.z),b.x-a.x);urbanGroup.add(strip);
+      lengths.push(lengths[k-1]+points[k-1].distanceTo(points[k]));
     }
     for(let k=0;k<route.buses;k++){const item=bus.clone();urbanGroup.add(item);buses.push({item,points,lengths,offset:k/route.buses});}
-    const pin=document.createElement("span");pin.className="route-pin";pin.hidden=true;pin.append(Object.assign(document.createElement("strong"),{textContent:route.label})," "+route.note);
-    document.body.append(pin);routePins.push({pin,anchor:points[0].clone().lerp(points.at(-1),.35)});
   }
   // S9: PRE-06 trees off the roadway (sidewalks and the squares east of the plot), four per group with shrubs, one species per group;
   // fauna groups in a canal patch east of the squares (Canal Nacional is outside the modeled context). All in plot metres.
   // Client round 2: these organized trees replace the model's own trees in every section; fauna and water stay in flora-fauna.
-  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), faunaGroup=new THREE.Group(), floraTints=new Map(), treeMaterials=[], fauna=[];
+  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), faunaGroup=new THREE.Group(), floraTints=new Map(), treeMaterials=[], fauna=[], canal={along:new THREE.Vector3(1,0,0),across:new THREE.Vector3(0,0,1)};
   floraGroup.visible=faunaGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup,faunaGroup);
   if(floraSection){
     const foot=p=>at(p).setY(siteBounds.max.y), reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true,transparent:true});
@@ -658,19 +681,28 @@ export async function start(sections) {
       const shape=new THREE.Shape(floraSection.water.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
       const water=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
       water.position.y=siteBounds.max.y+.12;water.renderOrder=1;faunaGroup.add(water);
+      // A darker bed under the surface, so submerged animals (ajolote, acocil) read through the water.
+      const bed=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x3f5f52,roughness:.95,side:THREE.DoubleSide}));
+      bed.position.y=siteBounds.max.y-.62;faunaGroup.add(bed);
     }
-    const spread=[[0,0],[2.6,1.8],[-2.2,2.4],[1.4,-2.6],[-2.8,-1.2]];
+    // Each herd sits on the canal's centre line at its habitat's b and spreads along the canal, never across it,
+    // so animals and their motion stay inside the 10 m channel.
+    const w=floraSection.water, north=w[0].map((v,i)=>(v+w[1][i])/2), south=w[2].map((v,i)=>(v+w[3][i])/2);
+    const canalA=b=>north[0]+(south[0]-north[0])*(b-north[1])/(south[1]-north[1]);
+    const along=at(south).sub(at(north)).setY(0).normalize(), across=new THREE.Vector3(-along.z,0,along.x);Object.assign(canal,{along,across});
+    const offsets=[[0,0],[1,.35],[-1,-.3],[2,-.15],[-2,.2]];
     for(const item of floraSection.carousel?.filter(c=>c.habitat) ?? []){
       const kind=faunaModels[item.node], template=new THREE.Group(), herd=new THREE.Group();template.add(...kind.parts());
-      for(const [k,[x,y]] of spread.slice(0,kind.count).entries()){
-        const animal=template.clone();animal.scale.setScalar(kind.size);animal.rotation.y=k*1.9+.4;
-        animal.position.copy(foot([item.habitat[0]+x*kind.size*.45,item.habitat[1]+y*kind.size*.45])).y+=kind.lift;herd.add(animal);
-        animal.children.forEach(part=>{part.userData.y0=part.position.y;});
-        fauna.push({animal,kind,base:animal.position.clone(),heading:animal.rotation.y,phase:k*1.7+herd.children.length*.3});
+      const centre=foot([canalA(item.habitat[1]),item.habitat[1]]);
+      for(const [k,[u,v]] of offsets.slice(0,kind.count).entries()){
+        const animal=template.clone();animal.scale.setScalar(kind.size);
+        const base=centre.clone().addScaledVector(along,u*kind.spread).addScaledVector(across,v*kind.spread);base.y+=.12+kind.lift;
+        animal.position.copy(base);herd.add(animal);
+        fauna.push({animal,kind,base,phase:k*1.7+item.habitat[1]*.1,dir:k%2 ? -1 : 1});
       }
-      // Reed tufts mark the habitat's water edge.
-      for(const [x,y] of [[-5,3],[4.5,-4],[5,5]])for(let r=0;r<3;r++){
-        const base=foot([item.habitat[0]+x+r*.4,item.habitat[1]+y-r*.3]);
+      // Reed tufts on both banks beside the habitat.
+      for(const [side,shift] of [[-1,-4],[1,3],[-1,5]])for(let r=0;r<3;r++){
+        const base=centre.clone().addScaledVector(across,side*(4.6+r*.25)).addScaledVector(along,shift+r*.5);
         herd.add(piece(spike,reed,[base.x,base.y+.9,base.z],[.08,1.8+.3*r,.08],[.12*(r-1),0,.1*(r-1)]));
       }
       herd.name=item.node;named.set(item.node,herd);faunaGroup.add(herd);
@@ -684,10 +716,10 @@ export async function start(sections) {
   const panel=document.querySelector("#analisis-sitio .panel");
   const clock=document.createElement("label");clock.className="sun-clock";
   const readout=document.createElement("span"),slider=document.createElement("input"),play=document.createElement("button");
-  slider.type="range";slider.min="8";slider.max="16";slider.step=".05";slider.setAttribute("aria-label","Hora solar local en el equinoccio");
+  slider.type="range";slider.min="5";slider.max="20";slider.step=".05";slider.setAttribute("aria-label","Hora solar local en el equinoccio");
   play.type="button";play.textContent="Pausar";clock.append(readout,slider);panel?.append(clock,play);
   slider.oninput=()=>{manualHour=Number(slider.value);play.textContent="Reanudar";queueDraw();};
-  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=Math.acos(THREE.MathUtils.clamp((12-manualHour)/4,-1,1))*10;manualHour=null;play.textContent="Pausar";}queueDraw();};
+  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=Math.acos(THREE.MathUtils.clamp((12.5-manualHour)/7.5,-1,1))*12;manualHour=null;play.textContent="Pausar";}queueDraw();};
   const camera = new THREE.PerspectiveCamera(42, 1, Math.max(0.05, modelSize / 7000), Math.max(1600, modelSize * 8));
   camera.position.set(1, 1, 1);
   const aim = new THREE.Vector3();
@@ -773,12 +805,16 @@ export async function start(sections) {
       camera.position.copy(aim).add(orbit);
     }
     if (solar.visible) {
-      const hour=manualHour??(reduced.matches?12:12-4*Math.cos(elapsed/10));
-      const direction=sunDirection(hour);
-      solarMarker.position.copy(markerAt(hour));key.position.copy(center).addScaledVector(direction,span*2);
-      key.target.position.copy(center);key.color.setHSL(.105,.15+.42*(1-direction.y),.88);
-      key.intensity=1.7+direction.y*.65;slider.value=hour;
-      const mins=Math.round(hour*60), label="Equinoccio · hora solar "+Math.floor(mins/60)+":"+String(mins%60).padStart(2,"0");
+      // From before dawn (5:00) to night (20:00): the sun rises at 6 and sets at 18 on the equinox; light and sky follow it.
+      const hour=manualHour??(reduced.matches?12:12.5-7.5*Math.cos(elapsed/12));
+      const direction=sunDirection(hour), day=THREE.MathUtils.smoothstep(direction.y,-.12,.18), dusk=1-THREE.MathUtils.smoothstep(Math.abs(direction.y),0,.3);
+      solarMarker.position.copy(markerAt(hour));solarMarker.visible=direction.y>-.06;key.position.copy(center).addScaledVector(direction,span*2);
+      key.target.position.copy(center);key.color.setHSL(.07+.035*day,.15+.5*(1-direction.y),.82);
+      key.intensity=day*(1.7+direction.y*.65);slider.value=hour;
+      sky.intensity=.45+1.05*day;sky.color.copy(nightSky).lerp(daySky,day);sky.groundColor.copy(nightGround).lerp(dayGround,day);
+      scene.background.copy(nightSky).lerp(dawnSky,dusk*.8).lerp(daySky,day*(1-dusk*.5));
+      const mins=Math.round(hour*60), phase=direction.y<-.06 ? (hour<12 ? " · antes del amanecer" : " · noche") : dusk>.5 ? (hour<12 ? " · amanecer" : " · atardecer") : "";
+      const label="Equinoccio · hora solar "+Math.floor(mins/60)+":"+String(mins%60).padStart(2,"0")+phase;
       if(readout.textContent!==label)readout.textContent=label;
       windMaterial.uniforms.time.value=reduced.matches?0:elapsed*.55;
     }
@@ -801,7 +837,6 @@ export async function start(sections) {
     if (urbanGroup.visible) {
       const transport = hot !== null && photoPins[hot].label === "TRANSPORTE", wave = reduced.matches ? 1 : (1 + Math.sin(elapsed * 4)) / 2;
       rings.forEach((ring, i) => { ring.visible = i === hot; ring.scale.setScalar(14 + 4 * wave); });
-      routeMaterial.opacity = transport ? 0.55 + 0.35 * wave : 0.3;
       busStripe.emissive.set(transport ? 0x6f8a3c : 0x000000);busStripe.emissiveIntensity = 0.4 + 0.4 * wave;
       // Buses loop along their route at about 8 m/s, turning with each segment; reduced motion parks them.
       for (const { item, points, lengths, offset } of buses) {
@@ -813,28 +848,39 @@ export async function start(sections) {
       }
     }
     if (faunaGroup.visible && !reduced.matches) {
-      // S8: one representative loop per kind; reduced motion leaves them at rest.
-      for (const { animal, kind, base, heading, phase } of fauna) {
-        const t = elapsed + phase, s = kind.size, parts = animal.children;
-        animal.position.copy(base);animal.rotation.set(0, heading, 0);
+      // S8: one representative loop per kind, moving along the canal (never across it); reduced motion leaves them at rest.
+      for (const { animal, kind, base, phase, dir } of fauna) {
+        const t = elapsed + phase, part = name => animal.getObjectByName(name);
+        // Back and forth along the canal over `reach` metres with a small sideways weave; faces where it is going.
+        const cruise = (speed, reach, weave) => {
+          const w = t * speed, u = Math.sin(w) * reach * dir, v = Math.sin(2 * w) * weave;
+          const du = Math.cos(w) * reach * dir, dv = 2 * Math.cos(2 * w) * weave;
+          animal.position.copy(base).addScaledVector(canal.along, u).addScaledVector(canal.across, v);
+          const vx = canal.along.x * du + canal.across.x * dv, vz = canal.along.z * du + canal.across.z * dv;
+          animal.rotation.set(0, Math.atan2(-vz, vx), 0);
+        };
         if (kind === faunaModels["fauna-ajolote"]) {
-          // Swims a slow loop under the surface, body swaying.
-          const w = t * 0.5;animal.position.x += Math.cos(w) * s * 0.5;animal.position.z += Math.sin(w) * s * 0.5;
-          animal.rotation.y = Math.atan2(-Math.cos(w), -Math.sin(w)) + 0.2 * Math.sin(t * 5);
+          // Glides under the surface with a sweeping tail and fluttering gills.
+          cruise(0.22, 3.5, 0.6);animal.position.y += 0.06 * Math.sin(t * 1.3);
+          part("tail").rotation.y = 0.45 * Math.sin(t * 5);part("gills").rotation.x = 0.12 * Math.sin(t * 3);
         } else if (kind === faunaModels["fauna-rana"]) {
-          // Hops on its lily pad every few seconds; the pad stays on the water.
-          const h = (t / 2.8) % 1, hop = h < 0.22 ? Math.sin(h / 0.22 * Math.PI) * 0.22 : 0;
-          parts.forEach((part, i) => { if (i) part.position.y = part.userData.y0 + hop; });
+          // Sits on its drifting lily pad and leaps up every few seconds, hind legs stretching out.
+          cruise(0.05, 1.2, 0.3);
+          const h = (t / 3.2) % 1, k = h < 0.25 ? h / 0.25 : 0, hop = Math.sin(k * Math.PI);
+          part("frog").position.y = 0.02 + 0.35 * hop;part("frog").rotation.z = 0.35 * Math.sin(k * Math.PI * 2) * (k > 0);
+          part("hind").scale.x = 1 + 0.9 * hop;part("hind").rotation.z = -0.5 * hop;
         } else if (kind === faunaModels["fauna-acocil"]) {
-          // Crawls back and forth on the bottom with small turns.
-          animal.translateX(Math.sin(t * 0.7) * s * 0.25);animal.rotation.y += 0.15 * Math.sin(t * 1.3);
+          // Walks slowly over the bed, pausing to open and close its claws.
+          cruise(0.12, 2.2, 0.4);part("claws").rotation.y = 0.18 * Math.sin(t * 2.4);part("claws").position.x = 0.22 + 0.03 * Math.sin(t * 2.4);
         } else if (kind === faunaModels["fauna-pato"]) {
-          // Floats in a wide circle, bobbing on the surface.
-          const w = t * 0.18;animal.position.x += Math.cos(w) * s * 0.9;animal.position.z += Math.sin(w) * s * 0.9;animal.position.y += 0.03 * Math.sin(t * 2.2);
-          animal.rotation.y = Math.atan2(-Math.cos(w), -Math.sin(w));
+          // Paddles along the canal, bobbing, and now and then dabbles: tail up, head under.
+          cruise(0.09, 4, 0.8);animal.position.y += 0.03 * Math.sin(t * 2.2);
+          const dab = Math.max(0, Math.sin(t * 0.45)) ** 8;animal.rotateZ(-0.9 * dab);part("head").rotation.z = -0.8 * dab;
         } else if (kind === faunaModels["fauna-garza"]) {
-          // Wades slowly and dips its head to fish.
-          animal.translateX(Math.sin(t * 0.25) * s * 0.4);animal.rotation.z = -0.55 * Math.max(0, Math.sin(t * 0.9)) ** 6;
+          // Wades in step through the shallows, then strikes down at a fish.
+          const step = Math.sin(t * 1.6);cruise(0.04, 2.5, 0.3);
+          part("legL").rotation.z = 0.35 * step;part("legR").rotation.z = -0.35 * step;
+          part("neck").rotation.z = -1.1 * Math.max(0, Math.sin(t * 0.55)) ** 10;
         }
       }
     }
@@ -853,7 +899,6 @@ export async function start(sections) {
     for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
     for(const p of photoPins)placePhoto(p.pin,p.anchor,Boolean(current.photos));
     if(wallAnchor)placePin(wallPin,wallAnchor,true);
-    for(const r of routePins)placePin(r.pin,r.anchor,Boolean(current.photos) && hot!==null && photoPins[hot].label==="TRANSPORTE");
     // Edge arrows that land on top of each other are pushed apart along their border.
     const edges=photoPins.filter(p=>!p.pin.hidden && p.pin.classList.contains("is-edge")).map(p=>({pin:p.pin,r:p.pin.getBoundingClientRect()}));
     for(let i=1;i<edges.length;i++)for(let j=0;j<i;j++){
@@ -940,7 +985,7 @@ export async function start(sections) {
     floraGroup.visible=Boolean(current.flora) || treesShown;faunaGroup.visible=Boolean(current.flora);
     for(const {node,materials} of treeMaterials)for(const m of materials)m.opacity=current.flora && node===choice ? 1 : .28;
     for(const [node,leaf] of floraTints)leaf.emissiveIntensity=current.flora && node===choice ? .35 : 0;
-    solar.visible=mode()==="sun";trace.visible=["trace","morph","garden","planted","built"].includes(mode());volumeGroup.visible=mode()==="built";
+    solar.visible=mode()==="sun";if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());volumeGroup.visible=mode()==="built";
     gl.shadowMap.enabled=key.castShadow=solar.visible;
     for(const {object,names,role} of renderables){
       if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;
