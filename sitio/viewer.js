@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const categories = {
   terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
-  arboles: "Árboles", jardin: "Jardín", ruta_accesible: "Ruta accesible",
+  arboles: "Árboles", jardin: "Jardín", estacionamiento: "Estacionamiento", ruta_accesible: "Ruta accesible",
   edificio: "Edificio", nivel_1: "Nivel 1", nivel_2: "Nivel 2", nivel_3: "Nivel 3",
   nivel_4: "Nivel 4", azotea: "Azotea", nucleo_escaleras: "Escaleras", elevadores: "Elevadores",
   muros_RF60: "Muros RF60", muros_RF120: "Muros RF120",
@@ -233,6 +233,57 @@ export async function start(sections) {
   const relief=named.get("estudio_relieve");
   const reliefSurface=named.get("superficie_interpolada");
   const reliefMargin=named.get("margen_sin_cota");
+  const exteriorParts = ["jardin", "estacionamiento"];
+  let reliefPlan;
+  // In the contour study the flat parcel is replaced by a vertically exaggerated
+  // surface. Project the same plan onto its triangles so it follows either scale.
+  function createReliefPlan() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 2048;
+    const ctx = canvas.getContext("2d");
+    const faces = [];
+    // All three layers share the site_reference frame, in metres.
+    const top = new THREE.Box3().setFromBufferAttribute(named.get("terreno").geometry.attributes.position);
+    top.expandByScalar(1);
+    for (const {names, sourceGeometry, sourceMaterial} of renderables) {
+      if (!hasAny(names, exteriorParts)) continue;
+      const {index, attributes: {position: p}} = sourceGeometry;
+      const color = sourceMaterial.color.getStyle();
+      for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+        const ids = [i, i+1, i+2].map(j => index ? index.getX(j) : j);
+        const [a,b,c] = ids;
+        if (p.getY(a) !== p.getY(b) || p.getY(a) !== p.getY(c)) continue;
+        const points = ids.map(j => new THREE.Vector3().fromBufferAttribute(p,j));
+        faces.push({points, color, height:p.getY(a)});
+      }
+    }
+    const size = top.getSize(new THREE.Vector3());
+    const u = x => (x-top.min.x)/size.x, v = z => (z-top.min.z)/size.z;
+    for (const {points,color} of faces.sort((a,b)=>a.height-b.height)) {
+      ctx.fillStyle = ctx.strokeStyle = color;
+      ctx.beginPath();
+      for (const p of points) ctx.lineTo(u(p.x)*canvas.width, v(p.z)*canvas.height);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshBasicMaterial({
+      map, transparent:true, opacity:.83, depthWrite:false, side:THREE.DoubleSide,
+      polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1,
+    });
+    const plan = new THREE.Group();
+    for (const surface of [reliefSurface, reliefMargin]) {
+      const geometry = surface.geometry.clone(), p = geometry.attributes.position;
+      const uv = [];
+      for (let i=0; i<p.count; i++) uv.push(u(p.getX(i)), 1-v(p.getZ(i)));
+      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv,2));
+      plan.add(new THREE.Mesh(geometry,material));
+    }
+    relief.add(plan);
+    return plan;
+  }
   // Mesh-space Y is always metres; exaggeration only scales the study parent.
   function terrainMaterial(side) {
     const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide});
@@ -418,7 +469,7 @@ export async function start(sections) {
   const trace=new THREE.Group(), volumeGroup=new THREE.Group();trace.visible=volumeGroup.visible=false;scene.add(trace,volumeGroup);
   let traceProgress=1, scrubProgress=0, updateScrub=()=>{};
   const logo=sections.find(s=>s.logo)?.logo, {footprint,wings}=sections.find(s=>s.footprint) ?? {};
-  const gardenState=sections.find(s=>s.garden), planted=sections.find(s=>s.effect==="planted");
+  const gardenState=sections.find(s=>s.garden);
   const traceLift=bounds("poligono").max.y+.3, half=span*.0035, toWorld=p=>at(p).setY(traceLift);
   // Thick strokes are short overlapping pieces (about 1 m), so they grow smoothly and close their corners.
   function stroke(paths,width,closed){
@@ -490,41 +541,6 @@ export async function start(sections) {
     const circles=(gardenState?.guides ?? []).map(([ca,cb,r])=>Array.from({length:73},(_,i)=>[ca+r*Math.cos(i*Math.PI/36),cb+r*Math.sin(i*Math.PI/36)]));
     const paths=text=>(text ?? "").split("M").filter(Boolean).map(path=>{const n=path.trim().split(/\s+/).map(Number);return Array.from({length:n.length/2},(_,i)=>[n[2*i],n[2*i+1]]);});
     const lines=paths(gardenState?.garden);
-    // The surveyed strokes are open arcs. Fill only enclosed beds, leaving the
-    // promenades, seating areas and entrances between them unpainted.
-    traceParts.beds=fillMesh(solidShapes(paths(planted.beds.join(""))),0x73b854);
-    traceParts.beds.material.opacity=1;
-    const bays=[], markings=[], cars=[], glass=[];
-    const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-    // Fit the two-way west aisle and the east service lane to the model's L-shaped lot.
-    const paving=[rect(2,2,18,46.5),rect(.5,35,2,5),rect(131.5,66,10.5,38)];
-    traceParts.paving=fillMesh(solidShapes(paving),0xdce2e7);
-    traceParts.paving.material.opacity=1;
-    traceParts.paving.renderOrder=2;
-    for(const [x,top,bottom] of [[11,5,47],[139.5,68,103]]){
-      for(let y=top;y<bottom-1;y+=3)markings.push([[x,y],[x,y+1.5]]);
-    }
-    for(const {x,y,count} of planted.parking){
-      const bank=rect(x,y,5,count*2.5);
-      bays.push(bank);
-      markings.push([...bank,bank[0]]);
-      for(let i=0;i<count;i++){
-        const top=y+i*2.5;
-        if(i)markings.push([[x,top],[x+5,top]]);
-        if((i+x)%4===0 || (i+x)%5===0)continue;
-        cars.push(rect(x+.5,top+.43,4,1.64));
-        glass.push(rect(x+1.15,top+.63,2.35,1.24));
-      }
-    }
-    traceParts.bays=fillMesh(solidShapes(bays),0xc1cbd3);
-    traceParts.cars=fillMesh(solidShapes(cars),0x455d73);
-    traceParts.glass=fillMesh(solidShapes(glass),0x91acbf);
-    for(const [order,mesh] of [traceParts.bays,traceParts.cars,traceParts.glass].entries()){
-      mesh.material.opacity=1;mesh.renderOrder=3+order;
-    }
-    traceParts.markings=strokeMesh(0xffffff);
-    traceParts.markings.geometry.setAttribute("position",stroke(markings,half*.33,false));
-
     // The block grid as on the client's building plan (6 columns, 3 rows per zig-zag arm), generated from the footprint.
     traceParts.grid=strokeMesh(0x2f6fc0,.9);traceParts.grid.geometry.setAttribute("position",stroke(paths(sections.find(s=>s.grid)?.grid),half*.25,false));
     traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
@@ -532,13 +548,10 @@ export async function start(sections) {
     const grow=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
     updateScrub=()=>{
       const value=reduced.matches ? 1 : scrubProgress, m=mode();
-      const landscape=["beds","garden","paving","bays","cars","glass","markings"];
       const visible={
         trace:["logo","logoFill"],
         morph:["logo","logoFill","morph","footprintFill","grid"],
         garden:["footprint","grid","guides","garden"],
-        planted:["footprint",...landscape],
-        built:landscape
       }[m] ?? [];
       for(const [name,mesh] of Object.entries(traceParts))mesh.visible=visible.includes(name);
       if(m==="trace")traceParts.logo.material.opacity=1;
@@ -546,7 +559,6 @@ export async function start(sections) {
       grow(traceParts.grid,m==="morph"?(value-.86)/.14:1);
       grow(traceParts.guides,value/.55);
       grow(traceParts.garden,m==="garden"?(value-.4)/.6:1);
-      for(const name of landscape)traceParts[name].material.depthTest=m==="built";
       queueDraw();
     };
     // Final step: the footprint raised to the study massing's height as a light volume.
@@ -1029,11 +1041,20 @@ export async function start(sections) {
     const choice=document.querySelector("#"+current.id+" .study-choices")?.dataset.selected;
     for(const cut of cuts)cut.button.setAttribute("aria-pressed",String(choice===cut.node));
     const riskIndex=current.mapRadius ? current.layers.findIndex(l=>l.node===choice) : -1;
+    const hideStudyBuilding = ["planted", "built", "free"].includes(mode()) || ["jardin", "portada"].includes(current.id);
+    if (current.profiles && !reliefPlan) reliefPlan = createReliefPlan();
+    if (reliefPlan) reliefPlan.visible = Boolean(current.profiles);
     let treesShown=false;
     for (const { object, names, role, zone, sourceMaterial, sourceGeometry, risk } of renderables) {
       object.geometry=sourceGeometry;
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
+      if (hasAny(names, exteriorParts)) {
+        object.visible = !current.profiles && (!filter || filter === "terreno" || highlighted);
+        object.material = sourceMaterial;
+        continue;
+      }
+      if (hideStudyBuilding && names.has("edificio") && !filter) object.visible = false;
       const cut=cuts.find(c=>names.has(c.node));
       const contour=names.has("curvas_nivel");
       if(relief && (current.profiles || names.has("estudio_relieve")))object.visible=Boolean(current.profiles && names.has("estudio_relieve"));

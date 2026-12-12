@@ -248,10 +248,12 @@ for(const [i,wing] of wings.entries()){
   }
  }
 }
-const {beds,parking}=step("jardin-final");
-assert.ok(beds?.length>0 && beds.every(path=>/^M[\d. ]+$/.test(path) && path.split(" ").length>=6 && path.split(" ").length%2===0));
-assert.ok(parking.some(row=>row.x<30) && parking.some(row=>row.x>125));
-for(const {x,y,count} of parking)assert.ok(x>=0 && x+5<=143 && y>=0 && Number.isInteger(count) && count>0 && y+2.5*count<=104.65);
+const siteRoot=model.nodes.find(n=>n.name==="site_reference");
+for (const [group,parts] of [["jardin",["Planting","Meadow","Court","Reserve"]],["estacionamiento",["Bay","Access","Cycle","Paint","Asphalt"]]]) {
+ const node=siteRoot.children.map(i=>model.nodes[i]).find(n=>n.name===group);
+ for(const part of parts)assert.ok(node?.children?.some(i=>model.nodes[i].name===group+"_"+part),group+" missing "+part);
+}
+
 for(const loop of step("trazo-edificio").footprint)assert.ok(loop.length>=4 && loop.every(([a,b])=>a>=0 && a<=130 && b>=0 && b<=110));
 // Structural axes from the DWG, drawn as "M a b a b" segments inside the plot.
 const axes=step("trazo-edificio").grid.split("M").filter(Boolean).map(p=>p.trim().split(/\s+/).map(Number));
