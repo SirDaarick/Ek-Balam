@@ -42,7 +42,19 @@ for(const p of terrainStudy.profiles){
  assert.ok(p.points.every(([distance,height],i)=>Number.isFinite(height)&&(!i||distance>p.points[i-1][0])));
 }
 const contours=model.nodes.find(n=>n.name==="curvas_nivel");
+const gardenStep=sections.findIndex(s=>s.id==="jardin-final");
+assert.ok(gardenStep>0);
+for(const [index,s] of sections.entries()){
+ const study=index>0 && index<gardenStep;
+ for(const layer of ["jardin","estacionamiento"])assert.equal(s.hide.includes(layer),study,s.id+": "+layer);
+ assert.ok(!s.hide.includes("estudio_relieve"),s.id+": terrain");
+ assert.equal(Boolean(s.profiles),s.id==="poligonal",s.id+": contour study");
+ if(study)assert.ok(s.hide.includes("edificio"),s.id+": building hidden during site analysis");
+}
 const relief=model.nodes.find(n=>n.name==="estudio_relieve");
+const surface=model.nodes.find(n=>n.name==="superficie_interpolada");
+const elevations=model.accessors[model.meshes[surface.mesh].primitives[0].attributes.POSITION];
+assert.deepEqual([elevations.min[1],elevations.max[1]],[-5,0]);
 for(const key of ["superficie_interpolada","margen_sin_cota","base_del_relieve","curvas_nivel","corte_A","corte_B"]){
  assert.ok(relief.children.some(i=>model.nodes[i].name===key),key+" must follow the relief vertical scale");
 }

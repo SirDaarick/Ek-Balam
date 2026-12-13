@@ -55,6 +55,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -62,11 +64,10 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible"
-    ],
-    "show": [
+      "ruta_accesible",
       "edificio"
     ],
+    "show": [],
     "isolate": [],
     "images": [],
     "section": "I",
@@ -92,6 +93,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -188,6 +191,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -233,6 +238,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "trazos_reguladores",
       "centroide",
       "envolvente_normativa",
@@ -278,6 +285,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "envolvente_normativa",
       "plano_virtual",
       "sol",
@@ -340,6 +349,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -418,6 +429,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -462,6 +475,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -518,6 +533,8 @@
       0
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -1859,8 +1876,7 @@
       "sol",
       "vientos",
       "ruta_accesible",
-      "edificio",
-      "jardin"
+      "edificio"
     ],
     "show": [],
     "isolate": [

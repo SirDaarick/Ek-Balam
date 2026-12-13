@@ -235,6 +235,65 @@ export async function start(sections) {
   const reliefSurface=named.get("superficie_interpolada");
   const reliefMargin=named.get("margen_sin_cota");
   const exteriorParts = ["jardin", "estacionamiento"];
+  // All site layers use the same local XZ coordinates. Split spanning faces at
+  // the survey triangles before applying height: lifting just the endpoints
+  // would leave the long grid lines and parking aisles bridging the slopes.
+  function triangles(geometry, visit) {
+    const {index, attributes:{position}} = geometry;
+    const point = i => new THREE.Vector3().fromBufferAttribute(position,index ? index.getX(i) : i);
+    for (let i=0; i<(index?.count ?? position.count); i+=3) visit(point(i),point(i+1),point(i+2));
+  }
+  const facets = [];
+  for (const surface of [reliefSurface, reliefMargin]) {
+    triangles(surface.geometry, (a,b,c)=>{
+      const plane = new THREE.Plane().setFromCoplanarPoints(a,b,c);
+      if (Math.abs(plane.normal.y)<1e-6) return;
+      const vertices = plane.normal.y>0 ? [a,c,b] : [a,b,c];
+      const edges = vertices.map((p,i)=>{
+        const q=vertices[(i+1)%3];
+        return v=>(q.x-p.x)*(v.z-p.z)-(q.z-p.z)*(v.x-p.x);
+      });
+      const height = p => -(plane.constant + plane.normal.x*p.x + plane.normal.z*p.z)/plane.normal.y;
+      facets.push({box:new THREE.Box3().setFromPoints(vertices),edges,height});
+    });
+  }
+  function drape(geometry) {
+    const out=[];
+    triangles(geometry,(a,b,c)=>{
+      const minX=Math.min(a.x,b.x,c.x), maxX=Math.max(a.x,b.x,c.x);
+      const minZ=Math.min(a.z,b.z,c.z), maxZ=Math.max(a.z,b.z,c.z);
+      for (const {box,edges,height} of facets) {
+        if (minX>box.max.x || maxX<box.min.x || minZ>box.max.z || maxZ<box.min.z) continue;
+        let polygon=[a,b,c];
+        for (const distance of edges) {
+          const clipped=[];
+          let p=polygon.at(-1), d=distance(p);
+          for (const q of polygon) {
+            const e=distance(q);
+            if ((d<0)!==(e<0)) clipped.push(p.clone().lerp(q,d/(d-e)));
+            if (e>=0) clipped.push(q);
+            p=q; d=e;
+          }
+          polygon=clipped;
+          if (polygon.length<3) break;
+        }
+        for (let i=2;i<polygon.length;i++) {
+          for (const p of [polygon[0],polygon[i-1],polygon[i]]) out.push(p.x,p.y+height(p),p.z);
+        }
+      }
+    });
+    const result=new THREE.BufferGeometry();
+    result.setAttribute("position",new THREE.Float32BufferAttribute(out,3));
+    result.computeVertexNormals();
+    return result;
+  }
+  const siteMarks=["poligono","reticula","trazos_reguladores","centroide","ruta_accesible"];
+  for (const part of renderables) {
+    if (hasAny(part.names,siteMarks) || hasAny(part.names,exteriorParts)) {
+      part.draped=drape(part.sourceGeometry);
+      part.object.geometry=part.draped;
+    }
+  }
   let reliefPlan;
   // In the contour study the flat parcel is replaced by a vertically exaggerated
   // surface. Project the same plan onto its triangles so it follows either scale.
@@ -302,7 +361,7 @@ export async function start(sections) {
   }
   const reliefMats={superficie_interpolada:terrainMaterial(false),base_del_relieve:terrainMaterial(true),
     margen_sin_cota:new THREE.MeshStandardMaterial({color:0xc6c8c8,roughness:1,side:THREE.DoubleSide})};
-  let verticalScale=4, inspected=null;
+  let verticalScale=1, inspected=null;
   const heightPin=document.createElement("span");heightPin.className="height-pin";heightPin.hidden=true;document.body.append(heightPin);
   const cuts = (topo?.profiles || []).flatMap((profile,i)=>{
     const object=named.get(profile.node);
@@ -581,7 +640,7 @@ export async function start(sections) {
     volume.position.y=siteBounds.max.y+height;volumeGroup.add(volume);
   }
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
-  ground.rotation.x=-Math.PI/2;ground.position.set(center.x,siteBounds.min.y-.05,center.z);
+  ground.rotation.x=-Math.PI/2;ground.position.set(center.x,bounds("base_del_relieve").min.y-.05,center.z);
   ground.receiveShadow=true;solar.add(ground);
   // S5: PRE-03 risk levels painted on the modeled context and plot. Each triangle takes the legend color that wins a vote of
   // the map pixels around its centre (mapRadius = image half-width in metres, north up = -Z); unclassified spots stay neutral.
@@ -679,15 +738,18 @@ export async function start(sections) {
     infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
   }
   // S11: free-area zones in the same plot metres.
-  const zoneGroup=new THREE.Group(), zonePins=[];zoneGroup.visible=false;scene.add(zoneGroup);
+  const zoneGroup=new THREE.Group(), zonePins=[];zoneGroup.visible=false;relief.parent.add(zoneGroup);
   const zoneSection=sections.find(s=>s.zones);
   if(zoneSection){
     for(const zone of zoneSection.zones){
-      const material=new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+      const material=new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,transparent:true,opacity:.55,depthWrite:false});
       for(const area of zone.areas){
-        const shape=new THREE.Shape(area.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
-        const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),material);
-        mesh.position.y=siteBounds.max.y+.06;zoneGroup.add(mesh);
+        const shape=new THREE.Shape(area.map(p=>{
+          const v=relief.parent.worldToLocal(at(p));
+          return new THREE.Vector2(v.x,v.z);
+        }));
+        const geometry=new THREE.ShapeGeometry(shape).rotateX(Math.PI/2).translate(0,.21,0);
+        zoneGroup.add(new THREE.Mesh(drape(geometry),material));
       }
       const pin=document.createElement("span");pin.className="zone-pin";pin.textContent=zone.label;pin.hidden=true;
       pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin)});
@@ -865,7 +927,7 @@ export async function start(sections) {
     const group=document.createElement("div");group.className="relief-tools";
     const side=document.createElement("button");side.type="button";side.textContent="Ver de lado";
     const label=document.createElement("label"),check=document.createElement("input");
-    check.type="checkbox";check.checked=true;label.append(check," Ampliar altura ×4");
+    check.type="checkbox";label.append(check," Ampliar altura ×4");
     const readout=document.createElement("output");readout.setAttribute("aria-live","polite");
     readout.textContent="Las cotas se expresan en metros respecto al nivel 0.";
     group.append(side,label,readout);
@@ -1054,33 +1116,44 @@ export async function start(sections) {
     const choice=document.querySelector("#"+current.id+" .study-choices")?.dataset.selected;
     for(const cut of cuts)cut.button.setAttribute("aria-pressed",String(choice===cut.node));
     const riskIndex=current.mapRadius ? current.layers.findIndex(l=>l.node===choice) : -1;
+    const showSite = !current.hide.includes("jardin");
+    const parcelRisk=renderables.find(r=>r.names.has("terreno"))?.risk?.colors[riskIndex];
+    const plotInk=parcelRisk ? new THREE.Color().fromBufferAttribute(parcelRisk,0) : showSite ? 0xe0e5ea : 0x9ac4e7;
     const hideStudyBuilding = ["planted", "built", "free"].includes(mode()) || ["jardin", "portada"].includes(current.id);
     if (current.profiles && !reliefPlan) reliefPlan = createReliefPlan();
-    if (reliefPlan) reliefPlan.visible = Boolean(current.profiles);
+    if (reliefPlan) reliefPlan.visible = showSite && Boolean(current.profiles);
     let treesShown=false;
-    for (const { object, names, role, zone, sourceMaterial, sourceGeometry, risk } of renderables) {
-      object.geometry=sourceGeometry;
+    for (const { object, names, role, zone, sourceMaterial, sourceGeometry, draped, risk } of renderables) {
+      object.geometry=draped ?? sourceGeometry;
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
       if (hasAny(names, exteriorParts)) {
-        object.visible = !current.profiles && (!filter || filter === "terreno" || highlighted);
+        object.visible = object.visible && !current.profiles && (!filter || filter === "terreno" || highlighted);
         object.material = sourceMaterial;
         continue;
       }
+      // The original slab remains a reference for framing and map votes only.
+      if (names.has("terreno")) { object.visible=false; continue; }
       if (hideStudyBuilding && names.has("edificio") && !filter) object.visible = false;
       const cut=cuts.find(c=>names.has(c.node));
       const contour=names.has("curvas_nivel");
-      if(relief && (current.profiles || names.has("estudio_relieve")))object.visible=Boolean(current.profiles && names.has("estudio_relieve"));
-      else if(cut || contour)object.visible=Boolean(current.profiles);
+      if (current.profiles) object.visible=names.has("estudio_relieve");
+      if (cut || contour) object.visible=Boolean(current.profiles);
       if(current.layers?.some(l=>names.has(l.node)) && !names.has(choice))object.visible=false;
       // The model's trees only tell where trees show; the code-built ones stand in for them.
       if(names.has("arboles")){treesShown||=object.visible;object.visible=false;}
       const reliefPart=Object.keys(reliefMats).find(key=>names.has(key));
-      if(reliefPart){object.material=reliefMats[reliefPart];continue;}
+      if (reliefPart) {
+        const side=reliefPart==="base_del_relieve";
+        object.visible=true;
+        object.material=current.profiles ? reliefMats[reliefPart]
+          : materialFor(object,"surface",false,null,false,sourceMaterial,side ? 0x7797b1 : plotInk);
+        continue;
+      }
       const centroidStudy=current.id==="centroide";
-      const terrainStudy=(current.profiles || centroidStudy || ["trace","morph","garden","planted","built"].includes(mode())) && names.has("terreno");
-      const ink=cut ? (cut.node===choice ? cut.color : "#828993") : contour ? "#476e69" :
-        terrainStudy ? "#edf1f3" : centroidStudy && names.has("centroide") ? "#be5b2e" : null;
+      const ink=cut ? (cut.node===choice ? cut.color : "#828993") :
+        contour ? "#476e69" :
+        centroidStudy && names.has("centroide") ? "#be5b2e" : null;
       object.material = materialFor(
         object, selected?.length && !highlighted ? "ghost" : role, highlighted,
         current.id === "zonificacion" && highlighted ? zone : undefined,
