@@ -1,4 +1,5 @@
 import { makeAccess } from "./access.js";
+import { extendRim } from "./ground.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -175,6 +176,40 @@ const treeForms = {
 };
 const shrubForm = k => { for (let i = 0; i < 4; i++) { const a = ring(k, i, 4, 0.6), rad = i ? k.r(0.4, 0.6) : 0; k.lump(Math.cos(a) * rad, 0.45, Math.sin(a) * rad, k.r(0.5, 0.7), k.r(0.4, 0.55)); } };
 
+// Neighboring houses stay upright: each one, with its roof and windows, moves as a block to the lowest ground under its walls.
+function settleHouses(geometries, groundHeight) {
+  const parts = geometries.flatMap(geometry => {
+    const { index, attributes: { position } } = geometry, ids = new Map(), parent = [];
+    const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    const vertex = Array.from({ length: position.count }, (_, i) => {
+      const key = [position.getX(i), position.getY(i), position.getZ(i)].map(v => v.toFixed(2)).join();
+      if (!ids.has(key)) { ids.set(key, parent.length); parent.push(parent.length); }
+      return ids.get(key);
+    });
+    const corner = i => vertex[index ? index.getX(i) : i];
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) for (const k of [1, 2]) parent[find(corner(i + k))] = find(corner(i));
+    const pieces = new Map(), point = new THREE.Vector3();
+    vertex.forEach((id, i) => {
+      const root = find(id);
+      if (!pieces.has(root)) pieces.set(root, { position, vertices: [], box: new THREE.Box3() });
+      const piece = pieces.get(root);
+      piece.vertices.push(i); piece.box.expandByPoint(point.fromBufferAttribute(position, i));
+    });
+    return [...pieces.values()];
+  });
+  const houses = parts.filter(({ box }) => box.min.y < 0).map(({ box: { min, max } }) => ({
+    x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, w: (max.x - min.x) / 2, d: (max.z - min.z) / 2,
+    y: Math.min(...[min.x, max.x].flatMap(x => [min.z, max.z].map(z => groundHeight(new THREE.Vector3(x, 0, z))))),
+  }));
+  for (const { position, vertices, box } of parts) {
+    const { x, z } = box.getCenter(new THREE.Vector3());
+    const outside = h => Math.max(Math.abs(x - h.x) - h.w, Math.abs(z - h.z) - h.d);
+    const house = houses.reduce((best, h) => outside(h) < outside(best) ? h : best);
+    for (const i of vertices) position.setY(i, position.getY(i) + house.y);
+  }
+  for (const geometry of geometries) { geometry.computeBoundingBox(); geometry.computeBoundingSphere(); }
+}
+
 export async function start(sections) {
   const canvas = document.querySelector("canvas");
   const caption = document.querySelector("#scene-caption");
@@ -297,7 +332,7 @@ export async function start(sections) {
     }
   }
   // Use the actual upper edges of the relief plinth, including the intermediate
-  // contour intersections. The outer ramp is illustrative, not survey data.
+  // contour intersections. The outer ground is illustrative, not survey data.
   const plinth=named.get("base_del_relieve").geometry;
   const rim=[], neighbors=new Map();
   const plinthBounds=new THREE.Box3().setFromBufferAttribute(plinth.attributes.position);
@@ -317,57 +352,29 @@ export async function start(sections) {
     const [left,right]=neighbors.get(cursor.toArray().join());
     cursor=previous && left.equals(previous) ? right : left;
   }
-  const count=rim.length;
-  const following=i=>(i+1)%count;
-  if(rim.reduce((sum,p,i)=>sum+p.x*rim[following(i)].z-p.z*rim[following(i)].x,0)<0)rim.reverse();
+  if(rim.reduce((sum,p,i)=>sum+p.x*rim[(i+1)%rim.length].z-p.z*rim[(i+1)%rim.length].x,0)<0)rim.reverse();
 
-  // Leave room for the existing blocks along the narrower south and west streets.
-  const offsets=rim.map((p,i)=>{
-    const q=rim[following(i)];
-    const normal=new THREE.Vector3(q.z-p.z,0,p.x-q.x).normalize();
-    let width;
-    if(normal.x>.9)width=16;
-    else if(normal.z<-.9)width=14;
-    else if(normal.z>.9)width=p.z>plinthBounds.max.z-1 ? 8 : 4;
-    else width=p.x<plinthBounds.min.x+1 ? 5.5 : 2;
-    return {normal,width};
-  });
-  const outward=offsets.map(({normal:n,width:w},i)=>{
-    const {normal:m,width:v}=offsets[(i+count-1)%count];
-    return n.clone().multiplyScalar(w).addScaledVector(m,v).divideScalar(1+n.dot(m));
-  });
-  const positions=[],indices=[],colors=[],steps=16;
+  // Carry the rim heights outwards well past the modeled blocks.
+  const positions=[],colors=[],surroundings=[];
   const curbColor=new THREE.Color(0xe5ebf0), flatColor=new THREE.Color(1.08,1.08,1.08);
-  for(let row=0;row<=steps;row++){
-    const t=row/steps;
-    const color=curbColor.clone().lerp(flatColor,THREE.MathUtils.smoothstep(t,.45,1));
-    rim.forEach((point,i)=>{
-      const p=point.clone().addScaledVector(outward[i],t);
-      positions.push(p.x,p.y*(1-THREE.MathUtils.smoothstep(t,0,1)),p.z);
+  for(const corners of extendRim(rim.map(p=>p.toArray()),[0,2,6,15,35,70,130,250,modelSize])){
+    addFacet(surroundings,...corners.map(({p})=>new THREE.Vector3(...p)));
+    for(const {p:[x,y,z],distance} of corners){
+      const color=curbColor.clone().lerp(flatColor,THREE.MathUtils.smoothstep(distance,0,15));
+      // The drawn ground sits just under the blocks, whose tops are 0.1 m below the street lines; the plinth closes the gap at the rim.
+      positions.push(x,y-.13,z);
       colors.push(color.r,color.g,color.b);
-      if(!row)return;
-      const a=(row-1)*count+i,b=(row-1)*count+following(i);
-      indices.push(a,b,a+count,b,b+count,a+count);
-    });
+    }
   }
   const transitionGeometry=new THREE.BufferGeometry();
   transitionGeometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   transitionGeometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  transitionGeometry.setIndex(indices);
   transitionGeometry.computeVertexNormals();
-  const transition=new THREE.Mesh(transitionGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
-  transition.name="site_transition";
+  const transition=new THREE.Mesh(transitionGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));
+  transition.name="site_surroundings";
+  transition.receiveShadow=true;
   relief.parent.add(transition);
 
-  // The same triangles carry the road paint and the edges of the adjoining blocks.
-  // Flat triangles beyond the last row are used for clipping only, never rendered.
-  const surroundings=[];
-  triangles(transitionGeometry,(a,b,c)=>addFacet(surroundings,a,b,c));
-  const extent=modelSize;
-  const outside=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>new THREE.Vector2(x*extent,z*extent));
-  const hole=rim.map((p,i)=>new THREE.Vector2(p.x+outward[i].x,p.z+outward[i].z));
-  const flat=outside.concat(hole).map(p=>new THREE.Vector3(p.x,0,p.y));
-  for(const [a,b,c] of THREE.ShapeUtils.triangulateShape(outside,[hole]))addFacet(surroundings,flat[a],flat[b],flat[c]);
   const districtFacets=[...facets,...surroundings];
   for(const part of renderables){
     if(part.names.has("calles") || part.object===named.get("contexto")){
@@ -376,14 +383,12 @@ export async function start(sections) {
     }
   }
   const toLocal=relief.parent.matrixWorld.clone().invert();
-  function streetHeight(world){
-    const p=world.clone().applyMatrix4(toLocal);
-    const face=surroundings.find(f=>f.edges.every(test=>test(p)>=-1e-6));
-    return face ? face.height(p) : 0;
-  }
+  const groundHeight=p=>districtFacets.find(f=>f.edges.every(test=>test(p)>=-1e-6))?.height(p) ?? 0;
+  const streetHeight=world=>groundHeight(world.clone().applyMatrix4(toLocal));
+  settleHouses(renderables.filter(r=>r.names.has("barrio_viviendas")).map(r=>r.sourceGeometry),groundHeight);
   // Separate Draco meshes can disagree by millimetres along the boundary.
   // Snap the fence to the rim instead of sampling through that narrow seam.
-  const border=rim.map((p,i)=>new THREE.Line3(p,rim[following(i)]));
+  const border=rim.map((p,i)=>new THREE.Line3(p,rim[(i+1)%rim.length]));
   function accessHeight(p){
     const closest=new THREE.Vector3();
     for(const line of border){
@@ -392,7 +397,7 @@ export async function start(sections) {
       line.at(THREE.MathUtils.clamp(t,0,1),closest);
       if(Math.hypot(p.x-closest.x,p.z-closest.z)<.08)return closest.y;
     }
-    return districtFacets.find(f=>f.edges.every(test=>test(p)>=-1e-6))?.height(p) ?? 0;
+    return groundHeight(p);
   }
   const access=makeAccess(accessHeight,geometry=>drape(geometry,districtFacets));
   relief.parent.add(access.group);
@@ -740,9 +745,6 @@ export async function start(sections) {
       new THREE.MeshStandardMaterial({color:0x2776bb,roughness:.85,transparent:true,opacity:.88}));
     volume.position.y=siteBounds.max.y+height;volumeGroup.add(volume);
   }
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*3.7,span*3.7),new THREE.ShadowMaterial({opacity:.25}));
-  ground.rotation.x=-Math.PI/2;ground.position.set(center.x,bounds("base_del_relieve").min.y-.05,center.z);
-  ground.receiveShadow=true;solar.add(ground);
   // S5: PRE-03 risk levels painted on the modeled context and plot. Each triangle takes the legend color that wins a vote of
   // the map pixels around its centre (mapRadius = image half-width in metres, north up = -Z); unclassified spots stay neutral.
   // All five maps are read once up front, so switching maps only swaps a color attribute.
@@ -874,7 +876,7 @@ export async function start(sections) {
       document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:pin}}));
     };
     pin.onpointerenter=pin.onfocus=()=>setHot(i);pin.onpointerleave=pin.onblur=()=>{if(hot===i)setHot(null);};
-    document.body.append(pin);photoPins.push({pin,anchor:at(photo.at),label:photo.label});
+    document.body.append(pin);const anchor=at(photo.at);anchor.y+=streetHeight(anchor);photoPins.push({pin,anchor,label:photo.label});
   }
   // S7: the hovered bubble grows and a pulsing ring marks its element on the ground; TRANSPORTE also lights the buses that loop
   // along the streets (`routes` paths in plot metres, checked against the roadway in check.mjs; the routes themselves are not drawn).
@@ -940,13 +942,15 @@ export async function start(sections) {
         }
       }
     }
+    let canalLid;
     if(floraSection.water){
       const shape=new THREE.Shape(floraSection.water.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
-      const water=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
-      water.position.y=siteBounds.max.y+.12;water.renderOrder=1;faunaGroup.add(water);
+      const sheet=lift=>drape(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2).applyMatrix4(toLocal).translate(0,lift,0),districtFacets).applyMatrix4(relief.parent.matrixWorld);
+      const water=new THREE.Mesh(sheet(.12),new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
+      water.renderOrder=1;faunaGroup.add(water);
+      canalLid=new THREE.Mesh(sheet(.05),new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}));
       // A darker bed under the surface, so submerged animals (ajolote, acocil) read through the water.
-      const bed=new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0x3f5f52,roughness:.95,side:THREE.DoubleSide}));
-      bed.position.y=siteBounds.max.y-.62;faunaGroup.add(bed);
+      faunaGroup.add(new THREE.Mesh(sheet(-.62),new THREE.MeshStandardMaterial({color:0x3f5f52,roughness:.95,side:THREE.DoubleSide})));
     }
     // Each herd sits on the canal's centre line at its habitat's b and spreads along the canal, never across it,
     // so animals and their motion stay inside the 10 m channel.
@@ -969,6 +973,11 @@ export async function start(sections) {
         herd.add(piece(spike,reed,[base.x,base.y+.9,base.z],[.08,1.8+.3*r,.08],[.12*(r-1),0,.1*(r-1)]));
       }
       herd.name=item.node;named.set(item.node,herd);faunaGroup.add(herd);
+    }
+    // Open the ground over the canal: its contents draw first, then an invisible lid keeps the ground from covering them.
+    if(canalLid){
+      faunaGroup.traverse(o=>{if(!o.material?.transparent)o.renderOrder=-2;});
+      const opening=new THREE.Group();opening.renderOrder=-1;opening.add(canalLid);faunaGroup.add(opening);
     }
   }
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1345,7 +1354,8 @@ export async function start(sections) {
       const output=document.querySelector(".relief-tools output");if(output)output.textContent="Las cotas se expresan en metros respecto al nivel 0.";
     }
     if(relief)relief.scale.y=section.profiles ? verticalScale : 1;
-    controls.maxPolarAngle=section.profiles ? Math.PI*.497 : Math.PI;
+    // Never orbit below the ground.
+    controls.maxPolarAngle=section.profiles ? Math.PI*.497 : Math.PI*.48;
     manualView = false;
     elapsed = 0;
     lastTime = 0;

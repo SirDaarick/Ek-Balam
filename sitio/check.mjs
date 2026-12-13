@@ -1,10 +1,25 @@
 import assert from "node:assert/strict";
 import {readFile,stat} from "node:fs/promises";
+import {extendRim} from "./ground.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
+// The ground outside the plot keeps the rim height: it never climbs back to zero beyond the low east edge.
+{
+ const rim=[[-75.8,-1.5,-49.4],[3.1,-3,-49.4],[67.2,-5,-49.4],[66.7,-5,28.1],[66.6,-4.2,55.2],[16.4,-1,55.2],[-51.7,0,55.2],[-51.6,0,26],[-51.4,-.9,1.2],[-55.5,-1,1.2],[-75.8,-1.2,1.2]];
+ const area=t=>t.reduce((sum,{p},i)=>sum+(p[0]*t[(i+1)%3].p[2]-p[2]*t[(i+1)%3].p[0])/2,0);
+ const ground=extendRim(rim,[0,10,300]), points=ground.flat();
+ assert.ok(ground.every(t=>Math.abs(area(t))>1e-6),"ground triangles must not collapse");
+ assert.ok(points.every(({p})=>p[1]>=-5&&p[1]<=0));
+ assert.ok(points.filter(({p})=>p[0]>67.3&&p[2]>-49&&p[2]<28).every(({p})=>p[1]===-5),"east of the plot stays at -5 m");
+ for(const p of rim)assert.ok(points.some(q=>q.distance===0&&q.p.every((v,k)=>v===p[k])),"the ground must meet every rim point");
+ // Triangles tile the outside exactly once: their areas add up to the outer outline minus the plot.
+ const shoelace=o=>Math.abs(o.reduce((sum,p,i)=>sum+(p[0]*o[(i+1)%o.length][2]-p[2]*o[(i+1)%o.length][0])/2,0));
+ const outer=ground.filter(t=>t[0].distance===10&&t[1].distance===10).map(t=>t[2].p);
+ assert.ok(Math.abs(ground.reduce((sum,t)=>sum+Math.abs(area(t)),0)+shoelace(rim)-shoelace(outer))<.01,"the ground must not overlap or leave gaps");
+}
 // At the terrain camera distance, the reserve and the parcel must not share a depth bin.
 const viewer=await readFile(here("viewer.js"),"utf8");
 const logarithmic=/new THREE\.WebGLRenderer\(\{[^}]*logarithmicDepthBuffer:\s*true/.test(viewer);

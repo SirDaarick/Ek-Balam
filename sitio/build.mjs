@@ -6,7 +6,7 @@ const site = new URL("./", import.meta.url);
 const out = new URL("../dist/", site);
 const sections = JSON.parse((await readFile(new URL("sections.json", site), "utf8")).trimStart());
 const files = new Set([
-  "index.html", "story.js", "viewer.js", "access.js", "study.css", "sections.json",
+  "index.html", "story.js", "viewer.js", "access.js", "ground.js", "study.css", "sections.json",
   ...sections.flatMap(section => (section.images ?? []).map(image => image.src)),
   ...sections.flatMap(section => (section.layers ?? []).flatMap(layer => layer.map ?? [])),
   ...sections.flatMap(section => (section.photos ?? []).map(photo => photo.src)),
