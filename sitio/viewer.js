@@ -180,7 +180,8 @@ export async function start(sections) {
   const freeTools = document.querySelector("#free-tools");
   const isolate = document.querySelector("#isolate");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true });
+  // Keep centimetre-scale paving and markings distinct even in the aerial views.
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
   gl.setPixelRatio(Math.min(devicePixelRatio, 1.6));
 
   const scene = new THREE.Scene();
@@ -431,9 +432,21 @@ export async function start(sections) {
   const windTarget=centroidAnchor ?? center, massing=renderables.filter(r=>r.object.isMesh && hasAny(r.names,["edificio","contexto"])).map(r=>r.object);
   const windRay=new THREE.Raycaster(), windMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
     uniforms:{time:{value:0},color:{value:new THREE.Color(0x2b7fb8)}},
-    vertexShader:"varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader:`varying vec2 vUv; uniform float time; uniform vec3 color; uniform float phase, len;
-      void main(){ float u=vUv.x, fade=smoothstep(0.,.12,u)*(1.-smoothstep(.62,1.,u));
+    vertexShader:`
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 vUv;
+      void main(){
+        vUv=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader:`
+      #include <logdepthbuf_pars_fragment>
+      varying vec2 vUv; uniform float time; uniform vec3 color; uniform float phase, len;
+      void main(){
+        #include <logdepthbuf_fragment>
+        float u=vUv.x, fade=smoothstep(0.,.12,u)*(1.-smoothstep(.62,1.,u));
         float dash=pow(fract(u*len/14.-time+phase),4.); gl_FragColor=vec4(color,fade*(.16+.84*dash)); }`});
   for(let i=0;i<14;i++){
     const north=i<7, k=i%7, from=new THREE.Vector3(north?.1:-.1,0,north?-.5:.5).multiplyScalar(span), dir=from.clone().normalize();

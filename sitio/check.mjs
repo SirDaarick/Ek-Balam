@@ -5,6 +5,19 @@ const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
 const names=new Set(model.nodes.map(n=>n.name));
+// At the terrain camera distance, the reserve and the parcel must not share a depth bin.
+const viewer=await readFile(here("viewer.js"),"utf8");
+const logarithmic=/new THREE\.WebGLRenderer\(\{[^}]*logarithmicDepthBuffer:\s*true/.test(viewer);
+const distance=Math.hypot(...sections.find(s=>s.id==="terreno").camera);
+const reserve=model.nodes.find(n=>n.name==="jardin_Reserve");
+const gap=model.accessors[model.meshes[reserve.mesh].primitives[0].attributes.POSITION].min[1];
+const positions=model.accessors.filter(a=>a.type==="VEC3" && a.min && a.max);
+const span=Math.hypot(...[0,1,2].map(i=>Math.max(...positions.map(a=>a.max[i]))-Math.min(...positions.map(a=>a.min[i]))));
+const near=Math.max(.05,span/7000), far=Math.max(1600,span*8);
+const depthStep=(logarithmic ? (distance+1)*Math.log(far+1) : distance**2*(1/near-1/far))/2**24;
+assert.ok(depthStep<gap/2,"Ground and building reserve lose depth separation");
+if(logarithmic)for(const chunk of ["pars_vertex","vertex","pars_fragment","fragment"])
+ assert.ok(viewer.includes("#include <logdepthbuf_"+chunk+">"),"Wind must use the scene depth convention");
 assert.equal(sections.length,57);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
