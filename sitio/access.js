@@ -1,10 +1,11 @@
 import * as THREE from "three";
+import { makeParking, walkTop } from "./streets.js";
 
 // ARQ-1 sheet coordinates (points) in the unrotated, metre-based site_reference.
 const plan = (x,y) => new THREE.Vector3((2118.08-x)/13.5-75.81842,0,(1501.76-y)/13.5-49.41611);
 const front = y => plan(196.04-(y-89.12)*.00612,y);
 const service = x => plan(x,1501.76);
-const metal=0xc8b99e, frame=0x405958, wood=0xb17a4c, stone=0xe7dfcd, glass=0x568292;
+const metal=0xc8b99e, frame=0x405958, wood=0xb17a4c, recess=0x26323a, stone=0xe7dfcd, glass=0x568292;
 const tau=2*Math.PI;
 
 // Reuse a small library of curved profiles rather than one mesh per picket.
@@ -20,7 +21,7 @@ export function makeAccess(height, project) {
   const group=new THREE.Group();
   group.name="parking_access";
   const cube=new THREE.BoxGeometry(), leaf=new THREE.IcosahedronGeometry(1,0);
-  const profiles=Array.from({length:9},(_,i)=>curvedBar((i-4)*.05));
+  const profiles=Array.from({length:9},(_,i)=>curvedBar((i-4)*.01));
   const finish=new THREE.MeshStandardMaterial({roughness:.76});
   const transform=new THREE.Object3D();
   const batches=new Map();
@@ -91,8 +92,17 @@ export function makeAccess(height, project) {
   group.add(perimeterGroup);
 
   const sliders=[];
+  // One sliding grille, shared by the car gates and the building doors: a frame with the fence's gently waved bars.
+  function grille({point,angle},mid,width,base,height,offset) {
+    for(const h of [.04,height-.04])place(cube,frame,point(mid,base+h,offset),width-.02,.085,.075,angle);
+    for(const x of [mid-width/2+.04,mid+width/2-.04])
+      place(cube,frame,point(x,base+height/2,offset),.08,height,.07,angle);
+    const bars=Math.round(width/.16), waves=Math.max(1,Math.round(width/2.9));
+    for(let j=1;j<bars;j++)
+      place(profiles[Math.round(4+4*Math.cos(tau*waves*j/bars))],metal,point(mid-width/2+j*width/bars,base+.06,offset),1,(height-.12)/1.65,1,angle);
+  }
   function gate(name,a,b,travel=0,leaves=1) {
-    const {length,dir,angle,point}=section(a,b);
+    const line=section(a,b), {length,dir,angle,point}=line;
     const vehicle=travel!==0, span=length/leaves;
     for(const x of [0,length]){
       const base=height(point(x,0));
@@ -103,25 +113,21 @@ export function makeAccess(height, project) {
     for(let i=0;i<leaves;i++){
       const door=new THREE.Group();
       door.name=name+(leaves>1?"_"+(i+1):"");
-      const mid=(i+.5)*span, offset=vehicle ? .37+i*.14 : 0;
-      const y=height(point(mid,0));
-      for(const h of [.23,1.77])place(cube,frame,point(mid,y+h,offset),span-.06,.085,.085,angle);
-      for(const x of [mid-span/2+.055,mid+span/2-.055])
-        place(cube,frame,point(x,y+1,offset),.08,1.57,.08,angle);
-      const bars=Math.round(span/(vehicle ? .16 : .12));
-      for(let j=1;j<bars;j++){
-        const x=i*span+j*span/bars;
-        const wave=vehicle && leaves===1 ? Math.round(4+2*Math.sin(tau*j/bars)) : 4;
-        place(profiles[wave],vehicle?metal:wood,point(x,y+.25,offset),1,.91,1,angle);
+      const mid=(i+.5)*span, y=height(point(mid,0));
+      if(vehicle){
+        grille(line,mid,span-.04,y+.2,1.62,.37);
+        const distance=travel*(span+.08);
+        sliders.push({door,dir,distance,rise:height(point(mid+distance,0))-y});
+      }else{
+        for(const h of [.23,1.77])place(cube,frame,point(mid,y+h),span-.06,.085,.085,angle);
+        for(const x of [mid-span/2+.055,mid+span/2-.055])
+          place(cube,frame,point(x,y+1),.08,1.57,.08,angle);
+        const bars=Math.round(span/.12);
+        for(let j=1;j<bars;j++)place(profiles[4],wood,point(i*span+j*span/bars,y+.25),1,.91,1,angle);
+        place(cube,frame,point(mid+.25,y+1,.08),.045,.43,.06,angle);
       }
-      if(!vehicle)place(cube,frame,point(mid+.25,y+1,.08),.045,.43,.06,angle);
       flush(door);
       group.add(door);
-      if(vehicle){
-        const distance=travel*(span*(travel<0?i+1:leaves-i)+.08);
-        const rise=height(point(mid+distance,0))-y;
-        sliders.push({door,dir,distance,rise});
-      }
     }
   }
   gate("pedestrian_exit",front(527),front(543));
@@ -129,8 +135,8 @@ export function makeAccess(height, project) {
   gate("parking_entry",front(821),front(863),-1);
   gate("pedestrian_entry",front(870),front(883));
   gate("service_walk",service(1800),service(1825),0,2);
-  // Six narrow telescoping leaves fit beside the double pedestrian door.
-  gate("service_exit",service(1841.7),service(1921.2),-1,6);
+  // This leaf slides on the inner track, behind the pedestrian door beside it.
+  gate("service_exit",service(1841.7),service(1921.2),-1);
   gate("service_entry",service(1959.3),service(2023.6),1);
 
   // Level floors on short plinths. Footprints and door sides follow ARQ-1;
@@ -146,8 +152,9 @@ export function makeAccess(height, project) {
     slab(floor+h,.15,.32,frame);
     slab(floor+h+.13,.14,.46,stone);
     slab(floor+h+.215,.035,.12,0xc9c6b5);
+    const leaves=[];
     for(let face=0;face<4;face++){
-      const {length,point,angle}=section(corners[face],corners[(face+1)%4]);
+      const line=section(corners[face],corners[(face+1)%4]), {length,point,angle}=line;
       const wall=(x,y,width,t,color,z=0,depth=.13)=>place(cube,color,point(x,floor+y,-z),width,t,depth,angle);
       const openings=doors.filter(([side])=>side===face).map(([,at,size])=>[at*length,size]);
       const bays=(start,end)=>{
@@ -167,11 +174,11 @@ export function makeAccess(height, project) {
       for(const [x,size] of openings){
         bays(start,x-size/2);
         wall(x,(h+2.18)/2,size,h-2.18,stone);
-        wall(x,1.09,size,2.18,frame);
-        wall(x,1.04,size-.13,2.04,wood,.08,.055);
-        wall(x+.28,1.03,.045,.48,metal,.14,.07);
-        if(booth)wall(x,1.58,size-.26,.66,glass,.12,.04);
-        else for(let j=0;j<6;j++)wall(x,.35+j*.2,size-.23,.036,frame,.12,.035);
+        wall(x,1.09,size,2.18,recess);
+        // The door slides along the facade, towards its longer side, under a wall-mounted track.
+        const distance=(x<length/2 ? 1 : -1)*(size+.06);
+        wall(x+distance/2,2.13,size*2+.1,.07,frame,.15,.1);
+        leaves.push([line,x,size,distance]);
         wall(x,2.26,size+.28,.085,frame,.23,.55);
         const rise=floor-height(point(x,0,-.4));
         const steps=Math.max(1,Math.ceil(rise/.18));
@@ -186,6 +193,11 @@ export function makeAccess(height, project) {
     const block=new THREE.Group();
     block.name=name;
     flush(block);group.add(block);
+    leaves.forEach(([line,x,size,distance],i)=>{
+      const door=new THREE.Group();door.name=name+"_door_"+(i+1);
+      grille(line,x,size,floor+.03,2.06,-.15);
+      flush(door);group.add(door);sliders.push({door,dir:line.dir,distance,rise:0});
+    });
   }
   building("parking_booth",192,887,230,926,2.65,[[2,.32,.95]],true);
   building("service_booth",1921,1435,1959,1501,2.65,[[1,.42,.95]],true);
@@ -194,38 +206,35 @@ export function makeAccess(height, project) {
   building("substation",2033,1195,2114,1294,3.45,[[3,.25,1.85]]);
   building("plant_room",2033,1295,2114,1404,3.45,[[3,.17,1.85]]);
 
-  // Driveway aprons extend across the street transition to the near traffic lane.
-  const clearances=[];
-  function paving(points,color,h,name){
+  group.add(makeParking(project));
+  // The three benches drawn on ARQ-1, 2.13 x 0.62 m: [center, angle of the long side on the sheet].
+  for(const [x,y,turn] of [[1763,905.7,Math.PI/2],[2071.3,1092.6,2.168],[2076.35,1148.6,2.235]]){
+    const reach=new THREE.Vector2(Math.cos(turn),Math.sin(turn)).multiplyScalar(1.065*13.5);
+    const {length,angle,point}=section(plan(x-reach.x,y-reach.y),plan(x+reach.x,y+reach.y));
+    const ground=at=>height(point(at,0))+walkTop, seat=Math.max(ground(0),ground(length))+.45;
+    for(let j=0;j<5;j++)place(cube,wood,point(length/2,seat,(j-2)*.125),length,.045,.1,angle);
+    for(const at of [.3,length-.3]){
+      const foot=ground(at)-.03, top=seat-.06;
+      place(cube,frame,point(at,top),.07,.07,.6,angle);
+      for(const side of [-.24,.24])place(cube,frame,point(at,(foot+top)/2,side),.07,top-foot,.07,angle);
+    }
+  }
+  const benches=new THREE.Group();benches.name="parking_benches";
+  flush(benches);group.add(benches);
+  // Trees and shrubs stay out of the driveways between the gates and the near traffic lane.
+  const clearances=[[[108,496],[252,611]],[[108,805],[252,888]],[[1826,1497],[1921,1618]],[[1959,1497],[2038,1618]]]
+    .map(corners=>new THREE.Box3().setFromPoints(corners.map(([x,y])=>plan(x,y))).expandByScalar(.85));
+  const stripe=0xf6f2dd;
+  function paint(points,h,name){
     const shape=new THREE.Shape(points.map(([x,y])=>{
       const p=plan(x,y);return new THREE.Vector2(p.x,p.z);
     }));
     const surface=new THREE.ShapeGeometry(shape).rotateX(Math.PI/2).translate(0,h,0);
-    const mesh=new THREE.Mesh(project(surface),new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide}));
+    const mesh=new THREE.Mesh(project(surface),new THREE.MeshStandardMaterial({color:stripe,side:THREE.DoubleSide}));
     mesh.name=name;
-    if(name.endsWith("_apron")){
-      const bounds=new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
-      clearances.push(bounds.expandByScalar(.85));
-    }
     group.add(mesh);
   }
-  const drive=0x676f73;
-  paving([[193,543],[252,568],[252,611],[193,586],[108,552],[108,496],[145,522]],drive,.035,"exit_apron");
-  paving([[191,821],[252,805],[252,844],[191,863],[108,888],[108,830],[147,831]],drive,.035,"entry_apron");
-  paving([[1842,1497],[1921,1497],[1921,1618],[1826,1618],[1842,1575]],drive,.035,"service_exit_apron");
-  paving([[1959,1497],[2023,1497],[2023,1575],[2038,1618],[1959,1618]],drive,.035,"service_entry_apron");
-  paving([[1799,1499],[1826,1499],[1826,1540],[1799,1540]],stone,.04,"walkway");
-  for(const [a,b] of [[527,542],[868,885]])
-    paving([[148,a],[196,a],[196,b],[148,b]],stone,.04,"walkway");
-  // Short pieces of the two public streets, with the curb interrupted at each crossing.
-  paving([[28,448],[148,448],[148,950],[28,950]],drive,.022,"candelaria");
-  paving([[1740,1540],[2118,1540],[2118,1660],[1740,1660]],drive,.022,"elvira_vargas");
-  const stripe=0xf6f2dd;
-  const mark=(x,y,w,d)=>paving([[x,y],[x+w,y],[x+w,y+d],[x,y+d]],stripe,.048,"road_marking");
-  for(let y=450;y<940;y+=38)mark(87,y,1.5,18);
-  for(let x=1744;x<2104;x+=38)mark(x,1599,18,1.5);
-  for(const [a,b] of [[448,522],[567,827],[877,950]])mark(145,a,1.3,b-a);
-  for(const [a,b] of [[1740,1839],[1924,1956],[2027,2118]])mark(a,1542,b-a,1.3);
+  const mark=(x,y,w,d)=>paint([[x,y],[x+w,y],[x+w,y+d],[x,y+d]],.075,"road_marking");
   for(let j=0;j<5;j++){
     mark(183,543+j*8,9,3.2);
     mark(181,823+j*8,9,3.2);
@@ -233,7 +242,7 @@ export function makeAccess(height, project) {
   // Direction arrows align with the one-way circulation shown on the sheet.
   for(const [x,y,angle] of [[165,553,-2.74],[165,848,-.25],[1881,1520,Math.PI/2],[1991,1520,-Math.PI/2]]){
     const arrow=[[13,0],[2,-6],[2,-2],[-12,-2],[-12,2],[2,2],[2,6]];
-    paving(arrow.map(([a,b])=>[x+a*Math.cos(angle)-b*Math.sin(angle),y+a*Math.sin(angle)+b*Math.cos(angle)]),stripe,.065,"direction");
+    paint(arrow.map(([a,b])=>[x+a*Math.cos(angle)-b*Math.sin(angle),y+a*Math.sin(angle)+b*Math.cos(angle)]),.08,"direction");
   }
   return {
     group,

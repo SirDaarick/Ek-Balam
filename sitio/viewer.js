@@ -1,5 +1,6 @@
 import { makeAccess } from "./access.js";
 import { extendRim } from "./ground.js";
+import { greenTop, makeStreets, parkingPlan, streetLift } from "./streets.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -271,6 +272,8 @@ export async function start(sections) {
   const reliefSurface=named.get("superficie_interpolada");
   const reliefMargin=named.get("margen_sin_cota");
   const exteriorParts = ["jardin", "estacionamiento"];
+  // streets.js redraws these from sheet ARQ-1, telling roadway and sidewalk apart.
+  const repaved = new Set(["Asphalt","Bay","Cycle","Reserve","Stone"].map(part => "estacionamiento_"+part));
   // All site layers use the same local XZ coordinates. Split spanning faces at
   // the survey triangles before applying height: lifting just the endpoints
   // would leave the long grid lines and parking aisles bridging the slopes.
@@ -329,6 +332,8 @@ export async function start(sections) {
     if (hasAny(part.names,siteMarks) || hasAny(part.names,exteriorParts)) {
       part.draped=drape(part.sourceGeometry);
       part.object.geometry=part.draped;
+      // Keep the property line above the raised sidewalks.
+      if(part.names.has("poligono"))part.object.position.y+=.1;
     }
   }
   // Use the actual upper edges of the relief plinth, including the intermediate
@@ -370,7 +375,7 @@ export async function start(sections) {
   transitionGeometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
   transitionGeometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
   transitionGeometry.computeVertexNormals();
-  const transition=new THREE.Mesh(transitionGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));
+  const transition=new THREE.Mesh(transitionGeometry,haze(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide})));
   transition.name="site_surroundings";
   transition.receiveShadow=true;
   relief.parent.add(transition);
@@ -384,7 +389,7 @@ export async function start(sections) {
   }
   const toLocal=relief.parent.matrixWorld.clone().invert();
   const groundHeight=p=>districtFacets.find(f=>f.edges.every(test=>test(p)>=-1e-6))?.height(p) ?? 0;
-  const streetHeight=world=>groundHeight(world.clone().applyMatrix4(toLocal));
+  const streetHeight=world=>{const p=world.clone().applyMatrix4(toLocal);return groundHeight(p)+streetLift(p);};
   settleHouses(renderables.filter(r=>r.names.has("barrio_viviendas")).map(r=>r.sourceGeometry),groundHeight);
   // Separate Draco meshes can disagree by millimetres along the boundary.
   // Snap the fence to the rim instead of sampling through that narrow seam.
@@ -411,8 +416,8 @@ export async function start(sections) {
     // All three layers share the site_reference frame, in metres.
     const top = new THREE.Box3().setFromBufferAttribute(named.get("terreno").geometry.attributes.position);
     top.expandByScalar(1);
-    for (const {names, sourceGeometry, sourceMaterial} of renderables) {
-      if (!hasAny(names, exteriorParts)) continue;
+    for (const {object, names, sourceGeometry, sourceMaterial} of renderables) {
+      if (!hasAny(names, exteriorParts) || repaved.has(object.name)) continue;
       const {index, attributes: {position: p}} = sourceGeometry;
       const color = sourceMaterial.color.getStyle();
       for (let i = 0; i < (index?.count ?? p.count); i += 3) {
@@ -420,17 +425,19 @@ export async function start(sections) {
         const [a,b,c] = ids;
         if (p.getY(a) !== p.getY(b) || p.getY(a) !== p.getY(c)) continue;
         const points = ids.map(j => new THREE.Vector3().fromBufferAttribute(p,j));
-        faces.push({points, color, height:p.getY(a)});
+        faces.push({rings:[points], color, height:p.getY(a)});
       }
     }
     const size = top.getSize(new THREE.Vector3());
     const u = x => (x-top.min.x)/size.x, v = z => (z-top.min.z)/size.z;
-    for (const {points,color} of faces.sort((a,b)=>a.height-b.height)) {
-      ctx.fillStyle = ctx.strokeStyle = color;
+    for (const {rings,color} of faces.concat(parkingPlan).sort((a,b)=>a.height-b.height)) {
+      ctx.fillStyle = ctx.strokeStyle = new THREE.Color(color).getStyle();
       ctx.beginPath();
-      for (const p of points) ctx.lineTo(u(p.x)*canvas.width, v(p.z)*canvas.height);
-      ctx.closePath();
-      ctx.fill();
+      for (const points of rings) {
+        points.forEach((p,i) => ctx[i ? "lineTo" : "moveTo"](u(p.x)*canvas.width, v(p.z)*canvas.height));
+        ctx.closePath();
+      }
+      ctx.fill("evenodd");
       ctx.stroke();
     }
     const map = new THREE.CanvasTexture(canvas);
@@ -544,6 +551,28 @@ export async function start(sections) {
   }));
 
   const styles = new Map();
+  function haze(material) {
+    // Site-relative haze stays at the edge of the neighbourhood as the camera orbits.
+    material.onBeforeCompile = shader => {
+      shader.uniforms.districtOrigin = { value: new THREE.Vector2(center.x, center.z) };
+      shader.uniforms.districtSpan = { value: span };
+      shader.uniforms.districtSky = { value: scene.background };
+      shader.vertexShader = "varying vec2 districtXZ;\n" + shader.vertexShader.replace(
+        "#include <project_vertex>", `#include <project_vertex>
+          vec4 districtAt = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            districtAt = instanceMatrix * districtAt;
+          #endif
+          districtXZ = (modelMatrix * districtAt).xz;`);
+      shader.fragmentShader = "varying vec2 districtXZ; uniform vec2 districtOrigin; uniform float districtSpan; uniform vec3 districtSky;\n" + shader.fragmentShader.replace(
+        "#include <colorspace_fragment>", `#include <colorspace_fragment>
+          vec2 radial = abs(districtXZ - districtOrigin) / districtSpan;
+          float edge = max(max(radial.x, radial.y), length(radial) * 0.82);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(districtSky, 1.0)).rgb, smoothstep(0.56, 1.21, edge));`);
+    };
+    material.customProgramCacheKey = () => "district-edge";
+    return material;
+  }
   function materialFor(object, role, highlighted, zone, district, sourceMaterial, ink) {
     const type = object.isMesh ? "mesh" : object.isLine ? "line" : "points";
     const leaf = /^(?:Site foliage|District (?:foliage|crown))$/.test(sourceMaterial?.name);
@@ -557,21 +586,7 @@ export async function start(sections) {
       const material = type === "mesh"
         ? new THREE.MeshStandardMaterial({ ...props, side: THREE.DoubleSide, roughness: 0.95, forceSinglePass: transparent })
         : type === "line" ? new THREE.LineBasicMaterial(props) : new THREE.PointsMaterial(props);
-      if (district) {
-        // Site-relative haze stays at the edge of the neighbourhood as the camera orbits.
-        material.onBeforeCompile = shader => {
-          shader.uniforms.districtOrigin = { value: new THREE.Vector2(center.x, center.z) };
-          shader.uniforms.districtSpan = { value: span };
-          shader.vertexShader = "varying vec2 districtXZ;\n" + shader.vertexShader.replace(
-            "#include <project_vertex>", "#include <project_vertex>\n districtXZ = (modelMatrix * vec4(transformed, 1.0)).xz;");
-          shader.fragmentShader = "varying vec2 districtXZ; uniform vec2 districtOrigin; uniform float districtSpan;\n" + shader.fragmentShader.replace(
-            "#include <colorspace_fragment>", `#include <colorspace_fragment>
-              vec2 radial = abs(districtXZ - districtOrigin) / districtSpan;
-              float edge = max(max(radial.x, radial.y), length(radial) * 0.82);
-              gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), smoothstep(0.56, 1.21, edge));`);
-        };
-        material.customProgramCacheKey = () => "district-edge";
-      }
+      if (district) haze(material);
       styles.set(key, material);
     }
     return styles.get(key);
@@ -582,6 +597,8 @@ export async function start(sections) {
   const center = siteBounds.getCenter(new THREE.Vector3());
   const span = Math.max(siteBounds.max.x-siteBounds.min.x, siteBounds.max.z-siteBounds.min.z);
   const solar = new THREE.Group(); scene.add(solar);
+  const streets = makeStreets(geometry=>drape(geometry,districtFacets),haze);
+  streets.traverse(o=>{o.receiveShadow=true;});relief.parent.add(streets);
   const sunDirection = hour => {
     const h = (hour-12)*Math.PI/12;
     return new THREE.Vector3(-Math.sin(h), Math.cos(latitude)*Math.cos(h), Math.sin(latitude)*Math.cos(h));
@@ -906,51 +923,63 @@ export async function start(sections) {
     }
     for(let k=0;k<route.buses;k++){const item=bus.clone();urbanGroup.add(item);buses.push({item,points,lengths,offset:k/route.buses});}
   }
-  // S9: PRE-06 trees off the roadway (sidewalks and the squares east of the plot), four per group with shrubs, one species per group;
-  // fauna groups in a canal patch east of the squares (Canal Nacional is outside the modeled context). All in plot metres.
-  // Client round 2: these organized trees replace the model's own trees in every section; fauna and water stay in flora-fauna.
-  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), faunaGroup=new THREE.Group(), floraTints=new Map(), treeMaterials=[], fauna=[], canal={along:new THREE.Vector3(1,0,0),across:new THREE.Vector3(0,0,1)};
+  // S9: PRE-06 trees off the roadway (sidewalks and the green area east of the avenue), rows of four with shrubs and single trees at the crowns seen on satellite;
+  // fauna groups in a canal patch inside the green area (Canal Nacional is outside the modeled context). All in plot metres.
+  // Client round 2: these organized trees replace the model's own trees in every section; the canal and its fauna show wherever the streets do.
+  const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), faunaGroup=new THREE.Group(), floraTints=new Map(), floraFrames=new Map(), treeMaterials=[], fauna=[], canal={along:new THREE.Vector3(1,0,0),across:new THREE.Vector3(0,0,1)};
   floraGroup.visible=faunaGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup,faunaGroup);
   if(floraSection){
     const foot=p=>{const v=at(p);return v.setY(streetHeight(v));};
-    const reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true,transparent:true});
+    const reed=lowPoly(0x8a9a52), painted=()=>haze(Object.assign(lowPoly(0xffffff),{vertexColors:true,transparent:true}));
     const shrub=painted(), shrubs=[11,12].map(seed=>{const kit=treeKit(seed);shrubForm(kit);return shade(mergeGeometries(kit.leaf),0x557f3e,"#d8e6a0");});
     treeMaterials.push({materials:[shrub]});
+    const bushes=[[],[]], pose=new THREE.Object3D();
+    const plant=(spots,at,turn,width,height=width)=>{
+      if(access.blocksDriveway(at.clone().applyMatrix4(toLocal)))return;
+      pose.position.copy(at);pose.rotation.set(...turn);pose.scale.set(width,height,width);pose.updateMatrix();spots.push(pose.matrix.clone());
+    };
+    const batch=(geometry,material,spots)=>{
+      const mesh=new THREE.InstancedMesh(geometry,material,spots.length);spots.forEach((m,i)=>mesh.setMatrixAt(i,m));treeGroup.add(mesh);return mesh;
+    };
     for(const [n,species] of floraSection.flora.entries()){
       const leaf=painted();leaf.emissive.set(species.color);leaf.emissiveIntensity=0;floraTints.set(species.node,leaf);
-      const [light,barkColor,build]=treeForms[species.node], bark=Object.assign(lowPoly(barkColor),{transparent:true});
+      const around=new THREE.Box3();floraFrames.set(species.node,around);
+      const [light,barkColor,build]=treeForms[species.node], bark=haze(Object.assign(lowPoly(barkColor),{transparent:true}));
       treeMaterials.push({node:species.node,materials:[leaf,bark]});
-      // Two seeded variants per species; clones share their geometry and materials.
+      // Two seeded variants per species, each drawn as one instanced batch.
       const variants=[1,2].map(v=>{
-        const kit=treeKit(n*10+v);build(kit);const template=new THREE.Group();template.userData.species=species.node;
-        template.add(new THREE.Mesh(mergeGeometries(kit.bark),bark),new THREE.Mesh(shade(mergeGeometries(kit.leaf),species.color,light),leaf));
-        return template;
+        const kit=treeKit(n*10+v);build(kit);const crown=shade(mergeGeometries(kit.leaf),species.color,light),{min,max}=crown.boundingBox;
+        return {parts:[[mergeGeometries(kit.bark),bark],[crown,leaf]],width:(max.x-min.x+max.z-min.z)/2,spots:[]};
       });
       for(const [gi,g] of species.groups.entries()){
         const [a,b]=g.at, spots=g.row ? [-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]) : [[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
         spots.forEach((p,k)=>{
-          if(access.blocksDriveway(foot(p).applyMatrix4(toLocal)))return;
-          // Sidewalk rows get narrower, shorter crowns so they fit the 2 m sidewalk; squares keep full size.
-          const tree=variants[(k+gi)%2].clone(),s=.9+.07*((k+gi)%3),w=g.row?.55:1,v=g.row?.8:1;tree.position.copy(foot(p));
-          tree.rotation.set(.03*(k%3-1),k*2.1+gi,.03*((k+1)%3-1));tree.scale.set(s*w,s*v*(.94+.06*((k+1)%3)),s*w);treeGroup.add(tree);
+          // Sidewalk rows get narrower, shorter crowns so they fit the 2 m sidewalk; the green area keeps full size.
+          if(g.focus)around.expandByPoint(foot(p));
+          const s=.9+.07*((k+gi)%3),w=g.row?.55:1,v=g.row?.8:1;
+          plant(variants[(k+gi)%2].spots,foot(p),[.03*(k%3-1),k*2.1+gi,.03*((k+1)%3-1)],s*w,s*v*(.94+.06*((k+1)%3)));
         });
         // Shrubs sit between neighbouring trees.
-        for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]]){
-          const bush=new THREE.Mesh(shrubs[(i+j)%2],shrub);bush.position.copy(foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]));
-          if(access.blocksDriveway(bush.position.clone().applyMatrix4(toLocal)))continue;
-          bush.rotation.y=i+j;bush.scale.setScalar((g.row?.6:1)*(1+.1*(i%2)));treeGroup.add(bush);
-        }
+        for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]])
+          plant(bushes[(i+j)%2],foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]),[0,i+j,0],(g.row?.6:1)*(1+.1*(i%2)));
       }
+      // Single trees take the crown width measured on the satellite view.
+      for(const [k,[a,b,crown]] of species.trees.entries()){
+        const {spots,width}=variants[k%2], s=crown/width;
+        plant(spots,foot([a,b]),[.03*(k%3-1),k*2.1,.03*((k+1)%3-1)],s,s*(.92+.08*(k%3)));
+      }
+      for(const {parts,spots} of variants)for(const [geometry,material] of parts)batch(geometry,material,spots).userData.species=species.node;
     }
+    shrubs.forEach((geometry,i)=>batch(geometry,shrub,bushes[i]));
     let canalLid;
     if(floraSection.water){
       const shape=new THREE.Shape(floraSection.water.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
       const sheet=lift=>drape(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2).applyMatrix4(toLocal).translate(0,lift,0),districtFacets).applyMatrix4(relief.parent.matrixWorld);
-      const water=new THREE.Mesh(sheet(.12),new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
+      const water=new THREE.Mesh(sheet(.12+greenTop),haze(new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide})));
       water.renderOrder=1;faunaGroup.add(water);
-      canalLid=new THREE.Mesh(sheet(.05),new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}));
+      canalLid=new THREE.Mesh(sheet(.05+greenTop),new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}));
       // A darker bed under the surface, so submerged animals (ajolote, acocil) read through the water.
-      faunaGroup.add(new THREE.Mesh(sheet(-.62),new THREE.MeshStandardMaterial({color:0x3f5f52,roughness:.95,side:THREE.DoubleSide})));
+      faunaGroup.add(new THREE.Mesh(sheet(-.62+greenTop),haze(new THREE.MeshStandardMaterial({color:0x3f5f52,roughness:.95,side:THREE.DoubleSide}))));
     }
     // Each herd sits on the canal's centre line at its habitat's b and spreads along the canal, never across it,
     // so animals and their motion stay inside the 10 m channel.
@@ -1117,7 +1146,7 @@ export async function start(sections) {
         let k = 1;while (k < lengths.length - 1 && lengths[k] < d) k++;
         const a = points[k - 1], b = points[k];
         item.position.copy(a).lerp(b, (d - lengths[k - 1]) / (lengths[k] - lengths[k - 1]));
-        item.position.y=streetHeight(item.position)+.08;
+        item.position.y=streetHeight(item.position);
         item.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);item.scale.setScalar(transport ? 1.25 : 1);
       }
     }
@@ -1244,7 +1273,7 @@ export async function start(sections) {
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
       if (hasAny(names, exteriorParts)) {
-        object.visible = object.visible && !current.profiles && (!filter || filter === "terreno" || highlighted);
+        object.visible = object.visible && !repaved.has(object.name) && !current.profiles && (!filter || filter === "terreno" || highlighted);
         object.material = sourceMaterial;
         continue;
       }
@@ -1278,14 +1307,24 @@ export async function start(sections) {
       if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }
     transition.visible=!current.profiles;
+    // Streets keep their asphalt in every section that shows the neighborhood, even when its houses fade.
+    streets.visible=!current.profiles && !current.hide.includes("calles") && (!filter || filter==="calles");
     access.group.visible=showSite && !current.profiles && (!filter || ["terreno","estacionamiento"].includes(filter));
+    // The fence stands on the property line, so the painted line only shows while there is no fence.
+    if(access.group.visible)for(const {object,names} of renderables)if(names.has("poligono"))object.visible=false;
     zoneGroup.visible=Boolean(current.zones);urbanGroup.visible=Boolean(current.photos);if(!current.photos && hot!==null)setHot(null);
     infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
     emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
     for(const [node,{group}] of infraParts)group.visible=!emphasized || node===emphasized;
-    // Trees stay faint until the flora study focuses one species, which then shows solid and tinted.
-    floraGroup.visible=Boolean(current.flora) || treesShown;faunaGroup.visible=Boolean(current.flora);
-    for(const {node,materials} of treeMaterials)for(const m of materials)m.opacity=current.flora && node===choice ? 1 : .28;
+    // Trees are solid, except over layers or pins they would cover; the flora study shows only the chosen species solid and tinted.
+    const faint=current.flora || current.layers || current.photos;
+    floraGroup.visible=Boolean(current.flora) || treesShown;faunaGroup.visible=streets.visible && !filter;
+    for(const {node,materials} of treeMaterials)for(const m of materials){
+      const chosen=current.flora && node===choice;
+      m.opacity=!faint || chosen ? 1 : current.flora ? .07 : .28;
+      // Nearly invisible trees must not hide the chosen ones behind them.
+      m.depthWrite=!current.flora || chosen;
+    }
     for(const [node,leaf] of floraTints)leaf.emissiveIntensity=current.flora && node===choice ? .35 : 0;
     solar.visible=mode()==="sun";if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());volumeGroup.visible=mode()==="built";
     gl.shadowMap.enabled=key.castShadow=solar.visible;
@@ -1322,18 +1361,16 @@ export async function start(sections) {
       enableControls();
     }
   }
-  // S8: choosing a species flies the camera over all its trees, keeping the current viewing direction.
+  // S8: choosing a species flies the camera to its sample group (`focus`), seen from the street to the south.
   function frameSpecies(node) {
-    const box = new THREE.Box3();
-    for (const tree of treeGroup.children) if (tree.userData.species === node) box.expandByObject(tree);
-    if (box.isEmpty()) return;
+    const box = floraFrames.get(node)?.clone();
+    if (!box || box.isEmpty()) return;
+    box.expandByVector(new THREE.Vector3(3, 0, 3)).max.y += 9;
     if (controls.enabled) aim.copy(controls.target);
     controls.enabled = false;
     motion?.kill();
-    const target = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    const from = camera.position.clone().sub(aim).normalize();
-    from.y = Math.max(from.y, 1.2);
-    moveCamera(target.clone().addScaledVector(from.normalize(), Math.max(size.x, size.z) * 0.65 + 20), target, box, !reduced.matches && Boolean(window.gsap));
+    const target = box.getCenter(new THREE.Vector3()), from = at([7, 27]).sub(at([0, 0])).setY(9);
+    moveCamera(target.clone().add(from), target, box, !reduced.matches && Boolean(window.gsap));
   }
 
   const picked = new Map();

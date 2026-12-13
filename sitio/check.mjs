@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile,stat} from "node:fs/promises";
 import {extendRim} from "./ground.js";
+import {street,parking,ramps} from "./pavement.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
@@ -143,7 +144,7 @@ assert.deepEqual(flora.flora.map(f=>f.height),["30 a 40 m","15 a 30 m","5 a 10 m
 assert.equal(new Set(flora.flora.map(f=>f.color)).size,5,"one color per species");
 for(const f of flora.flora){
  for(const key of ["node","crown","foliage","root","rootDepth","sun","notes"])assert.ok(f[key],f.name+" "+key);
- assert.match(f.color,/^#[0-9a-f]{6}$/);assert.ok(f.groups.length>=1,f.name+" groups");
+ assert.match(f.color,/^#[0-9a-f]{6}$/);assert.equal(f.groups.filter(g=>g.focus).length,1,f.name+" sample group");
  for(const g of f.groups){assert.ok(g.at.length===2&&g.at.every(Number.isFinite),f.name+" group");assert.ok([undefined,"east","south"].includes(g.row),f.name+" row");}
 }
 assert.deepEqual(flora.carousel.map(c=>[c.label,c.node]),[["Ajolote de Xochimilco","fauna-ajolote"],["Rana de Moctezuma","fauna-rana"],["Acocil de Moctezuma","fauna-acocil"],["Pato mexicano","fauna-pato"],["Garza blanca","fauna-garza"]]);
@@ -161,6 +162,8 @@ const streets=(()=>{
   const n=Math.ceil(Math.hypot(a2-a1,b2-b1)/.05)+1;
   for(let i=0;i<=n;i++)line[cell(a1+(a2-a1)*i/n,b1+(b2-b1)*i/n)]=1;
  }
+ // The CAD leaves out the east curb of Candelaria Pérez; it comes from the client's street plan.
+ for(let b=B0;b<B0+H*c;b+=.05)line[cell(160.6-(b+95)*1.5/256,b)]=1;
  const flood=new Uint8Array(W*H), stack=[cell(60,-8)];
  while(stack.length){
   const i=stack.pop();if(line[i]||flood[i])continue;flood[i]=1;const x=i%W;
@@ -180,7 +183,37 @@ const streets=(()=>{
  const inPlot=(a,b)=>{let inside=false;for(let i=0,j=5;i<6;j=i++){const [ai,bi]=parcel[i].map((v,k)=>v-[x0,y0][k]),[aj,bj]=parcel[j].map((v,k)=>v-[x0,y0][k]);if((bi>b)!==(bj>b)&&a<(aj-ai)*(b-bi)/(bj-bi)+ai)inside=!inside;}return inside;};
  return {road:(a,b)=>road[cell(a,b)]===1,toRoad:(a,b)=>toRoad[cell(a,b)],toCurb:(a,b)=>toCurb[cell(a,b)],inPlot};
 })();
-assert.ok(streets.road(60,-8)&&streets.road(158,50)&&!streets.road(176.5,50)&&!streets.road(144.3,50)&&!streets.road(20,-15.4),"street model: roadway, square, east and north sidewalks");
+assert.ok(streets.road(60,-8)&&streets.road(158,50)&&!streets.road(161,50)&&!streets.road(176.5,50)&&!streets.road(144.3,50)&&!streets.road(20,-15.4),"street model: roadway, green area, east and north sidewalks");
+// The drawn pavement: lanes and bays are roadway, curbs and sidewalks never overlap them, and each curb ramp joins both levels.
+const paved=(areas,x,z)=>areas.some(rings=>rings.reduce((inside,ring)=>inside!==ring.reduce((odd,[ax,az],i)=>{
+ const [bx,bz]=ring.at(i-1);return (az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax?!odd:odd;
+},false),false));
+const sheet=(x,y)=>[(2118.08-x)/13.5-75.81842,(1501.76-y)/13.5-49.41611];
+for(const [x,y] of [[280,300],[355,180],[222,140],[280,1200],[222,1080],[1900,1200],[1790,1150],[1990,1300]])
+ assert.ok(paved(parking.road,...sheet(x,y))&&!paved(parking.walk,...sheet(x,y)),"parking roadway at "+[x,y]);
+for(const [x,y] of [[404,300],[215,700],[315,700],[370,555],[1755,900],[2050,1150]])
+ assert.ok(paved(parking.walk,...sheet(x,y))&&!paved(parking.road,...sheet(x,y)),"parking sidewalk at "+[x,y]);
+assert.equal(ramps.filter(r=>r.some(p=>p[2]===.05)&&r.some(p=>p[2]===.19)).length,6);
+const roadway=(a,b)=>paved(street.road,a+parcel[0][0],b+parcel[0][1]), walkway=(a,b)=>[street.walk,street.curb].some(areas=>paved(areas,a+parcel[0][0],b+parcel[0][1]));
+for(const l of infra.layers.slice(1))for(const [a,b] of l.points)
+ assert.ok(l.node==="alcantarillado"?roadway(a,b)&&!walkway(a,b):walkway(a,b)&&!roadway(a,b),l.label+" ["+a+", "+b+"] must match the drawn pavement");
+const planted=(a,b)=>paved(street.green,a+parcel[0][0],b+parcel[0][1]);
+// The canal stays inside the green area and clear of its trees.
+assert.ok(flora.water.every(([a,b])=>planted(a,b)),"canal inside the green area");
+// Single trees, at crowns seen on satellite, stand off the roadway, the plot and the canal.
+const canalAt=b=>{const [w,,,s]=flora.water;return w[0]+(s[0]-w[0])*(b-w[1])/(s[1]-w[1]);};
+for(const f of flora.flora)for(const [a,b,crown] of f.trees){
+ assert.ok(crown>=3&&crown<=12&&!roadway(a,b)&&!streets.inPlot(a,b),f.name+" tree at "+[a,b]);
+ assert.ok(b>108||a<canalAt(b)-1||a>canalAt(b)+11,f.name+" tree in the canal at "+[a,b]);
+}
+assert.ok(flora.flora.flatMap(f=>f.trees).length>=120,"tree density");
+// Candelaria Pérez is one two-way avenue, 13 to 16 m between curbs, with the green area beyond its east sidewalk.
+for(const b of [-60,20,90,150]){
+ const width=Array.from({length:1200},(_,i)=>140+i*.05).filter(a=>roadway(a,b)).length*.05;
+ assert.ok(width>13&&width<16,"avenue width at b="+b+": "+width.toFixed(1));
+}
+for(const [a,b] of [[33.5,-50],[60.5,-50],[-29.5,60],[60,106],[60,127]])
+ assert.ok(paved(street.path,a+parcel[0][0],b+parcel[0][1])&&!roadway(a,b),"walkway at "+[a,b]);
 const sidewalk=([a,b],max)=>!streets.road(a,b)&&!streets.inPlot(a,b)&&streets.toRoad(a,b)<=max;
 for(const l of infra.layers.slice(1))for(const [a,b,h] of l.points){
  const where=l.label+" ["+a+", "+b+"]", ahead=[a+2*Math.cos(h*Math.PI/180),b+2*Math.sin(h*Math.PI/180)];
@@ -195,14 +228,14 @@ for(const l of infra.layers.slice(1))for(const [a,b,h] of l.points){
 assert.ok(urban.routes.length>=1&&urban.routes.every(r=>!r.label&&r.buses>=1&&r.path.length>=2),"transport routes");
 for(const r of urban.routes)for(let i=1;i<r.path.length;i++){
  const [[a1,b1],[a2,b2]]=[r.path[i-1],r.path[i]],n=Math.ceil(Math.hypot(a2-a1,b2-b1)/2);
- for(let k=0;k<=n;k++)assert.ok(streets.road(a1+(a2-a1)*k/n,b1+(b2-b1)*k/n),r.label+" route must stay on the roadway");
+ for(let k=0;k<=n;k++)assert.ok(roadway(a1+(a2-a1)*k/n,b1+(b2-b1)*k/n),r.label+" route must stay on the roadway");
 }
 for(const f of flora.flora)for(const g of f.groups){
- // Same spots as the viewer: a row of four along the curb, or a 2 x 2 cluster inside a planted square; shrubs between trees.
+ // Same spots as the viewer: a row of four along the curb, or a 2 x 2 cluster inside the green area; shrubs between trees.
  const [a,b]=g.at, spots=g.row?[-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]):[[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
  const pairs=g.row?[[0,1],[1,2],[2,3]]:[[0,1],[2,3],[0,2],[1,3]];
  for(const p of [...spots,...pairs.map(([i,j])=>[(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2])])
-  assert.ok(sidewalk(p,5)&&streets.toRoad(...p)>=.75,f.name+" tree or shrub at ["+p.map(v=>v.toFixed(1))+"] must be on a sidewalk or square, off the roadway");
+  assert.ok((g.row?sidewalk(p,5):planted(...p))&&streets.toRoad(...p)>=.75,f.name+" tree or shrub at ["+p.map(v=>v.toFixed(1))+"] must be on a sidewalk or the green area, off the roadway");
 }
 for(const s of sections){
  for(const v of [s.camera,s.target])assert.ok(v?.length===3&&v.every(Number.isFinite),s.id+" missing pose");

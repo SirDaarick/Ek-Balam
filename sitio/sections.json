@@ -1453,14 +1453,14 @@
         "label": "ALUMBRADO PUBLICO",
         "color": "#f2b705",
         "description": "34 luminarias de alumbrado público en las calles que rodean el predio.",
-        "points": [[1.85, -51.05, 188], [173.3, -24.85, 230], [-7.55, -21.15, 62], [10.2, -14.8, 90], [39.3, -14.6, 90], [63.1, -14.6, 90], [89.8, -14.5, 90], [115.4, -15.2, 270], [142.3, -15.1, 270], [-56.75, -0.75, 195], [-23.8, -2.5, 275], [-5.9, -2.15, 270], [52.6, -1.75, 278], [98.5, -1.4, 270], [127.3, -1.15, 278], [172.7, -8.5, 180], [-57, 16.6, 188], [-57.05, 24.4, 180], [145.4, 14.7, 0], [-57.4, 34.8, 180], [-57.6, 48.4, 180], [145, 44.4, 0], [171.75, 51.15, 202], [-57.9, 63.8, 188], [171.55, 69.7, 180], [144.25, 86.2, 8], [-58.75, 98.7, 188], [-30.1, 125.55, 115], [171.4, 100.2, 180], [144.05, 106.6, 8], [1.65, 140.35, 120], [170.05, 126, 208], [27.7, 152.4, 113], [143.95, 136.2, 0]]
+        "points": [[1.85, -51.05, 188], [161.2, -24.85, 180], [-7.55, -21.15, 62], [10.2, -14.8, 90], [39.3, -14.6, 90], [63.1, -14.6, 90], [89.8, -14.5, 90], [115.4, -15.2, 270], [142.3, -15.1, 270], [-56.75, -0.75, 195], [-23.8, -2.5, 275], [-5.9, -2.15, 270], [52.6, -1.75, 278], [98.5, -1.4, 270], [127.3, -1.15, 278], [161.1, -8.5, 180], [-57, 16.6, 188], [-57.05, 24.4, 180], [145.4, 14.7, 0], [-57.4, 34.8, 180], [-57.6, 48.4, 180], [145, 44.4, 0], [160.75, 51.15, 180], [-57.9, 63.8, 188], [160.65, 69.7, 180], [144.25, 86.2, 8], [-58.75, 98.7, 188], [-30.1, 125.55, 115], [160.45, 100.2, 180], [144.05, 106.6, 8], [1.65, 140.35, 120], [160.3, 126, 180], [27.7, 152.4, 113], [143.95, 136.2, 0]]
       },
       {
         "node": "alcantarillado",
         "label": "ALCANTARILLADO",
         "color": "#3a3f44",
         "description": "22 coladeras de alcantarillado sobre el arroyo vehicular.",
-        "points": [[173.45, -74.75, 125], [146, -19.85, 270], [-49.6, -5.95, 275], [30.3, -11.8, 90], [123.4, -18.1, 270], [2.6, -5.2, 270], [27.7, -4.8, 270], [62.3, -4.75, 270], [79.7, -11.3, 90], [90.4, -4.45, 273], [110.7, -11.25, 95], [140.3, -11.1, 90], [-60.05, 27.1, 185], [148.25, 23.4, 0], [-60.85, 56.8, 180], [147.6, 69.7, 0], [-61.55, 91, 180], [-47.35, 120.75, 113], [147.3, 100, 0], [-7, 139.5, 118], [147.1, 124.6, 3], [33.15, 158.05, 115]]
+        "points": [[158.1, -74.75, 180], [147, -19.85, 0], [-49.6, -5.95, 275], [30.3, -11.8, 90], [123.4, -11.15, 90], [2.6, -5.2, 270], [27.7, -4.8, 270], [62.3, -4.75, 270], [79.7, -11.3, 90], [90.4, -4.45, 273], [110.7, -11.25, 95], [140.3, -11.1, 90], [-60.05, 27.1, 185], [148.25, 23.4, 0], [-60.85, 56.8, 180], [147.6, 69.7, 0], [-61.55, 91, 180], [-47.35, 120.75, 113], [147.3, 100, 0], [-7, 139.5, 118], [147.1, 124.6, 3], [33.15, 158.05, 115]]
       },
       {
         "node": "doble-sentido",
@@ -1488,7 +1488,7 @@
         "label": "TOMA DE LUZ",
         "color": "#3c9a3c",
         "description": "6 tomas de luz sobre el límite del predio.",
-        "points": [[15, -1.2, 275], [42.3, -1.25, 270], [118.7, -0.75, 270], [144.3, 31.8, 0], [144.1, 60.8, 0], [143.55, 94.2, 0]]
+        "points": [[3.5, -1.2, 270], [42.3, -1.25, 270], [118.7, -0.75, 270], [144.3, 31.8, 0], [144.1, 60.8, 0], [143.55, 94.2, 0]]
       }
     ],
     "focus": "poligono",
@@ -1538,17 +1538,17 @@
       }
     ],
     "routes": [
-      { "path": [[160, -95], [160, 185]], "buses": 2 },
-      { "path": [[199, 185], [199, -75]], "buses": 2 },
+      { "path": [[149.9, -95], [148.6, 185]], "buses": 2 },
+      { "path": [[155.8, 185], [157.1, -95]], "buses": 2 },
       { "path": [[-62, 115], [80, 182]], "buses": 1 }
     ],
     "photos": [
       { "label": "NODOS", "src": "imagen-urbana/nodos.webp", "alt": "Parque al norte del predio", "at": [83, -240] },
       { "label": "SENDAS", "src": "imagen-urbana/calle-norte.webp", "alt": "Calle junto a la esquina noreste del predio", "at": [136, -3] },
-      { "label": "TRANSPORTE", "src": "imagen-urbana/transporte-canal.webp", "alt": "Transporte público sobre Av. Canal Nacional", "at": [160, 50] },
+      { "label": "TRANSPORTE", "src": "imagen-urbana/transporte-canal.webp", "alt": "Transporte público sobre Av. Canal Nacional", "at": [155.9, 50] },
       { "label": "BORDES", "src": "imagen-urbana/bordes.webp", "alt": "Canal Nacional y la Ciénega", "at": [316, 212] },
-      { "label": "SENDAS", "src": "imagen-urbana/sendas-este.webp", "alt": "Calle al oriente del predio", "at": [165, 90] },
-      { "label": "SENDAS", "src": "imagen-urbana/andadores.webp", "alt": "Andadores al sureste del predio", "at": [148, 122] },
+      { "label": "SENDAS", "src": "imagen-urbana/sendas-este.webp", "alt": "Calle al oriente del predio", "at": [160.9, 90] },
+      { "label": "SENDAS", "src": "imagen-urbana/andadores.webp", "alt": "Andadores al sureste del predio", "at": [141, 127] },
       { "label": "SENDAS", "src": "imagen-urbana/sendas-oeste.webp", "alt": "Calle junto al lindero norte del predio", "at": [43, -1] },
       { "label": "NODOS", "src": "imagen-urbana/nodos.webp", "alt": "Parque al suroeste del predio", "at": [-122, 149] },
       { "label": "CALLES PRINCIPALES", "category": "TRANSPORTE", "src": "imagen-urbana/transporte-sur.webp", "alt": "Calle principal con transporte público", "at": [-150, 277] },
@@ -1563,7 +1563,7 @@
     "label": "Flora y Fauna Local",
     "title": "FLORA Y FAUNA",
     "ref": "PRE-06",
-    "text": "Arbolado en banquetas y camellones: grupos de cuatro árboles con arbustos, una especie por grupo. Toca un árbol en la maqueta para ver su ficha y recorre abajo la fauna del entorno.",
+    "text": "Arbolado en banquetas, parques y áreas verdes, ubicado con la vista satelital; las especies son las de la lámina. Toca un árbol en la maqueta para ver su ficha y recorre abajo la fauna del entorno.",
     "side": "left",
     "camera": [
       60,
@@ -1617,7 +1617,8 @@
         "rootDepth": "2.5 a 4.0 metros (puede extenderse de forma agresiva si busca agua constante)",
         "sun": "Pleno sol",
         "notes": "NO apto cerca de cimentaciones, tuberías o banquetas. Sus raíces son sumamente invasivas y buscan agua activamente, lo que puede levantar pavimentos y dañar redes hidráulicas subterráneas.",
-        "groups": [{"at": [178, -13]}, {"at": [177.2, 62.1]}, {"at": [82.5, -15], "row": "east"}, {"at": [110.25, -36.25], "row": "south"}, {"at": [-7.75, -49], "row": "south"}]
+        "groups": [{"at": [82.5, -15], "row": "east", "focus": true}, {"at": [110.25, -36.25], "row": "south"}, {"at": [-7.75, -49], "row": "south"}],
+        "trees": [[187.6, 95.1, 7.0], [212.6, 5.1, 8.0], [215.1, -1.1, 7.2], [215.1, 48.9, 11.0], [216.4, 15.1, 8.0], [222.6, 25.1, 8.0], [225.1, -130.6, 8.2], [225.1, 12.6, 6.6], [236.4, 17.6, 7.0], [238.1, 55.6, 9.0], [241.1, -84.6, 10.1], [241.4, 15.1, 8.0], [247.9, 97.6, 7.0]]
       },
       {
         "node": "cedro-blanco",
@@ -1631,7 +1632,8 @@
         "rootDepth": "1.5 a 3.0 metros",
         "sun": "Pleno sol a semisombra",
         "notes": "Parcialmente apto (precaución). Aunque su raíz principal es pivotante (hacia abajo), las secundarias laterales pueden expandirse y requerir una distancia prudente.",
-        "groups": [{"at": [28, -1.25], "row": "east"}, {"at": [67, -1], "row": "east"}, {"at": [45, -15.25], "row": "east"}, {"at": [143.5, 121.25], "row": "south"}, {"at": [143, 160.25], "row": "south"}]
+        "groups": [{"at": [28, -1.25], "row": "east"}, {"at": [67, -1], "row": "east"}, {"at": [45, -15.25], "row": "east", "focus": true}, {"at": [143.5, 121.25], "row": "south"}, {"at": [143, 160.25], "row": "south"}],
+        "trees": [[-106.6, 52.1, 5.6], [-102.9, -4.6, 5.7], [-98.4, -100.9, 6.4], [-89.1, 113.9, 6.1], [-87.9, -65.9, 6.4], [-84.1, 100.4, 5.4], [-78.6, 107.9, 6.2], [-64.1, -61.1, 5.7], [-46.6, 180.9, 5.2], [-37.4, -51.4, 5.4], [-31.4, -37.6, 5.6], [-30.6, -89.4, 4.7], [-28.9, -63.4, 5.8], [-5.6, 49.9, 5.5], [103.4, 123.1, 5.2], [143.1, -94.9, 5.0], [165.1, -11.1, 6.3], [216.1, -6.9, 5.7], [224.1, 6.1, 6.1], [233.6, -6.6, 5.4], [238.1, -102.4, 6.0], [243.6, 24.9, 5.1]]
       },
       {
         "node": "tepozan",
@@ -1645,7 +1647,8 @@
         "rootDepth": "1.0 a 2.0 metros",
         "sun": "Pleno sol",
         "notes": "Apto. Es un árbol de menor envergadura con un sistema radicular moderado que rara vez representa un peligro para la infraestructura urbana o cimentaciones",
-        "groups": [{"at": [106, -0.75], "row": "east"}, {"at": [144.25, 24], "row": "south"}, {"at": [120, -14.75], "row": "east"}, {"at": [2, -36.25], "row": "south"}, {"at": [-57.5, 51], "row": "south"}]
+        "groups": [{"at": [106, -0.75], "row": "east"}, {"at": [144.25, 24], "row": "south"}, {"at": [120, -14.75], "row": "east", "focus": true}, {"at": [2, -36.25], "row": "south"}, {"at": [-57.5, 51], "row": "south"}],
+        "trees": [[-107.6, -117.1, 3.9], [-107.4, -128.6, 4.0], [-107.4, -5.4, 3.3], [-103.1, 48.1, 3.2], [-102.6, 24.1, 5.7], [-101.1, 7.9, 3.1], [-100.4, -74.6, 4.0], [-100.1, -117.9, 5.1], [-97.9, -70.6, 4.4], [-97.4, 64.1, 5.0], [-75.1, -71.4, 3.7], [-63.4, -84.9, 3.9], [-59.4, -48.9, 5.8], [-59.1, 175.6, 4.9], [-54.1, -59.1, 6.1], [-49.9, -28.4, 6.1], [-49.6, -48.4, 3.2], [-37.6, -127.6, 6.4], [-37.4, -120.6, 4.4], [-34.6, -85.1, 4.2], [-34.4, -17.6, 3.5], [-11.9, 44.9, 3.1], [17.9, 130.1, 6.1], [23.6, 129.6, 5.4], [53.6, 107.6, 3.9], [65.1, -17.9, 5.0], [65.9, 120.4, 5.2], [80.1, -18.6, 5.0], [85.6, 136.1, 3.7], [96.1, 107.9, 4.4], [136.4, 145.1, 5.0], [140.1, 122.6, 6.0], [140.1, 177.6, 5.0], [142.1, 146.1, 3.2], [142.6, -38.6, 4.0], [160.6, 90.1, 4.3], [161.1, 46.6, 3.9], [163.9, -42.4, 5.0], [163.9, 4.9, 4.0], [163.9, 15.4, 3.9], [163.9, 104.1, 4.4], [165.1, -59.9, 4.0], [165.1, -17.4, 6.0], [165.1, 28.1, 3.2], [166.1, 47.4, 4.2], [166.1, 65.1, 3.9], [169.9, 93.4, 5.5], [170.1, -94.9, 5.0], [183.1, 192.6, 3.3], [185.1, 83.6, 5.5], [193.4, -14.9, 6.0], [207.9, -17.4, 6.0], [223.9, 37.6, 6.0], [230.6, -104.4, 3.7], [234.6, -24.9, 4.0], [235.1, -119.9, 5.0], [235.1, -42.4, 4.0], [236.6, -34.9, 4.0], [238.1, -75.1, 3.1], [238.6, -95.1, 3.1], [238.6, -53.1, 5.0], [239.9, -22.1, 3.5], [243.1, -63.6, 4.0], [245.6, -118.4, 3.5]]
       },
       {
         "node": "encino",
@@ -1659,7 +1662,8 @@
         "rootDepth": "2.0 a 4.0 metros",
         "sun": "Pleno sol",
         "notes": "Desarrolla una fuerte raíz pivotante profunda que no suele dañar tuberías superficiales, pero su gran desarrollo de copa y peso exige distanciamiento de líneas aéreas y cimentaciones principales",
-        "groups": [{"at": [143.5, 78], "row": "south"}, {"at": [175.5, 137]}, {"at": [15, -15.5], "row": "east"}, {"at": [-33.75, -2], "row": "east"}, {"at": [110.75, -75.25], "row": "south"}]
+        "groups": [{"at": [143.5, 78], "row": "south"}, {"at": [175.5, 137]}, {"at": [15, -15.5], "row": "east", "focus": true}, {"at": [-33.75, -2], "row": "east"}, {"at": [110.75, -75.25], "row": "south"}],
+        "trees": [[-105.1, 58.6, 9.4], [-104.9, -42.9, 9.2], [-103.6, -106.9, 11.0], [-103.4, -95.1, 7.2], [-97.1, 104.9, 8.8], [-92.9, 99.6, 6.6], [-88.4, 106.4, 11.0], [-82.6, 113.1, 9.0], [-76.6, -23.6, 7.2], [-66.6, -25.6, 11.0], [-65.1, -68.6, 11.0], [-60.1, -54.9, 6.6], [-56.4, -24.1, 11.0], [-49.1, -65.6, 11.0], [-43.1, -58.4, 9.9], [-35.9, -67.4, 10.3], [-33.9, -57.9, 11.0], [-33.4, -30.6, 11.0], [-31.1, -49.1, 9.3], [-25.4, -58.6, 7.8], [-25.4, -42.1, 11.0], [-22.9, 110.6, 7.5], [-17.9, -44.6, 6.6], [68.9, 128.6, 11.0], [142.4, 186.4, 6.1], [160.9, 62.6, 6.5], [161.6, 95.6, 6.5], [161.9, -76.4, 6.5], [161.9, 52.6, 6.5], [162.9, 22.1, 6.5], [162.9, 41.4, 6.5]]
       },
       {
         "node": "fresno-blanco",
@@ -1673,10 +1677,11 @@
         "rootDepth": "1.5 a 3.0 metros (muy superficiales y extendidas en los primeros centímetros)",
         "sun": "Pleno sol",
         "notes": "NO apto para espacios reducidos, banquetas estrechas o cerca de tuberías de drenaje y agua. Su sistema de raíces es muy potente, buscador de humedad y tiende a levantar pavimentos y romper instalaciones si está muy cerca.",
-        "groups": [{"at": [177.6, 24.3]}, {"at": [176.8, 99.5]}, {"at": [-3.75, -1.75], "row": "east"}, {"at": [-30.75, -21.75], "row": "east"}, {"at": [-56.75, 15.75], "row": "south"}]
+        "groups": [{"at": [-3.75, -1.75], "row": "east"}, {"at": [-30.75, -21.75], "row": "east", "focus": true}, {"at": [-56.75, 15.75], "row": "south"}],
+        "trees": [[-83.6, -28.1, 10.6], [-83.4, -47.4, 11.0], [-81.9, -37.6, 9.4], [-74.1, -66.1, 6.6], [-68.6, -34.9, 8.9], [-66.9, -50.6, 11.0], [-57.6, -64.4, 8.2], [-52.4, 177.1, 7.9], [-42.4, -26.4, 11.0], [-31.4, 107.4, 9.7], [-24.1, -34.1, 6.7], [-22.1, -26.4, 7.0], [14.9, 121.6, 7.2], [34.9, -18.9, 7.0], [60.1, 129.1, 11.0], [91.9, 143.6, 8.2], [108.4, 149.9, 10.6], [165.9, 84.1, 8.2], [177.6, 80.6, 7.0]]
       }
     ],
-    "water": [[196, -45], [206, -45], [203.5, 100], [193.5, 100]],
+    "water": [[197.5, -135], [207.5, -135], [203.4, 108], [193.4, 108]],
     "carouselLabel": "Fauna del entorno",
     "carousel": [
       {"label": "Ajolote de Xochimilco", "src": "fauna/ajolote.webp", "alt": "Ajolote de Xochimilco (Ambystoma mexicanum) · Foto: Kristof Magnusson, CC BY-SA 4.0, Wikimedia Commons", "node": "fauna-ajolote", "habitat": [200.7, -30], "isolate": ["terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
