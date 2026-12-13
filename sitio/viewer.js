@@ -1,3 +1,4 @@
+import { makeAccess } from "./access.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -380,6 +381,21 @@ export async function start(sections) {
     const face=surroundings.find(f=>f.edges.every(test=>test(p)>=-1e-6));
     return face ? face.height(p) : 0;
   }
+  // Separate Draco meshes can disagree by millimetres along the boundary.
+  // Snap the fence to the rim instead of sampling through that narrow seam.
+  const border=rim.map((p,i)=>new THREE.Line3(p,rim[following(i)]));
+  function accessHeight(p){
+    const closest=new THREE.Vector3();
+    for(const line of border){
+      const {start,end}=line, dx=end.x-start.x, dz=end.z-start.z;
+      const t=((p.x-start.x)*dx+(p.z-start.z)*dz)/(dx*dx+dz*dz);
+      line.at(THREE.MathUtils.clamp(t,0,1),closest);
+      if(Math.hypot(p.x-closest.x,p.z-closest.z)<.08)return closest.y;
+    }
+    return districtFacets.find(f=>f.edges.every(test=>test(p)>=-1e-6))?.height(p) ?? 0;
+  }
+  const access=makeAccess(accessHeight,geometry=>drape(geometry,districtFacets));
+  relief.parent.add(access.group);
   let reliefPlan;
   // Project the plan onto the contour study so it follows either vertical scale.
   function createReliefPlan() {
@@ -911,6 +927,7 @@ export async function start(sections) {
       for(const [gi,g] of species.groups.entries()){
         const [a,b]=g.at, spots=g.row ? [-10.5,-3.5,3.5,10.5].map(d=>g.row==="east"?[a+d,b]:[a,b+d]) : [[-2.8,-6],[2.8,-6],[-2.8,6],[2.8,6]].map(([x,y])=>[a+x,b+y]);
         spots.forEach((p,k)=>{
+          if(access.blocksDriveway(foot(p).applyMatrix4(toLocal)))return;
           // Sidewalk rows get narrower, shorter crowns so they fit the 2 m sidewalk; squares keep full size.
           const tree=variants[(k+gi)%2].clone(),s=.9+.07*((k+gi)%3),w=g.row?.55:1,v=g.row?.8:1;tree.position.copy(foot(p));
           tree.rotation.set(.03*(k%3-1),k*2.1+gi,.03*((k+1)%3-1));tree.scale.set(s*w,s*v*(.94+.06*((k+1)%3)),s*w);treeGroup.add(tree);
@@ -918,6 +935,7 @@ export async function start(sections) {
         // Shrubs sit between neighbouring trees.
         for(const [i,j] of g.row ? [[0,1],[1,2],[2,3]] : [[0,1],[2,3],[0,2],[1,3]]){
           const bush=new THREE.Mesh(shrubs[(i+j)%2],shrub);bush.position.copy(foot([(spots[i][0]+spots[j][0])/2,(spots[i][1]+spots[j][1])/2]));
+          if(access.blocksDriveway(bush.position.clone().applyMatrix4(toLocal)))continue;
           bush.rotation.y=i+j;bush.scale.setScalar((g.row?.6:1)*(1+.1*(i%2)));treeGroup.add(bush);
         }
       }
@@ -985,7 +1003,7 @@ export async function start(sections) {
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass .compass-rose");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
-  const moving = () => !reduced.matches && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
+  const moving = () => !reduced.matches && (access.group.visible || (mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
   controls.addEventListener("change", queueDraw);
   controls.addEventListener("start", () => { manualView = true; });
   // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
@@ -1045,6 +1063,7 @@ export async function start(sections) {
     const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
     lastTime = time;
     elapsed += dt;
+    if(access.group.visible)access.update(time/1000,reduced.matches);
     if (mode() === "orbit" && moving() && !motion?.isActive()) {
       orbit.copy(camera.position).sub(aim).applyAxisAngle(up, dt * 0.105);
       camera.position.copy(aim).add(orbit);
@@ -1250,6 +1269,7 @@ export async function start(sections) {
       if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }
     transition.visible=!current.profiles;
+    access.group.visible=showSite && !current.profiles && (!filter || ["terreno","estacionamiento"].includes(filter));
     zoneGroup.visible=Boolean(current.zones);urbanGroup.visible=Boolean(current.photos);if(!current.photos && hot!==null)setHot(null);
     infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
     emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
