@@ -1,5 +1,6 @@
 import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
+import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
 import { extendRim } from "./ground.js";
 import { greenTop, makeStreets, parkingPlan, streetLift } from "./streets.js";
 import * as THREE from "three";
@@ -220,7 +221,8 @@ export async function start(sections) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Keep centimetre-scale paving and markings distinct even in the aerial views.
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
-  gl.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  let pixelRatio = Math.min(devicePixelRatio, 1.6), frameTime = 16;
+  gl.setPixelRatio(pixelRatio);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xffffff);
@@ -882,7 +884,7 @@ export async function start(sections) {
   const gallery=photoSection?.photos.map(p=>({src:p.src,alt:p.label+" · "+p.alt})) ?? [];
   for(const [i,photo] of (photoSection?.photos ?? []).entries()){
     const pin=document.createElement("button");pin.type="button";pin.className="photo-pin";pin.dataset.label=photo.label;pin.hidden=true;
-    const image=new Image();image.src=photo.src;image.alt="";image.loading="lazy";
+    const image=new Image();image.loading="lazy";image.src=photo.src;image.alt="";
     const name=document.createElement("strong");name.textContent=photo.label;pin.append(image,name);
     for(const [text,className] of [[photo.category,"photo-category"],[photo.note,"photo-note"]]){
       if(!text)continue;const span=document.createElement("span");span.className=className;span.textContent=text;pin.append(span);
@@ -1034,7 +1036,7 @@ export async function start(sections) {
   controls.minDistance = camera.near * 6;
   controls.maxDistance = camera.far * 0.6;
 
-  let current, motion, frameTween, planned, viewport, pending = 0, lastTime = 0, elapsed = 0;
+  let current, motion, flight, planned, viewport, pending = 0, ambient = 0, lastTime = 0, elapsed = 0, spin = 0, inFlight = false;
   // Screen area left free by the rail, panel, masthead and footer (set in setFrame); photo pins stay inside it.
   let stage = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
   const up = new THREE.Vector3(0, 1, 0);
@@ -1047,27 +1049,39 @@ export async function start(sections) {
   controls.addEventListener("change", queueDraw);
   document.addEventListener("close", queueDraw, true);
   controls.addEventListener("start", () => { manualView = true; });
+  // Dragging takes over a flight at once; a plain click lets it carry on. Touch is left alone because it also scrolls the story.
+  let caught;
+  canvas.addEventListener("pointerdown", event => {
+    caught = undefined;
+    if (!flight || event.pointerType === "touch") return;
+    caught = { flight, x: event.clientX, y: event.clientY };
+    enableControls();
+  }, { capture: true });
+  addEventListener("pointerup", event => {
+    if (caught && !flight && Math.hypot(event.clientX - caught.x, event.clientY - caught.y) < 6) { flight = caught.flight;controls.enabled = false;manualView = false;queueDraw(); }
+    caught = undefined;
+  });
   // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
   canvas.addEventListener("wheel", event => {
     if (mode() !== "free" && !event.ctrlKey) event.stopImmediatePropagation();
   }, { capture: true, passive: true });
   const viewTools = document.querySelector("#view-tools");
   function zoomBy(scale) {
+    if (flight) { flight.goal[3] += Math.log(scale);return; }
     if (!controls.enabled) return;
     manualView = true;
     orbit.copy(camera.position).sub(controls.target);
+    const start = poseOf(camera.position, controls.target, frame);
     const distance = THREE.MathUtils.clamp(orbit.length() * scale, controls.minDistance, controls.maxDistance);
     camera.position.copy(controls.target).add(orbit.setLength(distance));
-    controls.update(); queueDraw();
+    glide(camera.position.clone(), controls.target.clone(), { ...frame }, start);
   }
   document.querySelector("#zoom-in").onclick = () => zoomBy(0.8);
   document.querySelector("#zoom-out").onclick = () => zoomBy(1.25);
   document.querySelector("#view-reset").onclick = () => {
-    if (!controls.enabled) return;
+    if (controls.enabled) aim.copy(controls.target);
     manualView = false;
-    camera.position.copy(planned.position);
-    controls.target.copy(planned.target);
-    controls.update(); queueDraw();
+    moveCamera(planned.position, planned.target, planned.bounds, !reduced.matches);
   };
   if(relief && topo){
     const group=document.createElement("div");group.className="relief-tools";
@@ -1081,15 +1095,15 @@ export async function start(sections) {
     side.onclick=()=>{
       if(!current?.profiles || !planned)return;
       const distance=controls.enabled ? camera.position.distanceTo(controls.target) : planned.position.distanceTo(planned.target);
-      motion?.kill();frameTween?.kill();controls.target.copy(planned.target);aim.copy(planned.target);
-      camera.position.set(.04,.13,1).setLength(distance).add(aim);enableControls();
+      if(controls.enabled)aim.copy(controls.target);
+      glide(new THREE.Vector3(.04,.13,1).setLength(distance).add(planned.target),planned.target,{...frame});
     };
     check.onchange=()=>{
       verticalScale=check.checked?4:1;
       if(current?.profiles){
         const old=relief.scale.y;relief.scale.y=verticalScale;
         const dy=planned.target.y*(verticalScale/old-1);
-        motion?.kill();planned.target.y+=dy;planned.position.y+=dy;planned.bounds=bounds("estudio_relieve");
+        flight=null;planned.target.y+=dy;planned.position.y+=dy;planned.bounds=bounds("estudio_relieve");
         aim.y+=dy;controls.target.y+=dy;camera.position.y+=dy;enableControls();queueDraw();
       }
     };
@@ -1097,16 +1111,53 @@ export async function start(sections) {
   function queueDraw() {
     if (!pending) pending = requestAnimationFrame(draw);
   }
+  // Gates, buses and animals are background motion: half the frames are enough while nobody moves the camera.
+  function queueAmbient() {
+    ambient ||= setTimeout(() => { ambient = 0;queueDraw(); }, 24);
+  }
+  // Weak graphics cards trade sharpness for a smooth flight.
+  function keepPace(dt) {
+    // One slow frame while a scene is being set up says nothing about the card.
+    frameTime += (Math.min(dt * 1000, 60) - frameTime) * 0.1;
+    if (frameTime < 30 || pixelRatio <= 0.75) return;
+    pixelRatio = Math.max(0.75, pixelRatio * 0.8);frameTime = 16;
+    gl.setPixelRatio(pixelRatio);
+  }
+
+  // Scene changes dissolve: the last frame stays on a second canvas and fades out over the new state.
+  const veil = document.createElement("canvas"), paint = veil.getContext("2d");
+  veil.id = "dissolve";veil.setAttribute("aria-hidden", "true");canvas.after(veil);
+  let fade;
+  function dissolve() {
+    if (reduced.matches || !viewport || canvas.dataset.ready !== "true") return;
+    gl.render(scene, camera);
+    const left = fade?.playState === "running" ? Number(getComputedStyle(veil).opacity) : 0;
+    if (!left) { veil.width = canvas.width;veil.height = canvas.height; }
+    // Interrupted fades keep what was on screen: the older frame shows through in its remaining share.
+    paint.globalAlpha = 1 - left;
+    paint.drawImage(canvas, 0, 0, veil.width, veil.height);
+    fade?.cancel();
+    fade = veil.animate({ opacity: [1, 0] }, { duration: 650, easing: "ease-in-out" });
+  }
 
   function draw(time) {
     pending = 0;
     if (!viewport) return;
-    const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
+    // 60 to 80 frames per second are plenty: faster screens would only heat the machine.
+    if (time - lastTime < 12) { queueDraw();return; }
+    const passed = (time - lastTime) / 1000, dt = lastTime ? Math.min(passed, 0.05) : 0;
     lastTime = time;
     elapsed += dt;
     if(access.group.visible)access.update(time/1000,reduced.matches);
-    if (mode() === "orbit" && moving() && !motion?.isActive()) {
-      orbit.copy(camera.position).sub(aim).applyAxisAngle(up, dt * 0.105);
+    if (flight) {
+      // Slow screens still fly in real time; the first frame after a pause does not jump.
+      const landed = !stepFlight(flight, inFlight ? Math.min(passed, 0.1) : 0.016);
+      applyPose(flight.at, camera.position, aim, frame);
+      if (inFlight) keepPace(passed);
+      if (landed) enableControls();
+    } else if (mode() === "orbit" && moving()) {
+      spin = Math.min(1, spin + dt / 2);
+      orbit.copy(camera.position).sub(aim).applyAxisAngle(up, dt * 0.105 * spin);
       camera.position.copy(aim).add(orbit);
     }
     if (solar.visible) {
@@ -1215,10 +1266,13 @@ export async function start(sections) {
       edges[i].r=pin.getBoundingClientRect();j=-1;
     }
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
-    if (moving()) queueDraw();
+    inFlight = Boolean(flight);
+    if (flight || (mode() === "orbit" && moving())) queueDraw();
+    else if (moving()) queueAmbient();
   }
 
-  function setFrame(animate) {
+  // Lens shift and zoom that keep the planned view clear of the panels.
+  function setFrame() {
     const { width, height } = viewport;
     const compact = width <= 760;
     const hero = current.id === "portada";
@@ -1250,10 +1304,7 @@ export async function start(sections) {
       zoom = Math.min(zoom, maxX / Math.abs(corner.x), maxY / Math.abs(corner.y));
     }
     zoom = Math.max(0.12, Number.isFinite(zoom) ? zoom : 1);
-    frameTween?.kill();
-    if (animate) frameTween = window.gsap.to(frame, { x, y, zoom, duration: 0.85, ease: "power2.inOut", onUpdate: queueDraw });
-    else Object.assign(frame, { x, y, zoom });
-    queueDraw();
+    return { x, y, zoom };
   }
 
   function styleScene() {
@@ -1342,6 +1393,7 @@ export async function start(sections) {
   }
 
   function enableControls() {
+    flight = null;spin = 0;
     controls.target.copy(aim);
     controls.enableDamping = mode() === "free" && !reduced.matches;
     controls.enabled = true;
@@ -1351,17 +1403,19 @@ export async function start(sections) {
 
   function moveCamera(position, target, subjectBounds, animate) {
     planned = { position, target, bounds: subjectBounds };
-    if (viewport) setFrame(animate);
-    if (animate) {
-      motion = window.gsap.timeline({ onUpdate: queueDraw, onComplete: enableControls });
-      const tween = { duration: 0.85, ease: "power2.inOut" };
-      motion.to(camera.position, { x: position.x, y: position.y, z: position.z, ...tween }, 0);
-      motion.to(aim, { x: target.x, y: target.y, z: target.z, ...tween }, 0);
-    } else {
-      camera.position.copy(position);
-      aim.copy(target);
-      enableControls();
-    }
+    const lens = viewport ? setFrame() : frame;
+    if (animate) return glide(position, target, lens);
+    Object.assign(frame, lens);
+    camera.position.copy(position);
+    aim.copy(target);
+    enableControls();
+  }
+  function glide(position, target, lens, from = poseOf(camera.position, aim, frame)) {
+    const goal = poseOf(position, target, lens);
+    if (reduced.matches) { applyPose(goal, camera.position, aim, frame);return enableControls(); }
+    flight = flyTo(goal, from, flight);
+    controls.enabled = false;
+    queueDraw();
   }
   // S8: choosing a species flies the camera to its sample group (`focus`), seen from the street to the south.
   function frameSpecies(node) {
@@ -1369,10 +1423,8 @@ export async function start(sections) {
     if (!box || box.isEmpty()) return;
     box.expandByVector(new THREE.Vector3(3, 0, 3)).max.y += 9;
     if (controls.enabled) aim.copy(controls.target);
-    controls.enabled = false;
-    motion?.kill();
     const target = box.getCenter(new THREE.Vector3()), from = at([7, 27]).sub(at([0, 0])).setY(9);
-    moveCamera(target.clone().add(from), target, box, !reduced.matches && Boolean(window.gsap));
+    moveCamera(target.clone().add(from), target, box, !reduced.matches);
   }
 
   const picked = new Map();
@@ -1384,6 +1436,7 @@ export async function start(sections) {
       show: item.show ?? (item.node ? [] : section.show), camera: item.camera ?? section.camera, target: item.target ?? section.target };
     if (controls.enabled) aim.copy(controls.target);
     controls.enabled = false;
+    if (!first) dissolve();
     motion?.kill();
     for (const { node, origin } of floors) node.position.copy(origin);
 
@@ -1397,10 +1450,10 @@ export async function start(sections) {
     controls.maxPolarAngle=section.profiles ? Math.PI*.497 : Math.PI*.48;
     manualView = false;
     elapsed = 0;
-    lastTime = 0;
     traceProgress = 0;
     const effect = mode();
-    const animate = !first && !reduced.matches && Boolean(window.gsap);
+    const animate = !first && !reduced.matches, stagger = animate && Boolean(window.gsap);
+    if (stagger) motion = window.gsap.timeline({ onUpdate: queueDraw });
     if (isolate) isolate.value = "";
     if (freeTools) freeTools.hidden = effect !== "free";
     canvas.style.touchAction = effect === "free" ? "none" : "pan-y";
@@ -1409,7 +1462,7 @@ export async function start(sections) {
     canvas.dataset.mode = effect;
     if (caption) caption.textContent = section.sceneCaption ?? `${section.label} · Maqueta de estudio`;
     styleScene();
-    scrubProgress = 0;
+    scrubProgress = progress?.id === section.id ? progress.value : 0;
     updateScrub();
 
     model.updateMatrixWorld(true);
@@ -1424,10 +1477,10 @@ export async function start(sections) {
     if (effect === "levels") {
       for (const { node, origin, delta } of floors) {
         const { x, y, z } = origin.clone().add(delta);
-        if (animate) motion.to(node.position, { x, y, z, duration: 0.95, ease: "power2.inOut" }, 0);
+        if (stagger) motion.to(node.position, { x, y, z, duration: 1.5, ease: "power3.inOut" }, 0.25);
         else node.position.set(x, y, z);
       }
-    } else if (effect === "growth" && animate) {
+    } else if (effect === "growth" && stagger) {
       // Toggle renderables as well as groups: an exported level may itself be a mesh.
       const stages = [...levels, ...spanningParts];
       const visible = renderables.filter(({ object }) => object.visible);
@@ -1435,7 +1488,7 @@ export async function start(sections) {
         const stage = stages.findIndex(name => names.has(name));
         if (stage === -1) continue;
         object.visible = false;
-        motion.set(object, { visible: true }, 0.15 + 0.23 * Math.min(stage, levels.length));
+        motion.set(object, { visible: true }, 0.5 + 0.3 * Math.min(stage, levels.length));
       }
     }
     queueDraw();
@@ -1446,7 +1499,10 @@ export async function start(sections) {
     if (!rect.width || !rect.height) return;
     viewport = { width: rect.width, height: rect.height };
     gl.setSize(rect.width, rect.height, false);
-    setFrame(false);
+    const lens = setFrame();
+    Object.assign(frame, lens);
+    if (flight) for (const pose of [flight.at, flight.lead, flight.goal]) pose.splice(6, 3, lens.x, lens.y, lens.zoom);
+    queueDraw();
   }
 
   // Clicking a wall of the building opens the Blokey bubble. The face under the pointer decides: plates, roof and cores do not count.
@@ -1528,17 +1584,22 @@ export async function start(sections) {
 
   document.addEventListener("study:choice", e=>{
     if(current?.id!==e.detail.id)return;
+    dissolve();
     styleScene();
     if(current.flora)frameSpecies(e.detail.node);
   });
+  let progress, arrival;
   document.addEventListener("study:progress", e => {
+    progress = e.detail;
     if (current?.id !== e.detail.id || !current.scrub) return;
     scrubProgress = e.detail.value;
     updateScrub();
   });
   document.addEventListener("study:section", event => {
     const section = event.detail.section;
-    if (section !== current) apply(section);
+    // Fast scrolling skips the sections in between, so the camera heads straight for where the reader stops.
+    clearTimeout(arrival);
+    arrival = setTimeout(() => { if (section.id !== current?.id) apply(section); }, 110);
   });
   document.addEventListener("study:item", e => {
     picked.set(e.detail.id, e.detail.index);

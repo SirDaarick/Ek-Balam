@@ -3,6 +3,7 @@ import {readFile,stat} from "node:fs/promises";
 import {extendRim} from "./ground.js";
 import {street,parking,ramps} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
+import {applyPose,flyTo,poseOf,stepFlight} from "./camera.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
@@ -21,6 +22,19 @@ const names=new Set(model.nodes.map(n=>n.name));
  const shoelace=o=>Math.abs(o.reduce((sum,p,i)=>sum+(p[0]*o[(i+1)%o.length][2]-p[2]*o[(i+1)%o.length][0])/2,0));
  const outer=ground.filter(t=>t[0].distance===10&&t[1].distance===10).map(t=>t[2].p);
  assert.ok(Math.abs(ground.reduce((sum,t)=>sum+Math.abs(area(t)),0)+shoelace(rim)-shoelace(outer))<.01,"the ground must not overlap or leave gaps");
+}
+// Camera flights land on the planned view, turn the short way, and a redirect mid-flight never jumps or stops the camera.
+{
+ const v=(x,y,z)=>({x,y,z,set(a,b,c){Object.assign(this,{x:a,y:b,z:c});}}), still=()=>({x:0,y:0,zoom:1});
+ const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+ const from=poseOf(v(-5,40,-60),v(0,0,0),still()), end=v(45,17,-70), aim=v(30,0,4), goal=poseOf(end,aim,{x:.2,y:0,zoom:.8});
+ let flight=flyTo(goal,from);assert.ok(Math.abs(flight.goal[4]-from[4])<=Math.PI);
+ const at=v(0,0,0), look=v(0,0,0), lens=still();
+ for(let i=0;i<30;i++)stepFlight(flight,1/60);
+ const before=[...flight.at], speed=[...flight.speed];assert.ok(Math.hypot(...speed)>.1);
+ flight=flyTo(from,before,flight);assert.deepEqual(flight.at,before);assert.deepEqual(flight.speed,speed);
+ flight=flyTo(goal,before,flight);let frames=0;while(stepFlight(flight,1/60))assert.ok(++frames<240,"the flight must land within four seconds");
+ applyPose(flight.at,at,look,lens);assert.ok(gap(at,end)<.5&&gap(look,aim)<.5&&Math.abs(lens.zoom-.8)<.01);
 }
 // At the terrain camera distance, the reserve and the parcel must not share a depth bin.
 const viewer=await readFile(here("viewer.js"),"utf8");
@@ -257,6 +271,7 @@ for(const s of sections){
  if(!s.section || s.divider)continue;
  assert.ok(s.item>0 && s.label,s.id);
  assert.equal(s.key,s.images[0].key,s.id+" first sheet key");
+ const cover=s.images.find(im=>im.src.endsWith(".jpg"));if(cover)assert.ok((await stat(here(cover.src.replace("laminas/","miniaturas/").replace(".jpg",".webp")))).size>1000,cover.src+" thumbnail");
 }
 // Page 02 is the navigation contract; repeated states share an index item.
 const expectedGroups=[

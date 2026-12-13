@@ -4,6 +4,7 @@ function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textCo
 function link(s,label){const a=el("a",label);a.href="#"+s.id;return a;}
 function disclosures(parent,label){const d=el("details");d.append(el("summary",label));parent.append(d);return d;}
 const menu=$("#menu"),drawer=$("#drawer");
+const tabs={"I":"Sitio","II":"Mercado","III":"Normativa","IV":"Prototipos","V":"Conjunto","free":"Explorar en 3D"};
 function toggle(open){drawer.hidden=!open;menu.setAttribute("aria-expanded",String(open));menu.setAttribute("aria-label",open?"Cerrar índice de secciones":"Abrir índice de secciones");}
 menu.onclick=()=>toggle(drawer.hidden);
 drawer.onclick=e=>{if(e.target.closest("a"))toggle(false);};
@@ -81,7 +82,7 @@ function studyChoices(panel,s){
    figure.append(el("strong","Perfil "+choice.label+" · cota relativa (m)"),profileChart(choice));
   }else if(!symbology){
    const image=choice.map?{src:choice.map,alt:"Mapa: "+choice.label}:s.images[i];
-   const fallback=new Image();fallback.className="layer-fallback";fallback.alt=image.alt;fallback.src=image.src;figure.append(fallback);
+   const fallback=new Image();fallback.className="layer-fallback";fallback.loading="lazy";fallback.alt=image.alt;fallback.src=image.src;figure.append(fallback);
   }
   figure.append(desc);
   document.dispatchEvent(new CustomEvent("study:choice",{detail:{id:s.id,node:choice.node}}));
@@ -131,7 +132,7 @@ function carousel(s){
  prev.type=next.type="button";prev.className="carousel-prev";next.className="carousel-next";prev.setAttribute("aria-label","Anterior");next.setAttribute("aria-label","Siguiente");
  const gallery=s.carousel.map(c=>({src:c.src,alt:c.label+" · "+c.alt}));
  const buttons=s.carousel.map((c,i)=>{
-  const li=el("li"),b=el("button"),img=new Image();b.type="button";img.src=c.src;img.alt=c.alt;img.draggable=false;li.style.setProperty("--i",i);
+  const li=el("li"),b=el("button"),img=new Image();b.type="button";img.loading="lazy";img.src=c.src;img.alt=c.alt;img.draggable=false;li.style.setProperty("--i",i);
   b.append(img,el("span",c.label));li.append(b);track.append(li);
   b.onclick=()=>{if(swipe===false){swipe=null;return;}if(i===index)document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index:i,trigger:b}}));else select(i);};
   return b;
@@ -179,7 +180,7 @@ function createSheetViewer(){
  document.addEventListener("photo-open",e=>{sheets=e.detail.items;trigger=e.detail.trigger;dialog.showModal();show(e.detail.index);});
  return (panel,items)=>{
   const button=el("button");button.type="button";button.className="sheet-preview";button.setAttribute("aria-haspopup","dialog");
-  const thumb=new Image();thumb.loading="lazy";thumb.src=items[0].src;thumb.alt=items[0].alt;
+  const thumb=new Image();thumb.loading="lazy";thumb.src=items[0].src.replace("laminas/","miniaturas/").replace(".jpg",".webp");thumb.alt=items[0].alt;
   button.append(thumb,el("span","Ampliar lámina · 1 / "+items.length));panel.append(button);
   button.onclick=()=>{sheets=items;trigger=button;dialog.showModal();show(0);};
  };
@@ -215,6 +216,7 @@ async function init(){
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
    for(const [id,label] of [["seccion-i","Iniciar recorrido"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));
+   const help=el("button","¿Cómo usar la maqueta?");help.type="button";help.className="guide-open";paths.append(help);
    panel.append(paths);
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
@@ -235,8 +237,8 @@ async function init(){
   const sheets=s.images.filter(im=>im.src.endsWith(".jpg"));
   if(sheets.length)addSheets(panel,sheets);
   part.append(panel);parts.push(part);$("#story").append(part);
-  if(s.id!=="creditos" && !chapterLinks.has(chapter)){
-   const a=link(s,s.section || (i?"3D":"◇"));a.dataset.tooltip=titles[chapter];a.setAttribute("aria-label",titles[chapter]);
+  if(tabs[chapter] && s.id!=="creditos" && !chapterLinks.has(chapter)){
+   const a=link(s,tabs[chapter]);a.title=titles[chapter];
    $("#chapters").append(a);chapterLinks.set(chapter,a);
   }
   if(s.divider){
@@ -258,6 +260,10 @@ async function init(){
  }
  // As a card scrolls out, keep its content below the fixed camera controls.
  const toolbar=$("#view-tools");
+ const guide=$("#guide");for(const b of document.querySelectorAll(".guide-open"))b.onclick=()=>guide.showModal();
+ const behavior=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
+ const go=i=>parts[Math.max(0,Math.min(parts.length-1,i))].scrollIntoView({behavior:behavior()});
+ $("#step-prev").onclick=()=>go(active-1);$("#step-next").onclick=()=>go(active+1);
  let exitingCard;
  function clearToolbar(i){
   const tools=toolbar.getBoundingClientRect();
@@ -277,7 +283,12 @@ async function init(){
   exitingCard=card;
  }
  function update(){queued=false;const y=innerHeight*.55;let i=parts.findIndex(p=>p.getBoundingClientRect().bottom>y);if(i<0)i=parts.length-1;journey(sections[i].id==="localizacion");clearToolbar(i);if(i===active){scrub(i);return;}active=i;
-  for(const a of [...links,...chapterLinks.values()])a?.removeAttribute("aria-current");links[i]?.setAttribute("aria-current","location");chapterLinks.get(parts[i].dataset.chapter).setAttribute("aria-current","location");
+  for(const a of [...links,...chapterLinks.values()])a?.removeAttribute("aria-current");links[i]?.setAttribute("aria-current","location");
+  const chapter=parts[i].dataset.chapter,tab=chapterLinks.get(chapter);tab?.setAttribute("aria-current","location");
+  // The tab underline fills as the reader moves through its chapter.
+  const inChapter=parts.filter(p=>p.dataset.chapter===chapter);tab?.style.setProperty("--read",(inChapter.indexOf(parts[i])+1)/inChapter.length);
+  for(const p of parts)p.classList.toggle("is-active",p===parts[i]);
+  $("#step-count").textContent=(i+1)+" / "+parts.length;$("#step-prev").disabled=!i;$("#step-next").disabled=i===parts.length-1;
   $("#folio").textContent=[sections[i].key,sections[i].title].filter(Boolean).join(" · ");
   for(const [id,c] of carousels)c.hidden=id!==sections[i].id;
   document.documentElement.dataset.section=sections[i].id;document.dispatchEvent(new CustomEvent("study:section",{detail:{section:sections[i]}}));scrub(i);}
@@ -294,10 +305,9 @@ async function init(){
   if(e.key===" " && e.target.closest?.("a[href]"))return;
   const next={ArrowRight:active+1,PageDown:active+1," ":active+1,ArrowLeft:active-1,PageUp:active-1,Home:0,End:parts.length-1}[e.key];
   if(next===undefined)return;e.preventDefault();
-  parts[Math.max(0,Math.min(parts.length-1,next))].scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  go(next);
  });
  $("#back-story").onclick=()=>parts[Math.max(0,active-1)].scrollIntoView();
- function connectScrollTrigger(){if(window.gsap&&window.ScrollTrigger){gsap.registerPlugin(ScrollTrigger);ScrollTrigger.create({start:0,end:"max",onUpdate:queue});}}if(document.readyState==="complete")connectScrollTrigger();else addEventListener("load",connectScrollTrigger,{once:true});
  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();update();
  try{await (await import("./viewer.js")).start(sections);}
  catch(error){$("#scene-caption").textContent="Vista sin 3D · Puedes explorar el proyecto y sus planos";console.warn("3D unavailable",error);}
