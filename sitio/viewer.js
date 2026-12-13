@@ -244,25 +244,26 @@ export async function start(sections) {
     for (let i=0; i<(index?.count ?? position.count); i+=3) visit(point(i),point(i+1),point(i+2));
   }
   const facets = [];
-  for (const surface of [reliefSurface, reliefMargin]) {
-    triangles(surface.geometry, (a,b,c)=>{
-      const plane = new THREE.Plane().setFromCoplanarPoints(a,b,c);
-      if (Math.abs(plane.normal.y)<1e-6) return;
-      const vertices = plane.normal.y>0 ? [a,c,b] : [a,b,c];
-      const edges = vertices.map((p,i)=>{
-        const q=vertices[(i+1)%3];
-        return v=>(q.x-p.x)*(v.z-p.z)-(q.z-p.z)*(v.x-p.x);
-      });
-      const height = p => -(plane.constant + plane.normal.x*p.x + plane.normal.z*p.z)/plane.normal.y;
-      facets.push({box:new THREE.Box3().setFromPoints(vertices),edges,height});
+  function addFacet(target,a,b,c) {
+    const plane = new THREE.Plane().setFromCoplanarPoints(a,b,c);
+    if (Math.abs(plane.normal.y)<1e-6) return;
+    const vertices = plane.normal.y>0 ? [a,c,b] : [a,b,c];
+    const edges = vertices.map((p,i)=>{
+      const q=vertices[(i+1)%3];
+      return v=>(q.x-p.x)*(v.z-p.z)-(q.z-p.z)*(v.x-p.x);
     });
+    const height = p => -(plane.constant + plane.normal.x*p.x + plane.normal.z*p.z)/plane.normal.y;
+    target.push({box:new THREE.Box3().setFromPoints(vertices),edges,height});
   }
-  function drape(geometry) {
+  for (const surface of [reliefSurface, reliefMargin]) {
+    triangles(surface.geometry,(a,b,c)=>addFacet(facets,a,b,c));
+  }
+  function drape(geometry, faces=facets) {
     const out=[];
     triangles(geometry,(a,b,c)=>{
       const minX=Math.min(a.x,b.x,c.x), maxX=Math.max(a.x,b.x,c.x);
       const minZ=Math.min(a.z,b.z,c.z), maxZ=Math.max(a.z,b.z,c.z);
-      for (const {box,edges,height} of facets) {
+      for (const {box,edges,height} of faces) {
         if (minX>box.max.x || maxX<box.min.x || minZ>box.max.z || maxZ<box.min.z) continue;
         let polygon=[a,b,c];
         for (const distance of edges) {
@@ -294,9 +295,93 @@ export async function start(sections) {
       part.object.geometry=part.draped;
     }
   }
+  // Use the actual upper edges of the relief plinth, including the intermediate
+  // contour intersections. The outer ramp is illustrative, not survey data.
+  const plinth=named.get("base_del_relieve").geometry;
+  const rim=[], neighbors=new Map();
+  const plinthBounds=new THREE.Box3().setFromBufferAttribute(plinth.attributes.position);
+  triangles(plinth,(a,b,c)=>{
+    const top=[a,b,c].filter(p=>p.y>plinthBounds.min.y+.01);
+    if(top.length!==2)return;
+    for(const [p,q] of [top,top.slice().reverse()]){
+      const key=p.toArray().join();
+      if(!neighbors.has(key))neighbors.set(key,[]);
+      neighbors.get(key).push(q);
+    }
+  });
+  let cursor=neighbors.values().next().value[0];
+  while(rim.length<neighbors.size){
+    const previous=rim.at(-1);
+    rim.push(cursor);
+    const [left,right]=neighbors.get(cursor.toArray().join());
+    cursor=previous && left.equals(previous) ? right : left;
+  }
+  const count=rim.length;
+  const following=i=>(i+1)%count;
+  if(rim.reduce((sum,p,i)=>sum+p.x*rim[following(i)].z-p.z*rim[following(i)].x,0)<0)rim.reverse();
+
+  // Leave room for the existing blocks along the narrower south and west streets.
+  const offsets=rim.map((p,i)=>{
+    const q=rim[following(i)];
+    const normal=new THREE.Vector3(q.z-p.z,0,p.x-q.x).normalize();
+    let width;
+    if(normal.x>.9)width=16;
+    else if(normal.z<-.9)width=14;
+    else if(normal.z>.9)width=p.z>plinthBounds.max.z-1 ? 8 : 4;
+    else width=p.x<plinthBounds.min.x+1 ? 5.5 : 2;
+    return {normal,width};
+  });
+  const outward=offsets.map(({normal:n,width:w},i)=>{
+    const {normal:m,width:v}=offsets[(i+count-1)%count];
+    return n.clone().multiplyScalar(w).addScaledVector(m,v).divideScalar(1+n.dot(m));
+  });
+  const positions=[],indices=[],colors=[],steps=16;
+  const curbColor=new THREE.Color(0xe5ebf0), flatColor=new THREE.Color(1.08,1.08,1.08);
+  for(let row=0;row<=steps;row++){
+    const t=row/steps;
+    const color=curbColor.clone().lerp(flatColor,THREE.MathUtils.smoothstep(t,.45,1));
+    rim.forEach((point,i)=>{
+      const p=point.clone().addScaledVector(outward[i],t);
+      positions.push(p.x,p.y*(1-THREE.MathUtils.smoothstep(t,0,1)),p.z);
+      colors.push(color.r,color.g,color.b);
+      if(!row)return;
+      const a=(row-1)*count+i,b=(row-1)*count+following(i);
+      indices.push(a,b,a+count,b,b+count,a+count);
+    });
+  }
+  const transitionGeometry=new THREE.BufferGeometry();
+  transitionGeometry.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+  transitionGeometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  transitionGeometry.setIndex(indices);
+  transitionGeometry.computeVertexNormals();
+  const transition=new THREE.Mesh(transitionGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  transition.name="site_transition";
+  relief.parent.add(transition);
+
+  // The same triangles carry the road paint and the edges of the adjoining blocks.
+  // Flat triangles beyond the last row are used for clipping only, never rendered.
+  const surroundings=[];
+  triangles(transitionGeometry,(a,b,c)=>addFacet(surroundings,a,b,c));
+  const extent=modelSize;
+  const outside=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>new THREE.Vector2(x*extent,z*extent));
+  const hole=rim.map((p,i)=>new THREE.Vector2(p.x+outward[i].x,p.z+outward[i].z));
+  const flat=outside.concat(hole).map(p=>new THREE.Vector3(p.x,0,p.y));
+  for(const [a,b,c] of THREE.ShapeUtils.triangulateShape(outside,[hole]))addFacet(surroundings,flat[a],flat[b],flat[c]);
+  const districtFacets=[...facets,...surroundings];
+  for(const part of renderables){
+    if(part.names.has("calles") || part.object===named.get("contexto")){
+      part.sourceGeometry=drape(part.sourceGeometry,districtFacets);
+      part.object.geometry=part.sourceGeometry;
+    }
+  }
+  const toLocal=relief.parent.matrixWorld.clone().invert();
+  function streetHeight(world){
+    const p=world.clone().applyMatrix4(toLocal);
+    const face=surroundings.find(f=>f.edges.every(test=>test(p)>=-1e-6));
+    return face ? face.height(p) : 0;
+  }
   let reliefPlan;
-  // In the contour study the flat parcel is replaced by a vertically exaggerated
-  // surface. Project the same plan onto its triangles so it follows either scale.
+  // Project the plan onto the contour study so it follows either vertical scale.
   function createReliefPlan() {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 2048;
@@ -733,6 +818,7 @@ export async function start(sections) {
       item.position.copy(at([a,b])).addScaledVector(toward,into);item.position.y=siteBounds.max.y;
       // Drain centres were placed 2.5 m off the curb for the old 2.5x cover; pull the smaller cover back against the curb.
       if(layer.node==="alcantarillado")item.position.addScaledVector(toward,-(2.5-.95*size));
+      item.position.y=streetHeight(item.position);
       item.rotation.y=Math.atan2(-toward.z,toward.x)+turn;item.scale.setScalar(size);group.add(item);
     }
     infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
@@ -808,7 +894,8 @@ export async function start(sections) {
   const floraSection=sections.find(s=>s.flora), floraGroup=new THREE.Group(), treeGroup=new THREE.Group(), faunaGroup=new THREE.Group(), floraTints=new Map(), treeMaterials=[], fauna=[], canal={along:new THREE.Vector3(1,0,0),across:new THREE.Vector3(0,0,1)};
   floraGroup.visible=faunaGroup.visible=false;floraGroup.add(treeGroup);scene.add(floraGroup,faunaGroup);
   if(floraSection){
-    const foot=p=>at(p).setY(siteBounds.max.y), reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true,transparent:true});
+    const foot=p=>{const v=at(p);return v.setY(streetHeight(v));};
+    const reed=lowPoly(0x8a9a52), painted=()=>Object.assign(lowPoly(0xffffff),{vertexColors:true,transparent:true});
     const shrub=painted(), shrubs=[11,12].map(seed=>{const kit=treeKit(seed);shrubForm(kit);return shade(mergeGeometries(kit.leaf),0x557f3e,"#d8e6a0");});
     treeMaterials.push({materials:[shrub]});
     for(const [n,species] of floraSection.flora.entries()){
@@ -1002,6 +1089,7 @@ export async function start(sections) {
         let k = 1;while (k < lengths.length - 1 && lengths[k] < d) k++;
         const a = points[k - 1], b = points[k];
         item.position.copy(a).lerp(b, (d - lengths[k - 1]) / (lengths[k] - lengths[k - 1]));
+        item.position.y=streetHeight(item.position)+.08;
         item.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);item.scale.setScalar(transport ? 1.25 : 1);
       }
     }
@@ -1161,6 +1249,7 @@ export async function start(sections) {
       );
       if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }
+    transition.visible=!current.profiles;
     zoneGroup.visible=Boolean(current.zones);urbanGroup.visible=Boolean(current.photos);if(!current.photos && hot!==null)setHot(null);
     infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
     emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
