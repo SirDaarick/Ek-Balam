@@ -1,4 +1,5 @@
 import { makeAccess } from "./access.js";
+import { isWall, openBlokey } from "./blokey.js";
 import { extendRim } from "./ground.js";
 import { greenTop, makeStreets, parkingPlan, streetLift } from "./streets.js";
 import * as THREE from "three";
@@ -1041,8 +1042,10 @@ export async function start(sections) {
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass .compass-rose");
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
-  const moving = () => !reduced.matches && (access.group.visible || (mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
+  // The model rests behind the Blokey bubble, which needs the GPU for itself.
+  const moving = () => !reduced.matches && !document.querySelector(".blokey[open]") && (access.group.visible || (mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
   controls.addEventListener("change", queueDraw);
+  document.addEventListener("close", queueDraw, true);
   controls.addEventListener("start", () => { manualView = true; });
   // Unmodified scrolling advances the story; OrbitControls still handles trackpad pinch (Ctrl+wheel).
   canvas.addEventListener("wheel", event => {
@@ -1203,7 +1206,6 @@ export async function start(sections) {
     placePin(centroidPin,centroidAnchor,current.id==="centroide");
     for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
     for(const p of photoPins)placePhoto(p.pin,p.anchor,Boolean(current.photos));
-    if(wallAnchor)placePin(wallPin,wallAnchor,true);
     // Edge arrows that land on top of each other are pushed apart along their border.
     const edges=photoPins.filter(p=>!p.pin.hidden && p.pin.classList.contains("is-edge")).map(p=>({pin:p.pin,r:p.pin.getBoundingClientRect()}));
     for(let i=1;i<edges.length;i++)for(let j=0;j<i;j++){
@@ -1386,7 +1388,7 @@ export async function start(sections) {
     for (const { node, origin } of floors) node.position.copy(origin);
 
     current = section;
-    inspected=null;closeWall();
+    inspected=null;
     if(section.profiles){
       const output=document.querySelector(".relief-tools output");if(output)output.textContent="Las cotas se expresan en metros respecto al nivel 0.";
     }
@@ -1447,25 +1449,21 @@ export async function start(sections) {
     setFrame(false);
   }
 
-  // S9: clicking an exterior wall (a side of the building envelope) opens a bubble there; hovering or tapping it shows the Blokey
-  // system the walls are built with (copy from https://www.arkinovsystems.com/blokey, read 2026-12-07).
-  const wallPin = document.createElement("div");
-  wallPin.className = "wall-pin";wallPin.hidden = true;
-  wallPin.innerHTML = `<button type="button" aria-expanded="false">Muro de Blokey</button><div class="wall-info" role="region" aria-label="Sistema Blokey">
-    <strong>Blokey · Arkinov Systems</strong><p>Sistema de bloques reciclados que se ensamblan sin mezcla, sin cortes y sin herramientas especiales.</p>
-    <ul><li>Hasta 70% menos tiempo de obra</li><li>Se ensamblan a mano</li><li>Cero merma: cada pieza se usa completa.</li><li>Hecho con material reciclado</li></ul>
-    <p>Piezas: Stándard, Esquinero, Intersección, Perforado, Medio y tapas.</p>
-    <a href="https://www.arkinovsystems.com/blokey" target="_blank" rel="noopener">Ficha del sistema en arkinovsystems.com</a></div>`;
-  document.body.append(wallPin);
-  const wallToggle = wallPin.querySelector("button");
-  wallToggle.onclick = () => { const open = !wallPin.classList.contains("is-open");wallPin.classList.toggle("is-open", open);wallToggle.setAttribute("aria-expanded", String(open)); };
-  let wallAnchor = null;
-  function closeWall() { wallAnchor = null;wallPin.classList.remove("is-open");wallToggle.setAttribute("aria-expanded", "false");wallPin.hidden = true; }
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && wallAnchor) closeWall(); });
+  // Clicking a wall of the building opens the Blokey bubble. The face under the pointer decides: plates, roof and cores do not count.
   const shown = object => { for (let n = object; n; n = n.parent) if (!n.visible) return false; return true; };
-  const wallTargets = renderables.filter(r => r.object.isMesh && r.names.has("edificio")).map(r => r.object);
-  // Walls answer clicks only where no other study uses them.
-  const wallsClickable = () => mode() !== "free" && !current?.profiles && !current?.flora && !infraGroup.visible && wallTargets.some(shown);
+  const buildingParts = [...renderables.filter(r => r.object.isMesh && r.names.has("edificio")).map(r => r.object), ...volumeGroup.children];
+  const wallsClickable = () => !current?.profiles && !current?.flora && !infraGroup.visible && buildingParts.some(shown);
+  function aimRay(event) {
+    const rect = canvas.getBoundingClientRect();
+    point.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
+    camera.updateMatrixWorld();
+    ray.setFromCamera(point, camera);
+  }
+  function wallUnderRay() {
+    // Ghosted parts are only context, so the ray goes through them.
+    const hit = ray.intersectObjects(buildingParts.filter(o => shown(o) && o.material.opacity > 0.3), false)[0];
+    return Boolean(hit) && isWall(hit.object.name, hit.face.normal.clone().transformDirection(hit.object.matrixWorld).y);
+  }
 
   const ray = new THREE.Raycaster();
   const point = new THREE.Vector2();
@@ -1481,16 +1479,18 @@ export async function start(sections) {
   }
   canvas.addEventListener("pointermove", event => {
     if (!isClick(event)) pointerStart = undefined;
+    if (event.buttons || event.pointerType === "touch") return;
+    let wall = false;
+    if (controls.enabled && wallsClickable()) { aimRay(event);wall = wallUnderRay(); }
+    canvas.style.cursor = wall ? "pointer" : "";
+    canvas.title = wall ? "Muro de Blokey: clic para conocerlo" : "";
   });
   canvas.addEventListener("pointercancel", () => { pointerStart = undefined; });
   canvas.addEventListener("pointerup", event => {
     const clicked = controls.enabled && isClick(event);
     pointerStart = undefined;
     if (!clicked) return;
-    const rect = canvas.getBoundingClientRect();
-    point.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
-    camera.updateMatrixWorld();
-    ray.setFromCamera(point, camera);
+    aimRay(event);
     if(current.flora){
       let node=ray.intersectObject(treeGroup,true)[0]?.object;while(node && !node.userData.species)node=node.parent;
       if(node)document.querySelector("#"+current.id+" .study-choices button[data-node='"+node.userData.species+"']")?.click();
@@ -1517,14 +1517,8 @@ export async function start(sections) {
       }
       return;
     }
-    if (wallsClickable()) {
-      // The study massing has floor plates, not wall objects: a click entering its envelope through a side face hits an exterior wall.
-      const envelope = new THREE.Box3();
-      for (const object of wallTargets) if (shown(object)) envelope.expandByObject(object);
-      const entry = ray.ray.intersectBox(envelope, new THREE.Vector3());
-      if (entry && entry.y < envelope.max.y - 0.05) { wallAnchor = entry;wallPin.hidden = false;queueDraw(); } else closeWall();
-      return;
-    }
+    if (wallsClickable() && wallUnderRay()) { openBlokey(event.clientX, event.clientY);return; }
+    if (mode() !== "free") return;
     const hit = ray.intersectObjects([...picks.keys()].filter(object => object.visible), false)[0];
     if (!hit) return;
     const choice = picks.get(hit.object);

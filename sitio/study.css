@@ -264,9 +264,21 @@ footer{font-size:.62rem;gap:.8rem}footer span{min-width:0}#folio{font-weight:600
  section.has-carousel:not(#localizacion){padding-bottom:198px}
  section.has-carousel .panel{max-height:max(150px,calc(54svh - 198px))}
 }
-.wall-pin{position:fixed;z-index:3;transform:translate(-50%,-100%);padding-bottom:22px;font:400 .72rem/1.4 Montserrat,Arial,sans-serif;color:var(--ink)}.wall-pin::after{content:"";position:absolute;left:50%;bottom:0;width:2px;height:20px;margin-left:-1px;background:var(--primary)}.wall-pin::before{content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2px #fff}
-.wall-pin>button{display:block;margin:0 auto;padding:6px 12px;border:0;border-radius:999px;background:var(--primary);color:#fff;font-weight:600;letter-spacing:.03em;box-shadow:0 2px 10px #15254040;white-space:nowrap}
-.wall-info{display:none;width:min(290px,78vw);margin-top:6px;padding:12px 14px;background:#fffffff7;border-top:3px solid var(--primary);box-shadow:0 8px 26px #1525402e}.wall-info strong{display:block;color:var(--primary);margin-bottom:.3rem}.wall-info p{margin:0 0 .4rem}.wall-info ul{margin:0 0 .45rem;padding-left:1.1rem}.wall-info a{font-weight:600}
-.wall-pin:is(:hover,:focus-within,.is-open) .wall-info{display:block}.wall-pin:is(:hover,:focus-within,.is-open){z-index:4}
+/* Blokey bubble: the turnable block on the left, the reasons on the right. */
+.blokey{width:min(1160px,94vw);max-width:none;height:min(680px,90svh);max-height:none;padding:0;border:0;border-radius:40px;overflow:hidden;color:var(--ink);background:#fff;box-shadow:0 30px 90px #00152e80}
+.blokey[open]{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.blokey::backdrop{background:#0c20398c;backdrop-filter:blur(5px)}body:has(.blokey[open]){overflow:hidden}
+.blokey-stage{position:relative;min-height:0;background:radial-gradient(ellipse 75% 60% at 50% 62%,#3f7db8,#0d4a87 48%,var(--deep))}
+.blokey-stage canvas{position:absolute;background:none;cursor:grab;touch-action:none}.blokey-stage canvas:active{cursor:grabbing}.blokey-stage canvas:focus-visible{outline:3px solid #fff;outline-offset:-8px;border-radius:34px}
+.blokey-modes{position:absolute;top:24px;left:50%;transform:translateX(-50%);display:flex;padding:4px;border-radius:999px;background:#ffffff26}
+.blokey-modes button{min-height:40px;padding:0 20px;border:0;border-radius:999px;background:none;color:#fff;font-size:.82rem;font-weight:600;white-space:nowrap}.blokey-modes button[aria-pressed=true]{background:#fff;color:var(--primary)}
+.blokey-hint{position:absolute;inset:auto 12px 20px;text-align:center;color:#ffffffd9;font-size:.74rem;pointer-events:none}
+.blokey-copy{display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,1.9svh,16px);min-height:0;overflow:auto;padding:32px clamp(24px,3.2vw,46px)}.blokey-copy>*{flex:none;margin:0}
+.blokey-kicker{color:var(--accent);font-size:.8rem;font-weight:600}.blokey h2{color:var(--deep);font-size:clamp(2rem,3.6vw,3.1rem);line-height:1;letter-spacing:-.02em}
+.blokey ul{display:grid;gap:clamp(8px,1.7svh,15px);padding:0;list-style:none}.blokey li{display:grid;grid-template-columns:54px minmax(0,1fr);gap:14px;align-items:center}
+.blokey li b{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#e6f0fa;color:var(--primary);font-size:1.02rem}.blokey li svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.blokey li strong,.blokey li span{display:block}.blokey li strong{color:var(--primary);font-size:.98rem}.blokey li span{font-size:.84rem;line-height:1.4}
+.blokey dl{display:flex;flex-wrap:wrap;gap:10px 24px;padding-top:clamp(8px,1.7svh,15px);border-top:1px solid var(--line)}.blokey dl div{display:flex;flex-direction:column-reverse}.blokey dt{font-size:.72rem}.blokey dd{margin:0;color:var(--deep);font-size:.95rem;font-weight:700;white-space:nowrap}.blokey-copy a{font-size:.78rem;font-weight:600}
+.blokey-close{position:absolute;top:18px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#e6f0fa;color:var(--primary);font-size:1.5rem;line-height:1}
+@media(max-width:760px){.blokey{height:92svh;border-radius:28px}.blokey[open]{grid-template:minmax(0,38fr) minmax(0,62fr)/minmax(0,1fr)}.blokey-copy{justify-content:flex-start;padding:20px 20px 24px}.blokey-modes{top:14px;left:14px;transform:none}.blokey-close{top:12px;right:12px}.blokey-hint{bottom:10px}.blokey li{grid-template-columns:44px minmax(0,1fr)}.blokey li b{width:44px;height:44px;font-size:.85rem}}
 /* Scroll-driven states (S1): the panel stays while the drawing follows the scroll. */
 section.scrub{min-height:240svh;align-items:flex-start}section.scrub .panel{position:sticky;top:30vh}@media(min-width:761px){section.scrub .panel{top:90px}}@media(max-width:760px){section.scrub:not(#localizacion){height:auto;min-height:240svh;padding-top:46svh}section.scrub .panel{top:46svh}}

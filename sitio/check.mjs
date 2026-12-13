@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFile,stat} from "node:fs/promises";
 import {extendRim} from "./ground.js";
 import {street,parking,ramps} from "./pavement.js";
+import {isWall,courses,block} from "./blokey.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
@@ -335,4 +336,9 @@ assert.ok(step("trazo-jardin").garden.split("M").filter(Boolean).length>100 && s
 assert.deepEqual(["title","subtitle"].map(k=>sections.find(s=>s.id==="seccion-i")[k]),["VIVIENDA ESTUDIANTIL - EK' BALAM","Metodología y análisis de sitio"]);
 assert.deepEqual(sections.find(s=>s.id==="usuario").images.map(i=>i.src),["laminas/page-31.jpg","laminas/page-32.jpg","laminas/page-33.jpg"]);
 for(const id of ["radio-influencia","perfil-estudiantil","oferta-analoga","anexo","mobiliario","vm-houses"])assert.ok(!sections.some(s=>s.id===id),id+" was removed");
+// Blokey opens from walls only: never from plates, roof or cores, nor from the top of a wall. Its courses must bond.
+for(const name of ["nivel_1","nivel_4","azotea","nucleo_escaleras","elevadores"]){assert.ok(names.has(name));assert.ok(!isWall(name,0),name+" is not a wall");}
+assert.ok(isWall("prototipo_1",0)&&isWall("muros_RF60",0)&&isWall("",0)&&!isWall("prototipo_1",1)&&!isWall("",-1));
+assert.deepEqual(courses[0],[0,0]);
+for(const [x,y] of courses)if(y)assert.equal(courses.filter(([u,v])=>v===y-block.height&&Math.abs(u-x)===block.length/2).length,2,"each block sits across two below");
 console.log(`Verified ${sections.length} states, five sections, camera targets, GLB references and sheet assets.`);
