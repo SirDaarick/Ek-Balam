@@ -3,8 +3,8 @@
 // three.js loads on the first opening, so check.mjs can import this file without it.
 
 // Only walls are built with Blokey: floor plates, the roof and the vertical cores never are, not even their vertical edges.
-const notWalls = new Set(["nivel_1", "nivel_2", "nivel_3", "nivel_4", "azotea", "nucleo_escaleras", "elevadores"]);
-export const isWall = (name, normalY) => !notWalls.has(name) && Math.abs(normalY) < 0.5;
+// modelo/revit/build.py ends each mesh name with its finish.
+export const isWall = (name, normalY) => /_(muro|ladrillo)$/.test(name) && !name.includes("elevadores") && Math.abs(normalY) < 0.5;
 
 export const block = { length: 20, width: 10, height: 8, collar: 2 };
 // Stepped running bond, centre block of the first course first: it is the one shown alone.

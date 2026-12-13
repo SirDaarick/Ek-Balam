@@ -254,12 +254,14 @@ export async function start(sections) {
     if (object.name && !named.has(object.name)) named.set(object.name, object);
     if (!object.isMesh && !object.isLine && !object.isPoints) return;
     const names = new Set();
-    for (let node = object; node; node = node.parent) names.add(node.name);
+    // A Revit piece can belong to several groups at once (a dwelling wall is also a fire wall), so those names travel as tags.
+    for (let node = object; node; node = node.parent) for (const name of [...(node.userData.tags ?? []), node.name]) names.add(name);
     const role = hasAny(names, markNames) ? "mark" : hasAny(names, surfaceNames) ? "surface" : "solid";
     renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry, zone: zoneNames.find(name => names.has(name)) });
   });
 
-  const bounds = name => new THREE.Box3().setFromObject(named.get(name) ?? model);
+  const bounds = name => renderables.reduce((box, { object, names }) =>
+    !name || names.has(name) ? box.expandByObject(object) : box, new THREE.Box3());
   const siteBounds = bounds("terreno");
   const modelSize = bounds().getSize(new THREE.Vector3()).length();
   const floorGap = bounds("edificio").getSize(new THREE.Vector3()).y * 0.58;
@@ -553,7 +555,8 @@ export async function start(sections) {
     return category ? [[object, category]] : [];
   }));
 
-  const styles = new Map();
+  const styles = new Map(), groupNames = new Set([...zoneNames, ...spanningParts]);
+  let pointsAtGroup = false;
   function haze(material) {
     // Site-relative haze stays at the edge of the neighbourhood as the camera orbits.
     material.onBeforeCompile = shader => {
@@ -579,15 +582,17 @@ export async function start(sections) {
   function materialFor(object, role, highlighted, zone, district, sourceMaterial, ink) {
     const type = object.isMesh ? "mesh" : object.isLine ? "line" : "points";
     const leaf = /^(?:Site foliage|District (?:foliage|crown))$/.test(sourceMaterial?.name);
-    const original = role !== "ghost" && (leaf || (!highlighted && sourceMaterial?.name.startsWith("District ")));
-    const color = ink ?? (original ? sourceMaterial.color.getHex() : (zoneColors[zone] ?? (highlighted && current.id === "portada" ? 0x8aaac4 : palette[role][Number(highlighted)])));
-    const opacity = ink ? 1 : zone === "azotea" ? 0.34 : role === "ghost" ? 0.13 : 1;
-    const key = `${type}:${color}:${opacity}:${district}`;
+    const revit = sourceMaterial?.name.startsWith("Revit "), glass = sourceMaterial?.name === "Revit vidrio";
+    // Revit finishes show as modeled, except when a section points at one group of pieces (stairs, fire walls, zones).
+    const original = role !== "ghost" && (leaf || (revit ? !(highlighted && pointsAtGroup) : !highlighted && sourceMaterial?.name.startsWith("District ")));
+    const color = ink ?? (original ? sourceMaterial.color.getHex() : (zoneColors[zone] ?? palette[role][Number(highlighted)]));
+    const opacity = ink ? 1 : zone === "azotea" ? 0.34 : role === "ghost" ? (revit ? 0.035 : 0.13) : glass ? 0.38 : 1;
+    const key = `${type}:${color}:${opacity}:${district}:${revit}`;
     if (!styles.has(key)) {
       const transparent = opacity < 1;
       const props = { color, transparent, opacity, depthWrite: !transparent };
       const material = type === "mesh"
-        ? new THREE.MeshStandardMaterial({ ...props, side: THREE.DoubleSide, roughness: 0.95, forceSinglePass: transparent })
+        ? new THREE.MeshStandardMaterial({ ...props, side: THREE.DoubleSide, roughness: glass ? 0.2 : 0.95, flatShading: Boolean(revit), forceSinglePass: transparent })
         : type === "line" ? new THREE.LineBasicMaterial(props) : new THREE.PointsMaterial(props);
       if (district) haze(material);
       styles.set(key, material);
@@ -614,7 +619,7 @@ export async function start(sections) {
   const wind = [];
   // Two flows from the client's arrows, nearly north-south (N from slightly east, S from slightly west), converge on the centroid.
   // Each streamline is cut where it first meets the massing and fades out towards that point; dashes travel along it.
-  const windTarget=centroidAnchor ?? center, massing=renderables.filter(r=>r.object.isMesh && hasAny(r.names,["edificio","contexto"])).map(r=>r.object);
+  const windTarget=centroidAnchor ?? center, massing=renderables.filter(r=>r.object.isMesh && (r.names.has("contexto") || /^nivel_\d_(muro|ladrillo)$/.test(r.object.name))).map(r=>r.object);
   const windRay=new THREE.Raycaster(), windMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
     uniforms:{time:{value:0},color:{value:new THREE.Color(0x2b7fb8)}},
     vertexShader:`
@@ -664,7 +669,7 @@ export async function start(sections) {
   const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
   const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
   // The emblem, wings and planting plan share the surveyed plot axes, in metres.
-  const trace=new THREE.Group(), volumeGroup=new THREE.Group();trace.visible=volumeGroup.visible=false;scene.add(trace,volumeGroup);
+  const trace=new THREE.Group();trace.visible=false;scene.add(trace);
   let traceProgress=1, scrubProgress=0, updateScrub=()=>{};
   const logo=sections.find(s=>s.logo)?.logo, {footprint,wings}=sections.find(s=>s.footprint) ?? {};
   const gardenState=sections.find(s=>s.garden);
@@ -759,11 +764,6 @@ export async function start(sections) {
       grow(traceParts.garden,m==="garden"?(value-.4)/.6:1);
       queueDraw();
     };
-    // Final step: the footprint raised to the study massing's height as a light volume.
-    const height=bounds("edificio").getSize(new THREE.Vector3()).y || 14;
-    const volume=new THREE.Mesh(new THREE.ExtrudeGeometry(solidShapes(footprint),{depth:height,bevelEnabled:false}).rotateX(Math.PI/2),
-      new THREE.MeshStandardMaterial({color:0x2776bb,roughness:.85,transparent:true,opacity:.88}));
-    volume.position.y=siteBounds.max.y+height;volumeGroup.add(volume);
   }
   // S5: PRE-03 risk levels painted on the modeled context and plot. Each triangle takes the legend color that wins a vote of
   // the map pixels around its centre (mapRadius = image half-width in metres, north up = -Z); unclassified spots stay neutral.
@@ -1317,7 +1317,7 @@ export async function start(sections) {
     const showSite = !current.hide.includes("jardin");
     const parcelRisk=renderables.find(r=>r.names.has("terreno"))?.risk?.colors[riskIndex];
     const plotInk=parcelRisk ? new THREE.Color().fromBufferAttribute(parcelRisk,0) : showSite ? 0xe0e5ea : 0x9ac4e7;
-    const hideStudyBuilding = ["planted", "built", "free"].includes(mode()) || ["jardin", "portada"].includes(current.id);
+    pointsAtGroup = Boolean(selected?.some(name => groupNames.has(name)));
     if (current.profiles && !reliefPlan) reliefPlan = createReliefPlan();
     if (reliefPlan) reliefPlan.visible = showSite && Boolean(current.profiles);
     let treesShown=false;
@@ -1332,7 +1332,9 @@ export async function start(sections) {
       }
       // The original slab remains a reference for framing and map votes only.
       if (names.has("terreno")) { object.visible=false; continue; }
-      if (hideStudyBuilding && names.has("edificio") && !filter) object.visible = false;
+      if (names.has("edificio") && selected?.some(name => name.startsWith("prototipo_"))) object.visible = false;
+      // The furnished units share one spot, so each shows only in its own section. The roof plate closes the building and lifts off where levels are studied.
+      if (!highlighted && (names.has("prototipos") || (names.has("azotea") && selected?.length))) object.visible = false;
       const cut=cuts.find(c=>names.has(c.node));
       const contour=names.has("curvas_nivel");
       if (current.profiles) object.visible=names.has("estudio_relieve");
@@ -1379,7 +1381,7 @@ export async function start(sections) {
       m.depthWrite=!current.flora || chosen;
     }
     for(const [node,leaf] of floraTints)leaf.emissiveIntensity=current.flora && node===choice ? .35 : 0;
-    solar.visible=mode()==="sun";if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());volumeGroup.visible=mode()==="built";
+    solar.visible=mode()==="sun";if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());
     gl.shadowMap.enabled=key.castShadow=solar.visible;
     for(const {object,names,role} of renderables){
       if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;
@@ -1466,7 +1468,7 @@ export async function start(sections) {
     updateScrub();
 
     model.updateMatrixWorld(true);
-    const subject = section.focus && named.has(section.focus) ? bounds(section.focus) : null;
+    const subject = section.focus && renderables.some(({ names }) => names.has(section.focus)) ? bounds(section.focus) : null;
     const center = subject && !subject.isEmpty() ? subject.getCenter(new THREE.Vector3()) : new THREE.Vector3();
     const position = new THREE.Vector3(...section.camera).add(center);
     const target = new THREE.Vector3(...(section.target ?? section.lookAt ?? [0, 0, 0])).add(center);
@@ -1507,7 +1509,7 @@ export async function start(sections) {
 
   // Clicking a wall of the building opens the Blokey bubble. The face under the pointer decides: plates, roof and cores do not count.
   const shown = object => { for (let n = object; n; n = n.parent) if (!n.visible) return false; return true; };
-  const buildingParts = [...renderables.filter(r => r.object.isMesh && r.names.has("edificio")).map(r => r.object), ...volumeGroup.children];
+  const buildingParts = renderables.filter(r => r.object.isMesh && hasAny(r.names, ["edificio", "prototipos"])).map(r => r.object);
   const wallsClickable = () => !current?.profiles && !current?.flora && !infraGroup.visible && buildingParts.some(shown);
   function aimRay(event) {
     const rect = canvas.getBoundingClientRect();

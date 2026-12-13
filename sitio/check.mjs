@@ -8,7 +8,7 @@ const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
 const model=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)));
-const names=new Set(model.nodes.map(n=>n.name));
+const names=new Set(model.nodes.flatMap(n=>[n.name,...(n.extras?.tags??[])]));
 // The ground outside the plot keeps the rim height: it never climbs back to zero beyond the low east edge.
 {
  const rim=[[-75.8,-1.5,-49.4],[3.1,-3,-49.4],[67.2,-5,-49.4],[66.7,-5,28.1],[66.6,-4.2,55.2],[16.4,-1,55.2],[-51.7,0,55.2],[-51.6,0,26],[-51.4,-.9,1.2],[-55.5,-1,1.2],[-75.8,-1.2,1.2]];
@@ -352,8 +352,11 @@ assert.deepEqual(["title","subtitle"].map(k=>sections.find(s=>s.id==="seccion-i"
 assert.deepEqual(sections.find(s=>s.id==="usuario").images.map(i=>i.src),["laminas/page-31.jpg","laminas/page-32.jpg","laminas/page-33.jpg"]);
 for(const id of ["radio-influencia","perfil-estudiantil","oferta-analoga","anexo","mobiliario","vm-houses"])assert.ok(!sections.some(s=>s.id===id),id+" was removed");
 // Blokey opens from walls only: never from plates, roof or cores, nor from the top of a wall. Its courses must bond.
-for(const name of ["nivel_1","nivel_4","azotea","nucleo_escaleras","elevadores"]){assert.ok(names.has(name));assert.ok(!isWall(name,0),name+" is not a wall");}
-assert.ok(isWall("prototipo_1",0)&&isWall("muros_RF60",0)&&isWall("",0)&&!isWall("prototipo_1",1)&&!isWall("",-1));
+for(const name of ["azotea","nivel_1_losa","nivel_1_elevadores_muro","nivel_4_vidrio"])assert.ok(names.has(name)&&!isWall(name,0),name+" is not a wall");
+for(const name of ["prototipo_3_muro","nivel_2_muro","nivel_4_ladrillo"])assert.ok(names.has(name)&&isWall(name,0)&&!isWall(name,1),name+" is a wall");
+// The building and its eight dwelling prototypes each bring geometry.
+const revit=model.nodes.filter(n=>/^(edificio|prototipo_\d)$/.test(n.name));
+assert.equal(revit.length,9);assert.ok(revit.every(n=>n.children?.length));
 assert.deepEqual(courses[0],[0,0]);
 for(const [x,y] of courses)if(y)assert.equal(courses.filter(([u,v])=>v===y-block.height&&Math.abs(u-x)===block.length/2).length,2,"each block sits across two below");
 console.log(`Verified ${sections.length} states, five sections, camera targets, GLB references and sheet assets.`);

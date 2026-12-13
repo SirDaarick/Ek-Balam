@@ -1033,8 +1033,7 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [
       "terreno",
@@ -1042,7 +1041,8 @@
     ],
     "isolate": [
       "terreno",
-      "poligono"
+      "poligono",
+      "edificio"
     ],
     "focus": "reticula",
     "section": "I",
@@ -2045,9 +2045,9 @@
     "text": "Debe contar con al menos una ruta accesible desde la vía pública hacia los accesos principales, áreas comunes y elevadores.",
     "side": "left",
     "camera": [
-      52,
-      38,
-      69
+      40,
+      92,
+      84
     ],
     "target": [
       0,
@@ -3293,9 +3293,9 @@
     "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
     "side": "left",
     "camera": [
-      22,
-      17,
-      26
+      10,
+      18,
+      13
     ],
     "target": [
       0,
@@ -3425,9 +3425,9 @@
     "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
     "side": "right",
     "camera": [
-      -22,
-      17,
-      26
+      -13,
+      25,
+      17
     ],
     "target": [
       0,
@@ -3557,9 +3557,9 @@
     "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
     "side": "left",
     "camera": [
-      22,
-      17,
-      26
+      13,
+      25,
+      17
     ],
     "target": [
       0,
@@ -3689,9 +3689,9 @@
     "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
     "side": "right",
     "camera": [
-      -22,
-      17,
-      26
+      -10,
+      18,
+      13
     ],
     "target": [
       0,
@@ -3789,9 +3789,9 @@
     "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
     "side": "left",
     "camera": [
-      22,
-      17,
-      26
+      10,
+      18,
+      13
     ],
     "target": [
       0,
@@ -3897,9 +3897,9 @@
     "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
     "side": "right",
     "camera": [
-      -22,
-      17,
-      26
+      -8,
+      14,
+      10
     ],
     "target": [
       0,
@@ -3981,9 +3981,9 @@
     "text": "Planta arquitectónica · Corte A-A′",
     "side": "left",
     "camera": [
-      22,
-      17,
-      26
+      8,
+      14,
+      10
     ],
     "target": [
       0,
@@ -4060,9 +4060,9 @@
     "text": "Planta arquitectónica · Corte A-A′",
     "side": "right",
     "camera": [
-      -22,
-      17,
-      26
+      -8,
+      14,
+      10
     ],
     "target": [
       0,
@@ -4420,7 +4420,11 @@
         "src": "habitaciones/vivienda-tipo-a.webp",
         "alt": "Departamento tipo A · Sección B-B´ (PRE-26)",
         "node": "zona_vivienda_A",
-        "camera": [105, 110, 140],
+        "camera": [
+          105,
+          110,
+          140
+        ],
         "target": [0, 0, 0]
       },
       {
@@ -4428,7 +4432,11 @@
         "src": "habitaciones/vivienda-tipo-b.webp",
         "alt": "Departamento tipo B · Sección B-B´ (PRE-27)",
         "node": "zona_vivienda_B",
-        "camera": [105, 110, 140],
+        "camera": [
+          105,
+          110,
+          140
+        ],
         "target": [0, 0, 0]
       },
       {
@@ -4436,7 +4444,11 @@
         "src": "habitaciones/vivienda-tipo-c.webp",
         "alt": "Departamento tipo C · Sección B-B´ (PRE-28)",
         "node": "zona_vivienda_C",
-        "camera": [105, 110, 140],
+        "camera": [
+          105,
+          110,
+          140
+        ],
         "target": [0, 0, 0]
       },
       {
@@ -4444,7 +4456,11 @@
         "src": "habitaciones/cubiculos-azotea.webp",
         "alt": "Cubículos en azotea · Conceptualización (PRE-12-A)",
         "node": "azotea",
-        "camera": [150, 150, 190],
+        "camera": [
+          150,
+          150,
+          190
+        ],
         "target": [0, 0, 0]
       }
     ],
