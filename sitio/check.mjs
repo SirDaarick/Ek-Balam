@@ -81,7 +81,9 @@ for(const [index,s] of sections.entries()){
  for(const layer of ["jardin","estacionamiento"])assert.equal(s.hide.includes(layer),study,s.id+": "+layer);
  assert.ok(!s.hide.includes("estudio_relieve"),s.id+": terrain");
  assert.equal(Boolean(s.profiles),s.id==="poligonal",s.id+": contour study");
- if(study)assert.ok(s.hide.includes("edificio"),s.id+": building hidden during site analysis");
+ // Once the concept story raises the building, no later section takes it away.
+ assert.equal(s.hide.includes("edificio"),index>1 && index<=gardenStep,s.id+": building");
+ if(index>gardenStep)assert.ok(!s.hide.some(n=>/^(nivel_|azotea|nucleo|elevadores|muros_)/.test(n)),s.id+": whole building");
 }
 const relief=model.nodes.find(n=>n.name==="estudio_relieve");
 const surface=model.nodes.find(n=>n.name==="superficie_interpolada");
@@ -120,6 +122,8 @@ for(const s of sections.filter(s=>s.zones))for(const z of s.zones){
  assert.match(z.color,/^#[0-9a-f]{6}$/);assert.ok([undefined,"free","grass","plot"].includes(z.ground),z.label);
  for(const part of z.parts ?? [])assert.ok(names.has(part)&&!s.hide.includes(part),s.id+" zone needs a visible "+part);
 }
+// The lawn outlines run under the parking, so the garden color needs the lid over the pavement.
+assert.match(viewer,/groundShapes\(\[\.\.\.parking\.road,\.\.\.parking\.walk\]/);
 const zones=sections.find(s=>s.id==="absorcion").zones;
 assert.deepEqual(zones.map(z=>[z.label,z.color]),[["Permeable 30%","#8d949b"],["Jardín 70%","#5e9a4f"]]);
 for(const z of zones)for(const p of [z.pin])assert.ok(p[0]>=0&&p[0]<=143.1&&p[1]>=0&&p[1]<=104.7,z.label+" point outside the plot");

@@ -916,17 +916,23 @@ export async function start(sections) {
   // Regulation colors: each zone paints a piece of ground, model pieces (`parts`, in styleScene) or evacuation routes in plot metres.
   const zoneGroups=new Map(), zonePins=[];
   const plotGround={free:[[rim.map(p=>[p.x,p.z]),...footprint.map(ring=>ring.map(([a,b])=>[a+toParcel.x,b+toParcel.z]))]],grass:lawns,plot:[[rim.map(p=>[p.x,p.z])]]};
+  const groundShapes=(areas,height)=>new THREE.ShapeGeometry(areas.map(([outline,...holes])=>{
+    const ring=points=>points.map(([x,z])=>new THREE.Vector2(x,z)), shape=new THREE.Shape(ring(outline));
+    shape.holes=holes.map(hole=>new THREE.Path(ring(hole)));return shape;
+  })).rotateX(Math.PI/2).translate(0,height,0);
   for(const section of sections.filter(s=>s.zones)){
     const group=new THREE.Group();group.visible=false;relief.parent.add(group);zoneGroups.set(section.id,group);
     for(const [order,zone] of section.zones.entries()){
       if(zone.ground){
-        const shapes=plotGround[zone.ground].map(([outline,...holes])=>{
-          const ring=points=>points.map(([x,z])=>new THREE.Vector2(x,z)), shape=new THREE.Shape(ring(outline));
-          shape.holes=holes.map(hole=>new THREE.Path(ring(hole)));return shape;
-        });
-        const geometry=new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2).translate(0,zone.height ?? .21+.03*order,0);
+        const geometry=groundShapes(plotGround[zone.ground],zone.height ?? .21+.03*order);
         // A zone with a height is a level limit in the air, above street level; the others lie on the ground.
-        group.add(new THREE.Mesh(zone.height ? geometry : drape(geometry),new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,transparent:true,opacity:zone.height ? .42 : .72,depthWrite:false})));
+        const paint=new THREE.Mesh(zone.height ? geometry : drape(geometry),new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,transparent:true,opacity:zone.height ? .42 : .72,depthWrite:false}));
+        group.add(paint);
+        if(zone.ground==="grass"){
+          // The lawn outlines run on under the parking: an invisible lid over its pavement keeps the green off it.
+          const lid=new THREE.Mesh(drape(groundShapes([...parking.road,...parking.walk],.4)),new THREE.MeshBasicMaterial({colorWrite:false,transparent:true,side:THREE.DoubleSide}));
+          lid.renderOrder=1;paint.renderOrder=2;group.add(lid);
+        }
       }
       for(const route of zone.routes ?? []){
         const curve=new THREE.CatmullRomCurve3(route.map(([a,b])=>new THREE.Vector3(a+toParcel.x,0,b+toParcel.z)),false,"centripetal");
@@ -1159,7 +1165,7 @@ export async function start(sections) {
   const orbit = new THREE.Vector3();
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass .compass-rose");
   // Seconds each section takes to draw itself; the clock gives the camera a moment to arrive, and reduced motion shows it finished.
-  const sketchTime = () => current?.draws ? 3.6 : { trace: 3.6, planted: 5 }[mode()] ?? 0;
+  const sketchTime = () => current?.draws ? 1.4 : { trace: 1.4, planted: 2.5 }[mode()] ?? 0;
   const sketched = () => sketchTime() === 0 || reduced.matches || current.drawn ? 1 : THREE.MathUtils.clamp(sketch / sketchTime(), 0, 1);
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
@@ -1267,7 +1273,7 @@ export async function start(sections) {
     const passed = (time - lastTime) / 1000, dt = lastTime ? Math.min(passed, 0.05) : 0;
     lastTime = time;
     elapsed += dt;
-    if (!flight || elapsed > 1.2) sketch += dt;
+    if (!flight || elapsed > 0.4) sketch += dt;
     if(access.group.visible)access.update(time/1000,reduced.matches);
     if (flight) {
       // Slow screens still fly in real time; the first frame after a pause does not jump.
@@ -1473,7 +1479,8 @@ export async function start(sections) {
       if (!highlighted && (names.has("prototipos") || (names.has("azotea") && selected?.length))) object.visible = false;
       const cut=cuts.find(c=>names.has(c.node));
       const contour=names.has("curvas_nivel");
-      if (current.profiles) object.visible=names.has("estudio_relieve");
+      // The building stays over the relief as a ghost, so the contours read through it.
+      if (current.profiles) object.visible=names.has("estudio_relieve") || (names.has("edificio") && object.visible);
       if (cut || contour) object.visible=Boolean(current.profiles);
       if(current.layers?.some(l=>names.has(l.node)) && !names.has(choice))object.visible=false;
       // The model's trees only tell where trees show; the code-built ones stand in for them.

@@ -1135,8 +1135,7 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [],
     "isolate": [
@@ -1327,8 +1326,7 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [
       "contexto",
@@ -1433,11 +1431,11 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [],
     "isolate": [
+      "edificio",
       "calles",
       "poligono",
       "terreno"
@@ -1528,8 +1526,7 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [
       "contexto",
@@ -1591,11 +1588,11 @@
       "sol",
       "vientos",
       "ruta_accesible",
-      "edificio",
       "arboles"
     ],
     "show": [],
     "isolate": [
+      "edificio",
       "terreno",
       "poligono",
       "calles"
@@ -1691,11 +1688,11 @@
     "water": [[197.5, -135], [207.5, -135], [203.4, 108], [193.4, 108]],
     "carouselLabel": "Fauna del entorno",
     "carousel": [
-      {"label": "Ajolote de Xochimilco", "src": "fauna/ajolote.webp", "alt": "Ajolote de Xochimilco (Ambystoma mexicanum) · Foto: Kristof Magnusson, CC BY-SA 4.0, Wikimedia Commons", "node": "fauna-ajolote", "habitat": [200.7, -30], "isolate": ["terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
-      {"label": "Rana de Moctezuma", "src": "fauna/rana.webp", "alt": "Rana de Moctezuma (Rana montezumae) · Foto: Luis Correa, CC BY 4.0, Wikimedia Commons", "node": "fauna-rana", "habitat": [200.1, -2], "isolate": ["terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
-      {"label": "Acocil de Moctezuma", "src": "fauna/acocil.webp", "alt": "Acocil de Moctezuma (Cambarellus montezumae) · Ilustración: Walter Faxon, dominio público, Wikimedia Commons", "node": "fauna-acocil", "habitat": [199.8, 27], "isolate": ["terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
-      {"label": "Pato mexicano", "src": "fauna/pato.webp", "alt": "Pato mexicano (Anas diazi) · Foto: Ron Knight, CC BY 2.0, Wikimedia Commons", "node": "fauna-pato", "habitat": [199.3, 55], "isolate": ["terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
-      {"label": "Garza blanca", "src": "fauna/garza.webp", "alt": "Garza blanca (Ardea alba) · Foto: Rhododendrites, CC BY-SA 4.0, Wikimedia Commons", "node": "fauna-garza", "habitat": [198.8, 84], "isolate": ["terreno", "poligono", "calles"], "camera": [20, 16, 18], "target": [-3, 1, 0]}
+      {"label": "Ajolote de Xochimilco", "src": "fauna/ajolote.webp", "alt": "Ajolote de Xochimilco (Ambystoma mexicanum) · Foto: Kristof Magnusson, CC BY-SA 4.0, Wikimedia Commons", "node": "fauna-ajolote", "habitat": [200.7, -30], "isolate": ["edificio", "terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
+      {"label": "Rana de Moctezuma", "src": "fauna/rana.webp", "alt": "Rana de Moctezuma (Rana montezumae) · Foto: Luis Correa, CC BY 4.0, Wikimedia Commons", "node": "fauna-rana", "habitat": [200.1, -2], "isolate": ["edificio", "terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
+      {"label": "Acocil de Moctezuma", "src": "fauna/acocil.webp", "alt": "Acocil de Moctezuma (Cambarellus montezumae) · Ilustración: Walter Faxon, dominio público, Wikimedia Commons", "node": "fauna-acocil", "habitat": [199.8, 27], "isolate": ["edificio", "terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
+      {"label": "Pato mexicano", "src": "fauna/pato.webp", "alt": "Pato mexicano (Anas diazi) · Foto: Ron Knight, CC BY 2.0, Wikimedia Commons", "node": "fauna-pato", "habitat": [199.3, 55], "isolate": ["edificio", "terreno", "poligono", "calles"], "camera": [17, 13, 15], "target": [-3, 0, 0]},
+      {"label": "Garza blanca", "src": "fauna/garza.webp", "alt": "Garza blanca (Ardea alba) · Foto: Rhododendrites, CC BY-SA 4.0, Wikimedia Commons", "node": "fauna-garza", "habitat": [198.8, 84], "isolate": ["edificio", "terreno", "poligono", "calles"], "camera": [20, 16, 18], "target": [-3, 1, 0]}
     ],
     "table": {
       "headers": [
@@ -1855,7 +1852,7 @@
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "ÁREA LIBRE DE CONSTRUCCIÓN Y RECARGA DE AGUAS PLUVIALES AL SUBSUELO",
     "ref": "PRE-07",
-    "text": ["30% del área libre requerida con materiales permeables. 70% deberá mantenerse como área ajardinada.","El 70% de 6,812.51 m² de área libre son 4,768.76 m². La maqueta tiene ≈ 5,000 m² de jardín."],
+    "text": ["30% del área libre requerida con materiales permeables. 70% deberá mantenerse como área ajardinada.","El 70% de 6,812.51 m² de área libre son 4,768.76 m²."],
     "side": "right",
     "camera": [
       20,
@@ -1875,11 +1872,11 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [],
     "isolate": [
+      "edificio",
       "terreno",
       "poligono"
     ],
@@ -2369,8 +2366,7 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [
       "contexto",
@@ -2672,8 +2668,7 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [
       "contexto",
@@ -4263,18 +4258,11 @@
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "nivel_2",
-      "nivel_3",
-      "nivel_4",
-      "azotea",
-      "nucleo_escaleras",
-      "elevadores",
-      "muros_RF60",
-      "muros_RF120"
+      "ruta_accesible"
     ],
     "show": [],
     "isolate": [
+      "edificio",
       "jardin",
       "nivel_1",
       "arboles"
