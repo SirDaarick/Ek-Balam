@@ -9,12 +9,12 @@ const metal=0xc8b99e, frame=0x405958, wood=0xb17a4c, recess=0x26323a, stone=0xe7
 const tau=2*Math.PI;
 
 // Reuse a small library of curved profiles rather than one mesh per picket.
-function curvedBar(bend) {
+function curvedBar(bend,segments=12,sides=6) {
   const points=Array.from({length:13},(_,i)=>{
     const t=i/12;
     return new THREE.Vector3(0,1.65*t,bend*Math.sin(t*tau));
   });
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),12,.026,6,false);
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),segments,.026,sides,false);
 }
 
 export function makeAccess(height, project) {
@@ -22,6 +22,8 @@ export function makeAccess(height, project) {
   group.name="parking_access";
   const cube=new THREE.BoxGeometry(), leaf=new THREE.IcosahedronGeometry(1,0);
   const profiles=Array.from({length:9},(_,i)=>curvedBar((i-4)*.01));
+  // From afar a picket is thinner than two pixels, so a quarter of its triangles draws the same line.
+  const farProfiles=new Map(profiles.map((shape,i)=>[shape,curvedBar((i-4)*.01,6,3)])), pickets=[];
   const finish=new THREE.MeshStandardMaterial({roughness:.76});
   const transform=new THREE.Object3D();
   const batches=new Map();
@@ -41,6 +43,7 @@ export function makeAccess(height, project) {
         mesh.setColorAt(i,new THREE.Color(color));
       });
       parent.add(mesh);
+      if(farProfiles.has(shape))pickets.push({mesh,near:shape,far:farProfiles.get(shape)});
     }
     batches.clear();
   }
@@ -246,6 +249,8 @@ export function makeAccess(height, project) {
   }
   return {
     group,
+    doors: sliders.map(s=>s.door),
+    detail(close){for(const {mesh,near,far} of pickets)mesh.geometry=close ? near : far;},
     blocksDriveway: p=>clearances.some(({min,max})=>p.x>min.x && p.x<max.x && p.z>min.z && p.z<max.z),
     update(seconds,reduced){
       for(const {door,dir,distance,rise} of sliders){

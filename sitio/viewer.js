@@ -221,7 +221,7 @@ export async function start(sections) {
   const isolate = document.querySelector("#isolate");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Keep centimetre-scale paving and markings distinct even in the aerial views.
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: "high-performance" });
   const fullRatio = Math.min(devicePixelRatio, 1.6);
   let pixelRatio = fullRatio, frameTime = 16;
   gl.setPixelRatio(pixelRatio);
@@ -1158,7 +1158,7 @@ export async function start(sections) {
   controls.minDistance = camera.near * 6;
   controls.maxDistance = camera.far * 0.6;
 
-  let current, motion, flight, planned, viewport, pending = 0, ambient = 0, lastTime = 0, elapsed = 0, sketch = 0, spin = 0, inFlight = false;
+  let current, motion, flight, planned, viewport, pending = 0, ambient = 0, lastTime = 0, elapsed = 0, gateTime = 0, sketch = 0, spin = 0, inFlight = false, slow = false;
   // Screen area left free by the rail, panel, masthead and footer (set in setFrame); photo pins stay inside it.
   let stage = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
   const up = new THREE.Vector3(0, 1, 0);
@@ -1169,8 +1169,30 @@ export async function start(sections) {
   const sketched = () => sketchTime() === 0 || reduced.matches || current.drawn ? 1 : THREE.MathUtils.clamp(sketch / sketchTime(), 0, 1);
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
+  // Gates and animals move smoothly up close, at a few frames per second from afar, and rest while none is in view.
+  scene.updateMatrixWorld(true);
+  const ambientParts = [...access.doors.map(object => ({ object, group: access.group })), ...fauna.map(({ animal }) => ({ object: animal, group: faunaGroup }))].map(part => {
+    const ball = new THREE.Box3().setFromObject(part.object).getBoundingSphere(new THREE.Sphere());
+    return { ...part, centre: part.object.worldToLocal(ball.center), radius: ball.radius };
+  });
+  const view = new THREE.Frustum(), viewMatrix = new THREE.Matrix4(), reach = new THREE.Sphere();
+  const fenceBox = new THREE.Box3().setFromObject(access.group.getObjectByName("garden_fence"));
+  // Share of the screen height that one metre takes at a distance.
+  const metre = distance => camera.projectionMatrix.elements[5] / 2 / distance;
+  function ambientInView(size) {
+    view.setFromProjectionMatrix(viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    return ambientParts.some(({ object, group, centre, radius }) => {
+      if (!group.visible) return false;
+      reach.center.copy(centre).applyMatrix4(object.matrixWorld);
+      if (radius * metre(reach.center.distanceTo(camera.position)) < size) return false;
+      // The 4 m margin covers how far they travel, so they can come back into view.
+      reach.radius = radius + 4;
+      return view.intersectsSphere(reach);
+    });
+  }
   // The model rests behind the Blokey bubble, which needs the GPU for itself.
-  const moving = () => !reduced.matches && !document.querySelector(".blokey[open]") && (access.group.visible || (mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || sketched() < 1 || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
+  const resting = () => reduced.matches || Boolean(document.querySelector(".blokey[open]"));
+  const moving = () => !resting() && ((mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || sketched() < 1 || (infraGroup.visible && Boolean(emphasized)) || urbanGroup.visible || ambientInView(0.02));
   controls.addEventListener("change", queueDraw);
   document.addEventListener("close", queueDraw, true);
   controls.addEventListener("start", () => { manualView = true; });
@@ -1236,9 +1258,9 @@ export async function start(sections) {
   function queueDraw() {
     if (!pending) pending = requestAnimationFrame(draw);
   }
-  // Gates, buses and animals are background motion: half the frames are enough while nobody moves the camera.
-  function queueAmbient() {
-    ambient ||= setTimeout(() => { ambient = 0;queueDraw(); }, 24);
+  // Background motion waits between frames: briefly where flights had to give up sharpness, longer where it is far away.
+  function queueAmbient(wait) {
+    ambient ||= setTimeout(() => { ambient = 0;queueDraw(); }, wait);
   }
   // Weak graphics cards trade sharpness for a smooth flight.
   function keepPace(dt) {
@@ -1268,13 +1290,13 @@ export async function start(sections) {
   function draw(time) {
     pending = 0;
     if (!viewport) return;
-    // 60 to 80 frames per second are plenty: faster screens would only heat the machine.
-    if (time - lastTime < 12) { queueDraw();return; }
-    const passed = (time - lastTime) / 1000, dt = lastTime ? Math.min(passed, 0.05) : 0;
+    // About 60 frames per second are plenty: faster screens would only heat the machine. Just under the 13.3 ms of a 75 Hz screen.
+    if (time - lastTime < 12.9) { queueDraw();return; }
+    const passed = (time - lastTime) / 1000, dt = lastTime ? Math.min(passed, 0.1) : 0;
     lastTime = time;
     elapsed += dt;
     if (!flight || elapsed > 0.4) sketch += dt;
-    if(access.group.visible)access.update(time/1000,reduced.matches);
+    if(access.group.visible)access.update(gateTime += dt,reduced.matches);
     if (flight) {
       // Slow screens still fly in real time; the first frame after a pause does not jump.
       const landed = !stepFlight(flight, inFlight ? Math.min(passed, 0.1) : 0.016);
@@ -1392,6 +1414,8 @@ export async function start(sections) {
     const bearing = Math.round(Math.atan2(heading.x, -heading.z) * 1800 / Math.PI) / 10;
     compass.setAttribute("transform", `rotate(${-bearing})`);
     compass.style.setProperty("--upright", `${bearing}deg`);
+    // 3% of the screen height per metre: a picket is then about two pixels wide.
+    if (access.group.visible) access.detail(metre(fenceBox.distanceToPoint(camera.position)) > 0.03);
     gl.render(scene, camera);
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
@@ -1409,7 +1433,8 @@ export async function start(sections) {
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
     inFlight = Boolean(flight);
     if (flight || sketched() < 1 || (mode() === "orbit" && moving())) queueDraw();
-    else if (moving()) queueAmbient();
+    else if (moving()) slow ? queueAmbient(24) : queueDraw();
+    else if (!resting() && ambientInView(0)) queueAmbient(60);
   }
 
   // Lens shift and zoom that keep the planned view clear of the panels.
@@ -1546,8 +1571,9 @@ export async function start(sections) {
 
   function enableControls() {
     flight = null;spin = 0;
-    // A still scene can afford the sharpness that a slow flight gave up.
-    if (pixelRatio < fullRatio && !moving()) { pixelRatio = fullRatio;gl.setPixelRatio(pixelRatio); }
+    // Once landed, the scene can afford the sharpness that a slow flight gave up; only the turning cover keeps it low.
+    slow = pixelRatio < fullRatio;
+    if (slow && !(mode() === "orbit" && moving())) { pixelRatio = fullRatio;gl.setPixelRatio(pixelRatio); }
     controls.target.copy(aim);
     controls.enableDamping = mode() === "free" && !reduced.matches;
     controls.enabled = true;
@@ -1765,6 +1791,11 @@ export async function start(sections) {
   reduced.addEventListener("change", () => {
     if (current) apply(current, true);
   });
+  // The sun and relief studies use shaders and textures of their own: prepare them while loading, or the first visit freezes.
+  const studies = sections.filter(section => section.effect === "sun" || section.profiles);
+  for (const section of studies) { apply(section, true);await gl.compileAsync(scene, camera); }
+  // One small render each also covers what compileAsync skips: shadow passes and texture uploads.
+  for (const section of studies) { apply(section, true);gl.render(scene, camera); }
   apply(sections.find(section => section.id === document.documentElement.dataset.section) ?? sections[0], true);
   viewTools.hidden = false;
   resize();
