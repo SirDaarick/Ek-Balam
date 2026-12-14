@@ -165,6 +165,7 @@ for(const f of flora.flora){
 assert.deepEqual(flora.carousel.map(c=>[c.label,c.node]),[["Ajolote de Xochimilco","fauna-ajolote"],["Rana de Moctezuma","fauna-rana"],["Acocil de Moctezuma","fauna-acocil"],["Pato mexicano","fauna-pato"],["Garza blanca","fauna-garza"]]);
 assert.deepEqual(flora.carousel.map(c=>c.label),flora.table.rows.map(r=>r[0]),"carousel follows the fauna table");
 for(const c of flora.carousel)assert.ok(c.habitat.length===2&&c.habitat.every(Number.isFinite),c.label+" habitat");
+assert.match(viewer,/setFromObject\(named\.get\(name\)\)/,"the camera must find the animals, which are built outside the model");
 assert.ok(flora.water.length>=3&&flora.water.flat().every(Number.isFinite));
 // S7/S9 placement against the registered CAD streets (same linework as the GLB "calles"), in plot metres.
 // The street outlines are rasterized at 0.25 m; the roadway is the open area flooded from the street north of the plot,
@@ -231,13 +232,14 @@ for(const [a,b] of [[33.5,-50],[60.5,-50],[-29.5,60],[60,106],[60,127]])
  assert.ok(paved(street.path,a+parcel[0][0],b+parcel[0][1])&&!roadway(a,b),"walkway at "+[a,b]);
 const sidewalk=([a,b],max)=>!streets.road(a,b)&&!streets.inPlot(a,b)&&streets.toRoad(a,b)<=max;
 for(const l of infra.layers.slice(1))for(const [a,b,h] of l.points){
- const where=l.label+" ["+a+", "+b+"]", ahead=[a+2*Math.cos(h*Math.PI/180),b+2*Math.sin(h*Math.PI/180)];
- // Drains sit on the roadway against the curb; the rest stand on the sidewalk facing the roadway.
- if(l.node==="alcantarillado")assert.ok(streets.road(a,b)&&streets.toCurb(a,b)<=3,where+" must be on the roadway at the curb");
- else assert.ok(sidewalk([a,b],l.node.startsWith("toma")?2.5:1.5)&&streets.road(...ahead),where+" must be on the sidewalk facing the roadway");
+ // All against the drawn pavement (not the older CAD linework), at the spot where the viewer puts each piece.
+ const where=l.label+" ["+a+", "+b+"]", into=d=>[a+d*Math.cos(h*Math.PI/180),b+d*Math.sin(h*Math.PI/180)];
+ // Drains sit on the roadway against the curb (viewer.js pulls them 1.265 m back); the rest stand on the sidewalk facing the roadway.
+ if(l.node==="alcantarillado")assert.ok(roadway(...into(-1.265))&&!roadway(...into(-3)),where+" must be on the roadway at the curb");
+ else assert.ok(!streets.inPlot(a,b)&&roadway(...into(2.5)),where+" must be on the sidewalk facing the roadway");
  // Client round 2: traffic direction is painted on the roadway, one arrow per lane (same offsets as viewer.js).
- for(const into of {"doble-sentido":[3,6],"un-sentido":[4.5]}[l.node] ?? [])
-  assert.ok(streets.road(a+into*Math.cos(h*Math.PI/180),b+into*Math.sin(h*Math.PI/180)),where+" floor arrow "+into+" m in must be on the roadway");
+ for(const d of {"doble-sentido":[3,6],"un-sentido":[4.5]}[l.node] ?? [])
+  assert.ok(roadway(...into(d)),where+" floor arrow "+d+" m in must be on the roadway");
 }
 // Client round 2: bus paths (buses only, no drawn routes) run on the roadway, sampled every 2 m.
 assert.ok(urban.routes.length>=1&&urban.routes.every(r=>!r.label&&r.buses>=1&&r.path.length>=2),"transport routes");

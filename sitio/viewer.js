@@ -260,8 +260,11 @@ export async function start(sections) {
     renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry, zone: zoneNames.find(name => names.has(name)) });
   });
 
-  const bounds = name => renderables.reduce((box, { object, names }) =>
-    !name || names.has(name) ? box.expandByObject(object) : box, new THREE.Box3());
+  const bounds = name => {
+    const box = renderables.reduce((box, { object, names }) => !name || names.has(name) ? box.expandByObject(object) : box, new THREE.Box3());
+    // Groups built in this file (the fauna) are not model pieces: they are only in `named`.
+    return box.isEmpty() && named.has(name) ? box.setFromObject(named.get(name)) : box;
+  };
   const siteBounds = bounds("terreno");
   const modelSize = bounds().getSize(new THREE.Vector3()).length();
   const floorGap = bounds("edificio").getSize(new THREE.Vector3()).y * 0.58;
@@ -978,7 +981,7 @@ export async function start(sections) {
     if(floraSection.water){
       const shape=new THREE.Shape(floraSection.water.map(p=>{const v=at(p);return new THREE.Vector2(v.x,v.z);}));
       const sheet=lift=>drape(new THREE.ShapeGeometry(shape).rotateX(Math.PI/2).applyMatrix4(toLocal).translate(0,lift,0),districtFacets).applyMatrix4(relief.parent.matrixWorld);
-      const water=new THREE.Mesh(sheet(.12+greenTop),haze(new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide})));
+      const water=new THREE.Mesh(sheet(.12+greenTop),haze(new THREE.MeshStandardMaterial({color:0x5d9cc4,roughness:.3,transparent:true,opacity:.55,depthWrite:false,side:THREE.DoubleSide})));
       water.renderOrder=1;faunaGroup.add(water);
       canalLid=new THREE.Mesh(sheet(.05+greenTop),new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}));
       // A darker bed under the surface, so submerged animals (ajolote, acocil) read through the water.
@@ -1468,7 +1471,7 @@ export async function start(sections) {
     updateScrub();
 
     model.updateMatrixWorld(true);
-    const subject = section.focus && renderables.some(({ names }) => names.has(section.focus)) ? bounds(section.focus) : null;
+    const subject = section.focus ? bounds(section.focus) : null;
     const center = subject && !subject.isEmpty() ? subject.getCenter(new THREE.Vector3()) : new THREE.Vector3();
     const position = new THREE.Vector3(...section.camera).add(center);
     const target = new THREE.Vector3(...(section.target ?? section.lookAt ?? [0, 0, 0])).add(center);
