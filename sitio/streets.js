@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { street, parking, ramps, lanes } from "./pavement.js";
+import { street, parking, ramps, lanes, grass } from "./pavement.js";
 
 // Heights above the draped ground, in metres.
-export const roadTop = .05, walkTop = .19, greenTop = .12;
-const asphalt = 0x3b4045, concrete = 0xa9afb4, yellow = 0xf3b81a, rampBlue = 0x427aa8, white = 0xf6f2dd;
+export const roadTop = .05, walkTop = .19, greenTop = .12, grassTop = .03;
+const asphalt = 0x3b4045, concrete = 0xa9afb4, yellow = 0xf3b81a, rampBlue = 0x427aa8, white = 0xf6f2dd, lawn = 0x6fa653;
 // Walkways between the houses are level with the sidewalks and have no painted curb: no cars use them.
 const layers = ({ road, walk, curb, green = [], path = [] }) => [[green, 0x86ad66, greenTop], [path, 0xbfc3c5, walkTop], [road, asphalt, roadTop], [walk, concrete, walkTop], [curb, yellow, walkTop]];
-// Flat outlines of the parking surfaces, for the plan drawn over the contour study.
-export const parkingPlan = layers(parking).flatMap(([areas, color, height]) => areas.map(rings => ({ rings: rings.map(ring => ring.map(([x, z]) => ({ x, z }))), color, height })));
+// Flat outlines of the parking surfaces and the grass, for the plan drawn over the contour study.
+export const groundPlan = [[grass, lawn, grassTop], ...layers(parking)].flatMap(([areas, color, height]) => areas.map(rings => ({ rings: rings.map(ring => ring.map(([x, z]) => ({ x, z }))), color, height })));
 
 const inRing = (ring, x, z) => ring.reduce((inside, [ax, az], i) => {
   const [bx, bz] = ring.at(i - 1);
@@ -51,6 +51,11 @@ export function makeStreets(project, material) {
   }
   group.add(paved(project, dashes, white, material));
   return group;
+}
+export function makeGrass(project) {
+  const mesh = paved(project, slabs(grass, grassTop), lawn, m => m);
+  mesh.name = "garden_grass";
+  return mesh;
 }
 export function makeParking(project) {
   const group = build("parking_pavement", parking, project, m => m);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile,stat} from "node:fs/promises";
 import {extendRim} from "./ground.js";
-import {street,parking,ramps} from "./pavement.js";
+import {street,parking,ramps,grass} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
 import {applyPose,flyTo,poseOf,stepFlight} from "./camera.js";
 const here=file=>new URL(file,import.meta.url);
@@ -76,7 +76,8 @@ const contours=model.nodes.find(n=>n.name==="curvas_nivel");
 const gardenStep=sections.findIndex(s=>s.id==="jardin-final");
 assert.ok(gardenStep>0);
 for(const [index,s] of sections.entries()){
- const study=index>0 && index<gardenStep;
+ // Client round 3: the building and its site stay through both titles and leave when the location is explained.
+ const study=index>1 && index<gardenStep;
  for(const layer of ["jardin","estacionamiento"])assert.equal(s.hide.includes(layer),study,s.id+": "+layer);
  assert.ok(!s.hide.includes("estudio_relieve"),s.id+": terrain");
  assert.equal(Boolean(s.profiles),s.id==="poligonal",s.id+": contour study");
@@ -129,7 +130,9 @@ for(const l of infra.layers.slice(1)){
 const concept=sections.find(s=>s.id==="concepto");
 assert.match(concept.logo,/^(M[\d. ]+Z)+$/);
 assert.deepEqual(concept.concept.map(b=>[b.title,b.items.length]),[["Diseño",1],["Funcionalidad",4],["Simbolismo",4]]);
-assert.equal(sections.filter(s=>s.effect==="trace").map(s=>s.id).join(),"trazo");
+// Client round 3: the logo draws itself on the ground in the concept, stays drawn in "trazo" and only changes in the next step.
+assert.deepEqual(sections.filter(s=>s.effect==="trace").map(s=>[s.id,Boolean(s.drawn)]),[["concepto",false],["trazo",true]]);
+assert.deepEqual(sections.filter(s=>s.draws).map(s=>[s.id,s.draws]),[["reticula",["reticula"]],["centroide",["trazos_reguladores","reticula"]]]);
 // S8: PRE-05 photos as 3D bubbles in plot metres, only in "imagen-urbana", with UAM Xochimilco as the HITOS landmark.
 assert.deepEqual(sections.filter(s=>s.photos).map(s=>s.id),["imagen-urbana"]);
 const urban=sections.find(s=>s.id==="imagen-urbana");
@@ -213,6 +216,10 @@ assert.equal(ramps.filter(r=>r.some(p=>p[2]===.05)&&r.some(p=>p[2]===.19)).lengt
 const roadway=(a,b)=>paved(street.road,a+parcel[0][0],b+parcel[0][1]), walkway=(a,b)=>[street.walk,street.curb].some(areas=>paved(areas,a+parcel[0][0],b+parcel[0][1]));
 for(const l of infra.layers.slice(1))for(const [a,b] of l.points)
  assert.ok(l.node==="alcantarillado"?roadway(a,b)&&!walkway(a,b):walkway(a,b)&&!roadway(a,b),l.label+" ["+a+", "+b+"] must match the drawn pavement");
+// Client round 3: grass out to the plot boundary and between the circles; paths, the court and the buildings are not grass.
+const lawn=(a,b)=>paved(grass,a+parcel[0][0],b+parcel[0][1]);
+for(const [a,b] of [[100,2],[135,45],[60,102],[28,100],[81,20],[79,60],[78,87],[128,100]])assert.ok(lawn(a,b),"grass at "+[a,b]);
+for(const [a,b] of [[62,52],[97,52],[79.4,52.4],[80,2.3],[10,20]])assert.ok(!lawn(a,b),"path or paving at "+[a,b]);
 const planted=(a,b)=>paved(street.green,a+parcel[0][0],b+parcel[0][1]);
 // The canal stays inside the green area and clear of its trees.
 assert.ok(flora.water.every(([a,b])=>planted(a,b)),"canal inside the green area");

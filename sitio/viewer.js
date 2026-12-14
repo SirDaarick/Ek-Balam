@@ -2,7 +2,8 @@ import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
 import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
 import { extendRim } from "./ground.js";
-import { greenTop, makeStreets, parkingPlan, streetLift } from "./streets.js";
+import { greenTop, groundPlan, makeGrass, makeStreets, streetLift } from "./streets.js";
+import { parking } from "./pavement.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -282,6 +283,8 @@ export async function start(sections) {
   const exteriorParts = ["jardin", "estacionamiento"];
   // streets.js redraws these from sheet ARQ-1, telling roadway and sidewalk apart.
   const repaved = new Set(["Asphalt","Bay","Cycle","Reserve","Stone"].map(part => "estacionamiento_"+part));
+  // The grass from the client's garden plan takes the place of these, which left most of the plot bare.
+  for (const part of ["Planting","Meadow","Edging","Path","PathBorder","Inlay"]) repaved.add("jardin_"+part);
   // All site layers use the same local XZ coordinates. Split spanning faces at
   // the survey triangles before applying height: lifting just the endpoints
   // would leave the long grid lines and parking aisles bridging the slopes.
@@ -336,9 +339,25 @@ export async function start(sections) {
     return result;
   }
   const siteMarks=["poligono","reticula","trazos_reguladores","centroide","ruta_accesible"];
+  // Line sets that a section can draw stroke by stroke: one ribbon (two triangles) after another, each from end to end.
+  const sketchMarks=["reticula","trazos_reguladores"];
+  function drapeStrokes(geometry) {
+    const corners=[], out=[];
+    triangles(geometry,(...face)=>corners.push(...face));
+    for (let i=0;i<corners.length;i+=6) {
+      const ribbon=corners.slice(i,i+6);
+      const along=ribbon.slice(0,3).map((p,k)=>ribbon[(k+1)%3].clone().sub(p)).sort((p,q)=>q.lengthSq()-p.lengthSq())[0];
+      const p=drape(new THREE.BufferGeometry().setFromPoints(ribbon)).attributes.position.array, faces=[];
+      for (let k=0;k<p.length;k+=9) faces.push([(p[k]+p[k+3]+p[k+6])*along.x+(p[k+2]+p[k+5]+p[k+8])*along.z,p.subarray(k,k+9)]);
+      for (const [,face] of faces.sort((a,b)=>a[0]-b[0])) out.push(...face);
+    }
+    const result=new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(out,3));
+    result.computeVertexNormals();
+    return result;
+  }
   for (const part of renderables) {
     if (hasAny(part.names,siteMarks) || hasAny(part.names,exteriorParts)) {
-      part.draped=drape(part.sourceGeometry);
+      part.draped=(hasAny(part.names,sketchMarks) ? drapeStrokes : drape)(part.sourceGeometry);
       part.object.geometry=part.draped;
       // Keep the property line above the raised sidewalks.
       if(part.names.has("poligono"))part.object.position.y+=.1;
@@ -414,6 +433,12 @@ export async function start(sections) {
   }
   const access=makeAccess(accessHeight,geometry=>drape(geometry,districtFacets));
   relief.parent.add(access.group);
+  const grass=makeGrass(drape);
+  relief.parent.add(grass);
+  // Garden and parking share one cutting plane, so they can appear from north to south as if plotted.
+  const sweep=new THREE.Plane(new THREE.Vector3(0,0,-1),1e6);gl.localClippingEnabled=true;
+  for(const r of renderables)if(hasAny(r.names,exteriorParts))r.sourceMaterial.clippingPlanes=[sweep];
+  for(const part of [grass,access.group])part.traverse(o=>{if(o.material)o.material.clippingPlanes=[sweep];});
   let reliefPlan;
   // Project the plan onto the contour study so it follows either vertical scale.
   function createReliefPlan() {
@@ -438,7 +463,7 @@ export async function start(sections) {
     }
     const size = top.getSize(new THREE.Vector3());
     const u = x => (x-top.min.x)/size.x, v = z => (z-top.min.z)/size.z;
-    for (const {rings,color} of faces.concat(parkingPlan).sort((a,b)=>a.height-b.height)) {
+    for (const {rings,color} of faces.concat(groundPlan).sort((a,b)=>a.height-b.height)) {
       ctx.fillStyle = ctx.strokeStyle = new THREE.Color(color).getStyle();
       ctx.beginPath();
       for (const points of rings) {
@@ -673,7 +698,8 @@ export async function start(sections) {
   const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
   // The emblem, wings and planting plan share the surveyed plot axes, in metres.
   const trace=new THREE.Group();trace.visible=false;scene.add(trace);
-  let traceProgress=1, scrubProgress=0, updateScrub=()=>{};
+  let scrubProgress=0, updateScrub=()=>{};
+  const growTrace=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
   const logo=sections.find(s=>s.logo)?.logo, {footprint,wings}=sections.find(s=>s.footprint) ?? {};
   const gardenState=sections.find(s=>s.garden);
   const traceLift=bounds("poligono").max.y+.3, half=span*.0035, toWorld=p=>at(p).setY(traceLift);
@@ -751,20 +777,23 @@ export async function start(sections) {
     traceParts.grid=strokeMesh(0x2f6fc0,.9);traceParts.grid.geometry.setAttribute("position",stroke(paths(sections.find(s=>s.grid)?.grid),half*.25,false));
     traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
     traceParts.garden=strokeMesh(0x237a35);traceParts.garden.geometry.setAttribute("position",stroke(lines,half*.5,false));
-    const grow=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
+    const toPlot=([x,z])=>[x-toParcel.x,z-toParcel.z], toParcel=relief.parent.worldToLocal(nw.clone());
+    traceParts.parking=strokeMesh(0x2f3a42);traceParts.parking.geometry.setAttribute("position",stroke([...parking.road,...parking.walk].flat().map(ring=>ring.map(toPlot)),half*.4,true));
     updateScrub=()=>{
       const value=reduced.matches ? 1 : scrubProgress, m=mode();
       const visible={
         trace:["logo","logoFill"],
         morph:["logo","logoFill","morph","footprintFill","grid"],
         garden:["footprint","grid","guides","garden"],
+        planted:["garden","parking"],
       }[m] ?? [];
       for(const [name,mesh] of Object.entries(traceParts))mesh.visible=visible.includes(name);
       if(m==="trace")traceParts.logo.material.opacity=1;
+      traceParts.garden.material.opacity=1;
       if(m==="morph")morph(value);
-      grow(traceParts.grid,m==="morph"?(value-.86)/.14:1);
-      grow(traceParts.guides,value/.55);
-      grow(traceParts.garden,m==="garden"?(value-.4)/.6:1);
+      growTrace(traceParts.grid,m==="morph"?(value-.86)/.14:1);
+      growTrace(traceParts.guides,value/.55);
+      growTrace(traceParts.garden,m==="garden"?(value-.4)/.6:1);
       queueDraw();
     };
   }
@@ -1039,16 +1068,19 @@ export async function start(sections) {
   controls.minDistance = camera.near * 6;
   controls.maxDistance = camera.far * 0.6;
 
-  let current, motion, flight, planned, viewport, pending = 0, ambient = 0, lastTime = 0, elapsed = 0, spin = 0, inFlight = false;
+  let current, motion, flight, planned, viewport, pending = 0, ambient = 0, lastTime = 0, elapsed = 0, sketch = 0, spin = 0, inFlight = false;
   // Screen area left free by the rail, panel, masthead and footer (set in setFrame); photo pins stay inside it.
   let stage = { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
   const up = new THREE.Vector3(0, 1, 0);
   const orbit = new THREE.Vector3();
   const heading = new THREE.Vector3(), screenUp = new THREE.Vector3(), compass = document.querySelector("#compass .compass-rose");
+  // Seconds each section takes to draw itself; the clock gives the camera a moment to arrive, and reduced motion shows it finished.
+  const sketchTime = () => current?.draws ? 3.6 : { trace: 3.6, planted: 5 }[mode()] ?? 0;
+  const sketched = () => sketchTime() === 0 || reduced.matches || current.drawn ? 1 : THREE.MathUtils.clamp(sketch / sketchTime(), 0, 1);
   const mode = () => current?.effect ?? (current?.id === "portada" ? "orbit" : "");
   let manualView = false;
   // The model rests behind the Blokey bubble, which needs the GPU for itself.
-  const moving = () => !reduced.matches && !document.querySelector(".blokey[open]") && (access.group.visible || (mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || (mode() === "trace" && traceProgress < 1) || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
+  const moving = () => !reduced.matches && !document.querySelector(".blokey[open]") && (access.group.visible || (mode() === "orbit" && !manualView) || (mode() === "sun" && solar.visible) || sketched() < 1 || (infraGroup.visible && Boolean(emphasized)) || faunaGroup.visible || urbanGroup.visible);
   controls.addEventListener("change", queueDraw);
   document.addEventListener("close", queueDraw, true);
   controls.addEventListener("start", () => { manualView = true; });
@@ -1151,6 +1183,7 @@ export async function start(sections) {
     const passed = (time - lastTime) / 1000, dt = lastTime ? Math.min(passed, 0.05) : 0;
     lastTime = time;
     elapsed += dt;
+    if (!flight || elapsed > 1.2) sketch += dt;
     if(access.group.visible)access.update(time/1000,reduced.matches);
     if (flight) {
       // Slow screens still fly in real time; the first frame after a pause does not jump.
@@ -1178,9 +1211,22 @@ export async function start(sections) {
       windMaterial.uniforms.time.value=reduced.matches?0:elapsed*.55;
     }
 
+    const drawing = sketched();
+    if (current.draws) {
+      for (const { draped, names } of renderables) if (hasAny(names, current.draws)) draped.setDrawRange(0, Math.ceil(drawing * draped.attributes.position.count / 3) * 3);
+      // The centroid is what the construction lines lead to, so it comes last.
+      if (current.id === "centroide") named.get("centroide").visible = drawing === 1;
+    }
+    sweep.constant = 1e6;
+    if (mode() === "planted" && traceParts.parking) {
+      // Outlines first, then the surfaces fill in from north to south and the outlines fade.
+      const { smoothstep } = THREE.MathUtils, fill = smoothstep(drawing, 0.3, 0.92);
+      if (fill < 1) sweep.constant = THREE.MathUtils.lerp(siteBounds.min.z - 3, siteBounds.max.z + 3, fill);
+      growTrace(traceParts.parking, drawing / 0.5);
+      traceParts.garden.material.opacity = traceParts.parking.material.opacity = 1 - smoothstep(drawing, 0.8, 1);
+    }
     if (mode() === "trace" && traceParts.logo) {
-      // Start once the camera has settled; reduced motion shows the finished drawing.
-      traceProgress = reduced.matches ? 1 : THREE.MathUtils.clamp((elapsed - 0.7) / 3.2, 0, 1);
+      const traceProgress = drawing;
       traceParts.logo.geometry.setDrawRange(0, Math.floor(traceProgress * traceParts.logo.geometry.attributes.position.count / 6) * 6);
       traceParts.logoFill.material.opacity = 0.22 * THREE.MathUtils.smoothstep(traceProgress, 0.85, 1);
     }
@@ -1257,7 +1303,7 @@ export async function start(sections) {
     gl.render(scene, camera);
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
-    placePin(centroidPin,centroidAnchor,current.id==="centroide");
+    placePin(centroidPin,centroidAnchor,current.id==="centroide" && drawing===1);
     for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
     for(const p of photoPins)placePhoto(p.pin,p.anchor,Boolean(current.photos));
     // Edge arrows that land on top of each other are pushed apart along their border.
@@ -1270,7 +1316,7 @@ export async function start(sections) {
     }
     for(const c of contourLabels)placePin(c.label,c.anchor,Boolean(current.profiles),verticalScale);
     inFlight = Boolean(flight);
-    if (flight || (mode() === "orbit" && moving())) queueDraw();
+    if (flight || sketched() < 1 || (mode() === "orbit" && moving())) queueDraw();
     else if (moving()) queueAmbient();
   }
 
@@ -1367,6 +1413,7 @@ export async function start(sections) {
     transition.visible=!current.profiles;
     // Streets keep their asphalt in every section that shows the neighborhood, even when its houses fade.
     streets.visible=!current.profiles && !current.hide.includes("calles") && (!filter || filter==="calles");
+    grass.visible=showSite && !current.profiles && (!filter || ["terreno","jardin"].includes(filter));
     access.group.visible=showSite && !current.profiles && (!filter || ["terreno","estacionamiento"].includes(filter));
     // The fence stands on the property line, so the painted line only shows while there is no fence.
     if(access.group.visible)for(const {object,names} of renderables)if(names.has("poligono"))object.visible=false;
@@ -1455,7 +1502,8 @@ export async function start(sections) {
     controls.maxPolarAngle=section.profiles ? Math.PI*.497 : Math.PI*.48;
     manualView = false;
     elapsed = 0;
-    traceProgress = 0;
+    sketch = 0;
+    for (const { draped, names } of renderables) if (hasAny(names, sketchMarks)) draped.setDrawRange(0, Infinity);
     const effect = mode();
     const animate = !first && !reduced.matches, stagger = animate && Boolean(window.gsap);
     if (stagger) motion = window.gsap.timeline({ onUpdate: queueDraw });
@@ -1590,6 +1638,7 @@ export async function start(sections) {
   document.addEventListener("study:choice", e=>{
     if(current?.id!==e.detail.id)return;
     dissolve();
+    sketch=0;
     styleScene();
     if(current.flora)frameSpecies(e.detail.node);
   });
