@@ -1,8 +1,8 @@
 import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
 import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
-import { extendRim } from "./ground.js";
-import { greenTop, groundPlan, makeGrass, makeStreets, streetLift } from "./streets.js";
+import { extendRim, riskLevel } from "./ground.js";
+import { greenTop, groundPlan, inRing, makeGrass, makeStreets, streetLift, walkTop, within } from "./streets.js";
 import { parking } from "./pavement.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -222,14 +222,15 @@ export async function start(sections) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Keep centimetre-scale paving and markings distinct even in the aerial views.
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true });
-  let pixelRatio = Math.min(devicePixelRatio, 1.6), frameTime = 16;
+  const fullRatio = Math.min(devicePixelRatio, 1.6);
+  let pixelRatio = fullRatio, frameTime = 16;
   gl.setPixelRatio(pixelRatio);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xffffff);
   const sky = new THREE.HemisphereLight(0xffffff, 0xabb4c1, 1.5);
   // Sun-study sky tones: day (the default look), dawn/dusk glow and night.
-  const daySky = new THREE.Color(0xffffff), dayGround = new THREE.Color(0xabb4c1), dawnSky = new THREE.Color(0xf3c08f), nightSky = new THREE.Color(0x1b2740), nightGround = new THREE.Color(0x2b3447);
+  const daySky = new THREE.Color(0xffffff), dayGround = new THREE.Color(0xabb4c1), dawnSky = new THREE.Color(0xf3c08f), nightSky = new THREE.Color(0x1b2740), moonlight = new THREE.Color(0x8ea3d4), nightGround = new THREE.Color(0x4a587c);
   scene.add(sky);
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.position.set(-100, 200, 115);
@@ -442,9 +443,6 @@ export async function start(sections) {
   let reliefPlan;
   // Project the plan onto the contour study so it follows either vertical scale.
   function createReliefPlan() {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 2048;
-    const ctx = canvas.getContext("2d");
     const faces = [];
     // All three layers share the site_reference frame, in metres.
     const top = new THREE.Box3().setFromBufferAttribute(named.get("terreno").geometry.attributes.position);
@@ -462,6 +460,9 @@ export async function start(sections) {
       }
     }
     const size = top.getSize(new THREE.Vector3());
+    // About 28 pixels per metre, so the plan stays sharp close up and at a low angle.
+    const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+    canvas.width = Math.min(4096, gl.capabilities.maxTextureSize);canvas.height = Math.round(canvas.width * size.z / size.x);
     const u = x => (x-top.min.x)/size.x, v = z => (z-top.min.z)/size.z;
     for (const {rings,color} of faces.concat(groundPlan).sort((a,b)=>a.height-b.height)) {
       ctx.fillStyle = ctx.strokeStyle = new THREE.Color(color).getStyle();
@@ -475,6 +476,7 @@ export async function start(sections) {
     }
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = gl.capabilities.getMaxAnisotropy();
     const material = new THREE.MeshBasicMaterial({
       map, transparent:true, opacity:.83, depthWrite:false, side:THREE.DoubleSide,
       polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1,
@@ -685,6 +687,10 @@ export async function start(sections) {
     const tube=new THREE.Mesh(new THREE.TubeGeometry(kept,Math.max(8,Math.round(length/1.5)),span*.003,5),material);tube.renderOrder=2;
     solar.add(tube);wind.push(tube);
   }
+  // Night lighting of the sun study: glowing windows with the light they throw on the ground outside, and lamps in the garden and the parking.
+  const nightLights=new THREE.Group(), glassParts=renderables.filter(r=>r.sourceMaterial?.name==="Revit vidrio" && r.names.has("edificio"));
+  nightLights.visible=false;scene.add(nightLights);
+  let lightUp=()=>{};
   let nw,ne;
   (named.get("terreno") ?? model).traverse(o=>{
     const pos=o.geometry?.attributes.position;if(!pos)return;
@@ -697,6 +703,7 @@ export async function start(sections) {
   const east=ne.clone().sub(nw).setY(0).normalize(), south=new THREE.Vector3(-east.z,0,east.x);
   const at=([a,b])=>nw.clone().addScaledVector(east,a).addScaledVector(south,b).setY(siteBounds.max.y+.06);
   // The emblem, wings and planting plan share the surveyed plot axes, in metres.
+  const toParcel=nw.clone().applyMatrix4(toLocal);
   const trace=new THREE.Group();trace.visible=false;scene.add(trace);
   let scrubProgress=0, updateScrub=()=>{};
   const growTrace=(mesh,value)=>mesh.geometry.setDrawRange(0,Math.floor(THREE.MathUtils.clamp(value,0,1)*mesh.geometry.attributes.position.count/6)*6);
@@ -777,7 +784,7 @@ export async function start(sections) {
     traceParts.grid=strokeMesh(0x2f6fc0,.9);traceParts.grid.geometry.setAttribute("position",stroke(paths(sections.find(s=>s.grid)?.grid),half*.25,false));
     traceParts.guides=strokeMesh(0x7fbf86,.6);traceParts.guides.geometry.setAttribute("position",stroke(circles,half*.28,false));
     traceParts.garden=strokeMesh(0x237a35);traceParts.garden.geometry.setAttribute("position",stroke(lines,half*.5,false));
-    const toPlot=([x,z])=>[x-toParcel.x,z-toParcel.z], toParcel=relief.parent.worldToLocal(nw.clone());
+    const toPlot=([x,z])=>[x-toParcel.x,z-toParcel.z];
     traceParts.parking=strokeMesh(0x2f3a42);traceParts.parking.geometry.setAttribute("position",stroke([...parking.road,...parking.walk].flat().map(ring=>ring.map(toPlot)),half*.4,true));
     updateScrub=()=>{
       const value=reduced.matches ? 1 : scrubProgress, m=mode();
@@ -801,25 +808,29 @@ export async function start(sections) {
   // the map pixels around its centre (mapRadius = image half-width in metres, north up = -Z); unclassified spots stay neutral.
   // All five maps are read once up front, so switching maps only swaps a color attribute.
   const riskSection=sections.find(s=>s.mapRadius), plotCenter=bounds("poligono").getCenter(new THREE.Vector3());
-  const riskMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide});
+  const riskMaterial=haze(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,side:THREE.DoubleSide}));
+  // The green area east of the avenue is on the sheet too.
+  const greenStrip={object:streets.children[0],names:new Set(["contexto"]),sourceGeometry:streets.children[0].geometry,sourceMaterial:streets.children[0].material};
   if(riskSection){
-    const legend=riskSection.legend.map(([,hex])=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)]);
-    const paint=[...riskSection.legend.map(([,hex])=>new THREE.Color(hex)),new THREE.Color(0xe0e5ea)];
+    const paint=[...riskSection.legend,["","#f3f0e0"]].map(([,hex])=>new THREE.Color(hex));
     const load=src=>new Promise((ok,fail)=>{const image=new Image();image.onload=()=>ok(image);image.onerror=fail;image.src=src;});
     Promise.all(riskSection.layers.map(l=>load(l.map))).then(images=>{
       const maps=images.map(image=>{const c=document.createElement("canvas");c.width=image.width;c.height=image.height;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(image,0,0);return g.getImageData(0,0,c.width,c.height);});
-      const level=({data,width,height},x,z)=>{
-        const votes=legend.map(()=>0), u=((x-plotCenter.x)/(2*riskSection.mapRadius)+.5)*width, v=((z-plotCenter.z)/(2*riskSection.mapRadius)+.5)*height;
-        for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+      maps.forEach((map,m)=>{map.orange=riskSection.layers[m].orange;});
+      const level=(map,x,z,reach=2)=>{
+        const {data,width,height,orange}=map;
+        const votes=riskSection.legend.map(()=>0), u=((x-plotCenter.x)/(2*riskSection.mapRadius)+.5)*width, v=((z-plotCenter.z)/(2*riskSection.mapRadius)+.5)*height;
+        for(let dy=-reach;dy<=reach;dy++)for(let dx=-reach;dx<=reach;dx++){
           const px=Math.round(u+dx), py=Math.round(v+dy);if(px<0||py<0||px>=width||py>=height)continue;
           const i=4*(py*width+px);if(data[i+3]<200)continue;
-          let best=-1,bestD=2200;legend.forEach(([r,g,b],k)=>{const d=(data[i]-r)**2+(data[i+1]-g)**2+(data[i+2]-b)**2;if(d<bestD){bestD=d;best=k;}});
+          const best=riskLevel(data[i],data[i+1],data[i+2],orange);
           if(best>=0)votes[best]++;
         }
-        const top=votes.indexOf(Math.max(...votes));return votes[top]>=3 ? top : legend.length;
+        // The maps sit a few metres off the model, so a spot that falls on a white street looks a little further before staying blank.
+        const top=votes.indexOf(Math.max(...votes));return votes[top]>=3 ? top : reach<5 ? level(map,x,z,5) : votes.length;
       };
       const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
-      for(const r of renderables){
+      for(const r of [...renderables,greenStrip]){
         if(!r.object.isMesh || !hasAny(r.names,["contexto","terreno"]))continue;
         // Large ground triangles are split (longest edge first, same winding) until no edge exceeds 6 m, so each piece
         // takes the color under it instead of one color for a whole plot-sized triangle.
@@ -845,6 +856,15 @@ export async function start(sections) {
           const counts=new Map();for(let i=0;i<array.length;i+=9){const key=array.slice(i,i+3).join();counts.set(key,(counts.get(key)??0)+1);}
           const neutral=Float32Array.from(paint.at(-1).toArray()).join(), ranked=[...counts].filter(([key])=>key!==neutral).sort((x,y)=>y[1]-x[1]);
           if(ranked.length)for(let i=0;i<array.length;i+=3)array.set(ranked[0][0].split(",").map(Number),i);
+        });
+        // Same for the green area: the part east of the avenue is one zone, streets on the map included.
+        if(r===greenStrip)colors.forEach(array=>{
+          const counts=new Map(), strip=[];for(let i=0;i<array.length;i+=9){
+            if(pos.getX(i/3)<60)continue;
+            const key=array.slice(i,i+3).join();counts.set(key,(counts.get(key)??0)+1);strip.push(i);
+          }
+          const color=[...counts].sort((x,y)=>y[1]-x[1])[0]?.[0].split(",").map(Number);
+          for(const i of strip)for(const k of [0,3,6])array.set(color,i+k);
         });
         r.risk={geometry,colors:colors.map(array=>new THREE.BufferAttribute(array,3))};
       }
@@ -1044,18 +1064,64 @@ export async function start(sections) {
       const opening=new THREE.Group();opening.renderOrder=-1;opening.add(canalLid);faunaGroup.add(opening);
     }
   }
+  const lampSpots=sections.find(s=>s.lamps)?.lamps ?? [];
+  if(lampSpots.length){
+    const halo=document.createElement("canvas");halo.width=halo.height=128;
+    const brush=halo.getContext("2d"), fadeOut=brush.createRadialGradient(64,64,0,64,64,64);
+    for(const [stop,alpha] of [[0,1],[.25,.55],[.6,.14],[1,0]])fadeOut.addColorStop(stop,"rgba(255,255,255,"+alpha+")");
+    brush.fillStyle=fadeOut;brush.fillRect(0,0,128,128);
+    const glow={map:new THREE.CanvasTexture(halo),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:0};
+    const pool=new THREE.MeshBasicMaterial({...glow,color:0xffc878,side:THREE.DoubleSide}), spark=new THREE.PointsMaterial({...glow,color:0xffe2ac,size:4.5});
+    const bulb=new THREE.MeshStandardMaterial({color:0xfff3d8,emissive:0xffcf82,emissiveIntensity:0}), post=new THREE.MeshStandardMaterial({color:0x39434b,roughness:.7});
+    const feet=lampSpots.map(p=>{const v=at(p), l=v.clone().applyMatrix4(toLocal);return v.setY(groundHeight(l)+(within(parking.walk,l.x,l.z)?walkTop:0));});
+    // Light thrown by the windows: one pool per stretch of ground-floor and first-floor glass, just outside the wall it belongs to.
+    const spills=new Map(), a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), out=new THREE.Vector3();
+    const outside=v=>{const p=v.clone().applyMatrix4(toLocal);return !footprint.some(ring=>inRing(ring,p.x-toParcel.x,p.z-toParcel.z));};
+    for(const {object,sourceGeometry,names} of glassParts){
+      if(!hasAny(names,["nivel_1","nivel_2"]))continue;
+      triangles(sourceGeometry,(p,q,r)=>{
+        a.copy(p).applyMatrix4(object.matrixWorld);b.copy(q).applyMatrix4(object.matrixWorld);c.copy(r).applyMatrix4(object.matrixWorld);
+        const spot=a.clone().add(b).add(c).divideScalar(3);out.subVectors(b,a).cross(c.clone().sub(a)).setY(0);
+        if(out.length()<.2)return;
+        out.normalize();
+        for(const side of [1,-1]){
+          const foot=spot.clone().addScaledVector(out,3*side);if(!outside(foot))continue;
+          const key=Math.round(foot.x/3.5)+","+Math.round(foot.z/3.5);if(!spills.has(key))spills.set(key,foot.setY(streetHeight(foot)));
+          break;
+        }
+      });
+    }
+    const pose=new THREE.Object3D(), batch=(geometry,material,spots,scale,lift)=>{
+      const mesh=new THREE.InstancedMesh(geometry,material,spots.length);
+      spots.forEach((p,i)=>{pose.position.copy(p);pose.position.y+=lift;pose.scale.set(...scale);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);});
+      nightLights.add(mesh);return mesh;
+    };
+    const disc=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+    batch(tube,post,feet,[.07,3.4,.07],1.7);batch(ball,bulb,feet,[.24,.24,.24],3.5);
+    batch(disc,pool,feet,[8,1,8],.35).renderOrder=2;batch(disc,pool,[...spills.values()],[5.5,1,5.5],.35).renderOrder=2;
+    nightLights.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(feet.map(p=>p.clone().setY(p.y+3.5))),spark));
+    // on: 0 by day, 1 at night.
+    lightUp=on=>{
+      pool.opacity=.62*on;spark.opacity=on;bulb.emissiveIntensity=1.4*on;
+      for(const material of new Set(glassParts.map(r=>r.object.material))){
+        if(!material.emissive)continue;
+        material.emissive.set(0xffc46b);material.emissiveIntensity=1.25*on;material.opacity=.38+.5*on;
+      }
+    };
+  }
   gl.shadowMap.type=THREE.PCFSoftShadowMap;
   key.shadow.mapSize.set(2048,2048);
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
   key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.13;key.shadow.bias=-.00015;
   scene.add(key.target);let manualHour=null;
+  const hourSeconds=1.6;
   const panel=document.querySelector("#analisis-sitio .panel");
   const clock=document.createElement("label");clock.className="sun-clock";
   const readout=document.createElement("span"),slider=document.createElement("input"),play=document.createElement("button");
   slider.type="range";slider.min="5";slider.max="20";slider.step=".05";slider.setAttribute("aria-label","Hora solar local en el equinoccio");
   play.type="button";play.textContent="Pausar";clock.append(readout,slider);panel?.append(clock,play);
   slider.oninput=()=>{manualHour=Number(slider.value);play.textContent="Reanudar";queueDraw();};
-  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=(manualHour-5)*2.4;manualHour=null;play.textContent="Pausar";}queueDraw();};
+  play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=(manualHour-5)*hourSeconds;manualHour=null;play.textContent="Pausar";}queueDraw();};
   const camera = new THREE.PerspectiveCamera(42, 1, Math.max(0.05, modelSize / 7000), Math.max(1600, modelSize * 8));
   camera.position.set(1, 1, 1);
   const aim = new THREE.Vector3();
@@ -1197,14 +1263,16 @@ export async function start(sections) {
       camera.position.copy(aim).add(orbit);
     }
     if (solar.visible) {
-      // From before dawn (5:00) to night (20:00): the sun rises at 6 and sets at 18 on the equinox; light and sky follow it. After 20:00 the day restarts at 5:00 (36 s per day).
-      const hour=manualHour??(reduced.matches?12:5+(elapsed/2.4)%15);
+      // From before dawn (5:00) to night (20:00): the sun rises at 6 and sets at 18 on the equinox; light and sky follow it. After 20:00 the day restarts at 5:00 (24 s per day).
+      const hour=manualHour??(reduced.matches?12:5+(elapsed/hourSeconds)%15);
       const direction=sunDirection(hour), day=THREE.MathUtils.smoothstep(direction.y,-.12,.18), dusk=1-THREE.MathUtils.smoothstep(Math.abs(direction.y),0,.3);
       solarMarker.position.copy(markerAt(hour));solarMarker.visible=direction.y>-.06;key.position.copy(center).addScaledVector(direction,span*2);
       key.target.position.copy(center);key.color.setHSL(.07+.035*day,.15+.5*(1-direction.y),.82);
       key.intensity=day*(1.7+direction.y*.65);slider.value=hour;
-      sky.intensity=.45+1.05*day;sky.color.copy(nightSky).lerp(daySky,day);sky.groundColor.copy(nightGround).lerp(dayGround,day);
+      sky.intensity=.55+.95*day;sky.color.copy(moonlight).lerp(daySky,day);sky.groundColor.copy(nightGround).lerp(dayGround,day);
       scene.background.copy(nightSky).lerp(dawnSky,dusk*.8).lerp(daySky,day*(1-dusk*.5));
+      // Lights come on as the sun gets low and go off after sunrise.
+      lightUp(1-THREE.MathUtils.smoothstep(direction.y,.02,.22));
       const mins=Math.round(hour*60), phase=direction.y<-.06 ? (hour<12 ? " · antes del amanecer" : " · noche") : dusk>.5 ? (hour<12 ? " · amanecer" : " · atardecer") : "";
       const label="Equinoccio · hora solar "+Math.floor(mins/60)+":"+String(mins%60).padStart(2,"0")+phase;
       if(readout.textContent!==label)readout.textContent=label;
@@ -1365,7 +1433,8 @@ export async function start(sections) {
     const riskIndex=current.mapRadius ? current.layers.findIndex(l=>l.node===choice) : -1;
     const showSite = !current.hide.includes("jardin");
     const parcelRisk=renderables.find(r=>r.names.has("terreno"))?.risk?.colors[riskIndex];
-    const plotInk=parcelRisk ? new THREE.Color().fromBufferAttribute(parcelRisk,0) : showSite ? 0xe0e5ea : 0x9ac4e7;
+    // A hex number, not a Color: materialFor caches by this value, and every Color object would share one key.
+    const plotInk=parcelRisk ? new THREE.Color().fromBufferAttribute(parcelRisk,0).getHex() : showSite ? 0xe0e5ea : 0x9ac4e7;
     pointsAtGroup = Boolean(selected?.some(name => groupNames.has(name)));
     if (current.profiles && !reliefPlan) reliefPlan = createReliefPlan();
     if (reliefPlan) reliefPlan.visible = showSite && Boolean(current.profiles);
@@ -1410,6 +1479,10 @@ export async function start(sections) {
       );
       if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }
+    const strip=greenStrip.risk, painted=strip && riskIndex>=0;
+    if(painted)strip.geometry.setAttribute("color",strip.colors[riskIndex]);
+    greenStrip.object.geometry=painted ? strip.geometry : greenStrip.sourceGeometry;
+    greenStrip.object.material=painted ? riskMaterial : greenStrip.sourceMaterial;
     transition.visible=!current.profiles;
     // Streets keep their asphalt in every section that shows the neighborhood, even when its houses fade.
     streets.visible=!current.profiles && !current.hide.includes("calles") && (!filter || filter==="calles");
@@ -1431,7 +1504,8 @@ export async function start(sections) {
       m.depthWrite=!current.flora || chosen;
     }
     for(const [node,leaf] of floraTints)leaf.emissiveIntensity=current.flora && node===choice ? .35 : 0;
-    solar.visible=mode()==="sun";if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());
+    const wasSun=solar.visible;
+    solar.visible=nightLights.visible=mode()==="sun";if(wasSun && !solar.visible)lightUp(0);if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());
     gl.shadowMap.enabled=key.castShadow=solar.visible;
     for(const {object,names,role} of renderables){
       if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;
@@ -1446,6 +1520,8 @@ export async function start(sections) {
 
   function enableControls() {
     flight = null;spin = 0;
+    // A still scene can afford the sharpness that a slow flight gave up.
+    if (pixelRatio < fullRatio && !moving()) { pixelRatio = fullRatio;gl.setPixelRatio(pixelRatio); }
     controls.target.copy(aim);
     controls.enableDamping = mode() === "free" && !reduced.matches;
     controls.enabled = true;

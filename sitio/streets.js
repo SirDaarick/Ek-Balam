@@ -9,11 +9,11 @@ const layers = ({ road, walk, curb, green = [], path = [] }) => [[green, 0x86ad6
 // Flat outlines of the parking surfaces and the grass, for the plan drawn over the contour study.
 export const groundPlan = [[grass, lawn, grassTop], ...layers(parking)].flatMap(([areas, color, height]) => areas.map(rings => ({ rings: rings.map(ring => ring.map(([x, z]) => ({ x, z }))), color, height })));
 
-const inRing = (ring, x, z) => ring.reduce((inside, [ax, az], i) => {
+export const inRing = (ring, x, z) => ring.reduce((inside, [ax, az], i) => {
   const [bx, bz] = ring.at(i - 1);
   return (az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax ? !inside : inside;
 }, false);
-const within = (areas, x, z) => areas.some(rings => rings.reduce((inside, ring) => inside !== inRing(ring, x, z), false));
+export const within = (areas, x, z) => areas.some(rings => rings.reduce((inside, ring) => inside !== inRing(ring, x, z), false));
 // How far the street surface stands above the bare ground at a point of the site_reference frame.
 export const streetLift = ({ x, z }) => within(street.road, x, z) ? roadTop : within(street.walk, x, z) || within(street.curb, x, z) || within(street.path, x, z) ? walkTop : within(street.green, x, z) ? greenTop : 0;
 

@@ -1067,6 +1067,7 @@
   },
   {
     "id": "analisis-sitio",
+    "lamps": [[51,3],[101,99],[126,12],[38,71],[85,46],[125,63],[63,100],[89,3],[36,35],[81,76],[62,57],[34,96],[123,37],[77,24],[115,82],[70,6],[82,98],[107,9],[33,53],[97,59],[50,27],[70,44],[77,59],[72,87],[111,31],[125,50],[39,21],[87,15],[84,34],[6,3],[127,101],[133,6],[21,50],[136,54],[27,22],[127,77],[6,32],[133,36],[22,6],[133,21],[24,36],[140,71],[6,17]],
     "label": "Análisis de Sitio (Lámina PRE-01)",
     "title": "ANÁLISIS DE SITIO",
     "ref": "PRE-01",
@@ -1317,6 +1318,8 @@
       -10
     ],
     "hide": [
+      "jardin",
+      "estacionamiento",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -1350,7 +1353,8 @@
         "node": "hundimientos",
         "label": "RIESGO POR HUNDIMIENTOS",
         "description": "Geológicos",
-        "map": "riesgos/hundimientos.webp"
+        "map": "riesgos/hundimientos.webp",
+        "orange": 0.45
       },
       {
         "node": "lluvias",
@@ -1362,13 +1366,15 @@
         "node": "vulnerabilidad-fisica",
         "label": "VULNERABILIDAD FÍSICA",
         "description": "Vulnerabilidad",
-        "map": "riesgos/vulnerabilidad-fisica.webp"
+        "map": "riesgos/vulnerabilidad-fisica.webp",
+        "orange": 0.45
       },
       {
         "node": "vulnerabilidad-social",
         "label": "VULNERABILIDAD SOCIAL",
         "description": "Vulnerabilidad",
-        "map": "riesgos/vulnerabilidad-social.webp"
+        "map": "riesgos/vulnerabilidad-social.webp",
+        "orange": 0.45
       }
     ],
     "mapRadius": 581,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFile,stat} from "node:fs/promises";
-import {extendRim} from "./ground.js";
+import {extendRim,riskLevel} from "./ground.js";
 import {street,parking,ramps,grass} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
 import {applyPose,flyTo,poseOf,stepFlight} from "./camera.js";
@@ -77,7 +77,7 @@ const gardenStep=sections.findIndex(s=>s.id==="jardin-final");
 assert.ok(gardenStep>0);
 for(const [index,s] of sections.entries()){
  // Client round 3: the building and its site stay through both titles and leave when the location is explained.
- const study=index>1 && index<gardenStep;
+ const study=index>1 && index<gardenStep || s.id==="riesgo"; // the risk color of the plot needs the bare ground
  for(const layer of ["jardin","estacionamiento"])assert.equal(s.hide.includes(layer),study,s.id+": "+layer);
  assert.ok(!s.hide.includes("estudio_relieve"),s.id+": terrain");
  assert.equal(Boolean(s.profiles),s.id==="poligonal",s.id+": contour study");
@@ -109,6 +109,11 @@ for(const l of risk.layers){assert.match(l.map,/^riesgos\/[a-z-]+\.webp$/);asser
 assert.deepEqual(risk.legend.map(([label])=>label),["RIESGO NULO","RIESGO MUY BAJO","RIESGO BAJO","RIESGO MODERADO","RIESGO ALTO"]);
 assert.deepEqual(risk.notes,["Radio: 500 m","Terreno ubicado en zonas TIPO II y III"]);
 assert.ok(risk.mapRadius>500);
+// Client round 3: colors sampled from the five maps, including the washed-out orange of the rain map, fall on their legend level.
+for(const [hex,level] of [["7daf69",0],["b9cd69",1],["b8c68f",1],["ffff69",2],["ebeb73",2],["fff57d",2],["f5c355",3],["f5d77d",3],["f5e19b",3],["ffe1af",3],["fa8c6a",4],["e1e1b9",-1],["f5f5d7",-1],["ffffff",-1],["ffebcd",-1],["aad3df",-1]])
+ assert.equal(riskLevel(...[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16))),level,"risk level of #"+hex);
+assert.deepEqual([riskLevel(0xff,0xd2,0xa0,.45),riskLevel(0xf5,0xc3,0x55,.45)],[-1,3],"a pale orange avenue is not a risk level on the strong maps");
+assert.match(viewer,/fromBufferAttribute\(parcelRisk,0\)\.getHex\(\)/,"each map needs its own plot color in the material cache");
 // S11: grey permeable and green garden zones, in plot metres, only in the free-area state.
 assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["absorcion"]);
 const zones=sections.find(s=>s.id==="absorcion").zones;
@@ -220,6 +225,11 @@ for(const l of infra.layers.slice(1))for(const [a,b] of l.points)
 const lawn=(a,b)=>paved(grass,a+parcel[0][0],b+parcel[0][1]);
 for(const [a,b] of [[100,2],[135,45],[60,102],[28,100],[81,20],[79,60],[78,87],[128,100]])assert.ok(lawn(a,b),"grass at "+[a,b]);
 for(const [a,b] of [[62,52],[97,52],[79.4,52.4],[80,2.3],[10,20]])assert.ok(!lawn(a,b),"path or paving at "+[a,b]);
+// Client round 3: night lamps stand in the garden or on the parking sidewalks, never in a lane or a building.
+const lamps=sections.find(s=>s.id==="analisis-sitio").lamps, buildings=sections.find(s=>s.footprint).footprint;
+const inBuilding=(a,b)=>buildings.some(ring=>paved([[ring]],a,b));
+assert.ok(lamps.filter(([a])=>a>32&&a<127).length>=20&&lamps.filter(([a])=>a<=32||a>=127).length>=8,"lamps in the garden and in the parking");
+for(const [a,b] of lamps)assert.ok(streets.inPlot(a,b)&&!inBuilding(a,b)&&!paved(parking.road,a+parcel[0][0],b+parcel[0][1]),"lamp at "+[a,b]);
 const planted=(a,b)=>paved(street.green,a+parcel[0][0],b+parcel[0][1]);
 // The canal stays inside the green area and clear of its trees.
 assert.ok(flora.water.every(([a,b])=>planted(a,b)),"canal inside the green area");

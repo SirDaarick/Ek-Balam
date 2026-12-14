@@ -46,3 +46,15 @@ export function extendRim(rim, rows) {
   }
   return triangles;
 }
+
+// Risk level of a pixel of the PRE-03 maps, as an index into the sheet's legend (0 nulo, 1 muy bajo, 2 bajo, 3 moderado, 4 alto), or -1 for
+// streets, labels and water. Each map washes the legend colors out differently, so the hue decides and the strength does not.
+// On the strong maps the avenues are pale orange: `orange` is the strength from which orange is a level there and not a street.
+export function riskLevel(r, g, b, orange = .25) {
+  const max = Math.max(r, g, b), range = max - Math.min(r, g, b), strength = range / (max || 1);
+  if (max < 153 || strength < .25) return -1;
+  const hue = 60 * (max === r ? (g - b) / range : max === g ? 2 + (b - r) / range : 4 + (r - g) / range);
+  if (hue < 0 || hue > 130) return -1;
+  if (hue < 27) return strength > .45 ? 4 : -1;
+  return hue < 50.5 ? (strength < orange ? -1 : 3) : hue < 66.5 ? 2 : hue < 90 ? 1 : 0;
+}
