@@ -3,7 +3,7 @@ import { isWall, openBlokey } from "./blokey.js";
 import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
 import { extendRim, riskLevel } from "./ground.js";
 import { greenTop, groundPlan, inRing, makeGrass, makeStreets, streetLift, walkTop, within } from "./streets.js";
-import { parking } from "./pavement.js";
+import { parking, grass as lawns } from "./pavement.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -913,22 +913,39 @@ export async function start(sections) {
     }
     infraGroup.add(group);infraParts.set(layer.node,{group,tint,size});
   }
-  // S11: free-area zones in the same plot metres.
-  const zoneGroup=new THREE.Group(), zonePins=[];zoneGroup.visible=false;relief.parent.add(zoneGroup);
-  const zoneSection=sections.find(s=>s.zones);
-  if(zoneSection){
-    for(const zone of zoneSection.zones){
-      const material=new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,transparent:true,opacity:.55,depthWrite:false});
-      for(const area of zone.areas){
-        const shape=new THREE.Shape(area.map(p=>{
-          const v=relief.parent.worldToLocal(at(p));
-          return new THREE.Vector2(v.x,v.z);
-        }));
-        const geometry=new THREE.ShapeGeometry(shape).rotateX(Math.PI/2).translate(0,.21,0);
-        zoneGroup.add(new THREE.Mesh(drape(geometry),material));
+  // Regulation colors: each zone paints a piece of ground, model pieces (`parts`, in styleScene) or evacuation routes in plot metres.
+  const zoneGroups=new Map(), zonePins=[];
+  const plotGround={free:[[rim.map(p=>[p.x,p.z]),...footprint.map(ring=>ring.map(([a,b])=>[a+toParcel.x,b+toParcel.z]))]],grass:lawns,plot:[[rim.map(p=>[p.x,p.z])]]};
+  for(const section of sections.filter(s=>s.zones)){
+    const group=new THREE.Group();group.visible=false;relief.parent.add(group);zoneGroups.set(section.id,group);
+    for(const [order,zone] of section.zones.entries()){
+      if(zone.ground){
+        const shapes=plotGround[zone.ground].map(([outline,...holes])=>{
+          const ring=points=>points.map(([x,z])=>new THREE.Vector2(x,z)), shape=new THREE.Shape(ring(outline));
+          shape.holes=holes.map(hole=>new THREE.Path(ring(hole)));return shape;
+        });
+        const geometry=new THREE.ShapeGeometry(shapes).rotateX(Math.PI/2).translate(0,zone.height ?? .21+.03*order,0);
+        // A zone with a height is a level limit in the air, above street level; the others lie on the ground.
+        group.add(new THREE.Mesh(zone.height ? geometry : drape(geometry),new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,transparent:true,opacity:zone.height ? .42 : .72,depthWrite:false})));
       }
+      for(const route of zone.routes ?? []){
+        const curve=new THREE.CatmullRomCurve3(route.map(([a,b])=>new THREE.Vector3(a+toParcel.x,0,b+toParcel.z)),false,"centripetal");
+        const length=curve.getLength(), head=3.2, steps=Math.ceil(length), out=[], dir=new THREE.Vector3();
+        const edge=(t,half)=>{
+          const p=curve.getPointAt(t);curve.getTangentAt(t,dir);
+          return [1,-1].map(side=>{const v=new THREE.Vector3(p.x-dir.z*half*side,0,p.z+dir.x*half*side);return v.setY(groundHeight(v)+.4);});
+        };
+        const strip=(from,to,wide,narrow)=>{const [a,b]=edge(from,wide), [c,d]=edge(to,narrow);for(const v of [a,b,c,c,b,d])out.push(v.x,v.y,v.z);};
+        const neck=1-head/length;
+        for(let i=0;i<steps;i++)strip(neck*i/steps,neck*(i+1)/steps,.6,.6);
+        strip(neck,1,1.7,0);
+        // Seen through the ghosted building and over the trees, like the red marker on the client's plan.
+        const mesh=new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(out,3)),new THREE.MeshBasicMaterial({color:zone.color,side:THREE.DoubleSide,depthTest:false,transparent:true}));
+        mesh.renderOrder=5;group.add(mesh);
+      }
+      if(!zone.pin)continue;
       const pin=document.createElement("span");pin.className="zone-pin";pin.textContent=zone.label;pin.hidden=true;
-      pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin)});
+      pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin),group});
     }
   }
   // S8: PRE-05 photos as round bubbles at their spot (plot metres from the sheet); off-screen ones become an arrow on the view edge.
@@ -1100,11 +1117,12 @@ export async function start(sections) {
     batch(tube,post,feet,[.07,3.4,.07],1.7);batch(ball,bulb,feet,[.24,.24,.24],3.5);
     batch(disc,pool,feet,[8,1,8],.35).renderOrder=2;batch(disc,pool,[...spills.values()],[5.5,1,5.5],.35).renderOrder=2;
     nightLights.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(feet.map(p=>p.clone().setY(p.y+3.5))),spark));
-    // on: 0 by day, 1 at night.
+    // on: 0 by day, 1 at night. Leaving the study happens after the next section took its own materials, so the lit ones are remembered.
+    const lit=new Set();
     lightUp=on=>{
       pool.opacity=.62*on;spark.opacity=on;bulb.emissiveIntensity=1.4*on;
-      for(const material of new Set(glassParts.map(r=>r.object.material))){
-        if(!material.emissive)continue;
+      if(solar.visible)for(const r of glassParts)if(r.object.material.emissive)lit.add(r.object.material);
+      for(const material of lit){
         material.emissive.set(0xffc46b);material.emissiveIntensity=1.25*on;material.opacity=.38+.5*on;
       }
     };
@@ -1372,7 +1390,7 @@ export async function start(sections) {
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
     placePin(centroidPin,centroidAnchor,current.id==="centroide" && drawing===1);
-    for(const z of zonePins)placePin(z.pin,z.anchor,zoneGroup.visible);
+    for(const z of zonePins)placePin(z.pin,z.anchor,z.group.visible);
     for(const p of photoPins)placePhoto(p.pin,p.anchor,Boolean(current.photos));
     // Edge arrows that land on top of each other are pushed apart along their border.
     const edges=photoPins.filter(p=>!p.pin.hidden && p.pin.classList.contains("is-edge")).map(p=>({pin:p.pin,r:p.pin.getBoundingClientRect()}));
@@ -1471,7 +1489,8 @@ export async function start(sections) {
       const centroidStudy=current.id==="centroide";
       const ink=cut ? (cut.node===choice ? cut.color : "#828993") :
         contour ? "#476e69" :
-        centroidStudy && names.has("centroide") ? "#be5b2e" : null;
+        centroidStudy && names.has("centroide") ? "#be5b2e" :
+        sourceMaterial?.name==="Revit vidrio" ? null : current.zones?.find(z=>hasAny(names,z.parts))?.color;
       object.material = materialFor(
         object, selected?.length && !highlighted ? "ghost" : role, highlighted,
         current.id === "zonificacion" && highlighted ? zone : undefined,
@@ -1490,7 +1509,7 @@ export async function start(sections) {
     access.group.visible=showSite && !current.profiles && (!filter || ["terreno","estacionamiento"].includes(filter));
     // The fence stands on the property line, so the painted line only shows while there is no fence.
     if(access.group.visible)for(const {object,names} of renderables)if(names.has("poligono"))object.visible=false;
-    zoneGroup.visible=Boolean(current.zones);urbanGroup.visible=Boolean(current.photos);if(!current.photos && hot!==null)setHot(null);
+    for(const [id,group] of zoneGroups)group.visible=id===current.id;urbanGroup.visible=Boolean(current.photos);if(!current.photos && hot!==null)setHot(null);
     infraGroup.visible=Boolean(current.layers?.some(l=>l.points));
     emphasized=infraGroup.visible && infraParts.has(choice) ? choice : null;
     for(const [node,{group}] of infraParts)group.visible=!emphasized || node===emphasized;

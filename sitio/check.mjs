@@ -114,11 +114,15 @@ for(const [hex,level] of [["7daf69",0],["b9cd69",1],["b8c68f",1],["ffff69",2],["
  assert.equal(riskLevel(...[0,2,4].map(i=>parseInt(hex.slice(i,i+2),16))),level,"risk level of #"+hex);
 assert.deepEqual([riskLevel(0xff,0xd2,0xa0,.45),riskLevel(0xf5,0xc3,0x55,.45)],[-1,3],"a pale orange avenue is not a risk level on the strong maps");
 assert.match(viewer,/fromBufferAttribute\(parcelRisk,0\)\.getHex\(\)/,"each map needs its own plot color in the material cache");
-// S11: grey permeable and green garden zones, in plot metres, only in the free-area state.
-assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["absorcion"]);
+// Regulation zones: every one paints ground, model pieces or routes, or explains a piece drawn by its own name.
+assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["cos-cus","alturas","absorcion","instalaciones-azotea","accesibilidad","incendio","circulacion-vertical"]);
+for(const s of sections.filter(s=>s.zones))for(const z of s.zones){
+ assert.match(z.color,/^#[0-9a-f]{6}$/);assert.ok([undefined,"free","grass","plot"].includes(z.ground),z.label);
+ for(const part of z.parts ?? [])assert.ok(names.has(part)&&!s.hide.includes(part),s.id+" zone needs a visible "+part);
+}
 const zones=sections.find(s=>s.id==="absorcion").zones;
 assert.deepEqual(zones.map(z=>[z.label,z.color]),[["Permeable 30%","#8d949b"],["Jardín 70%","#5e9a4f"]]);
-for(const z of zones)for(const p of [z.pin,...z.areas.flat()])assert.ok(p[0]>=0&&p[0]<=143.1&&p[1]>=0&&p[1]<=104.7,z.label+" point outside the plot");
+for(const z of zones)for(const p of [z.pin])assert.ok(p[0]>=0&&p[0]<=143.1&&p[1]>=0&&p[1]<=104.7,z.label+" point outside the plot");
 // S7: PRE-04 infrastructure symbology on the right, with "Todos" first and points in plot metres.
 assert.deepEqual(sections.filter(s=>s.layers?.some(l=>l.points)).map(s=>s.id),["infraestructura"]);
 const infra=sections.find(s=>s.id==="infraestructura");
@@ -225,11 +229,25 @@ for(const l of infra.layers.slice(1))for(const [a,b] of l.points)
 const lawn=(a,b)=>paved(grass,a+parcel[0][0],b+parcel[0][1]);
 for(const [a,b] of [[100,2],[135,45],[60,102],[28,100],[81,20],[79,60],[78,87],[128,100]])assert.ok(lawn(a,b),"grass at "+[a,b]);
 for(const [a,b] of [[62,52],[97,52],[79.4,52.4],[80,2.3],[10,20]])assert.ok(!lawn(a,b),"path or paving at "+[a,b]);
+assert.match(viewer,/if\(solar\.visible\)for\(const r of glassParts\)/,"switching the lights off must not touch the next section's materials");
 // Client round 3: night lamps stand in the garden or on the parking sidewalks, never in a lane or a building.
 const lamps=sections.find(s=>s.id==="analisis-sitio").lamps, buildings=sections.find(s=>s.footprint).footprint;
 const inBuilding=(a,b)=>buildings.some(ring=>paved([[ring]],a,b));
 assert.ok(lamps.filter(([a])=>a>32&&a<127).length>=20&&lamps.filter(([a])=>a<=32||a>=127).length>=8,"lamps in the garden and in the parking");
 for(const [a,b] of lamps)assert.ok(streets.inPlot(a,b)&&!inBuilding(a,b)&&!paved(parking.road,a+parcel[0][0],b+parcel[0][1]),"lamp at "+[a,b]);
+// Client round 3: evacuation routes leave a building, cross the fence at a pedestrian gate, end on the street and stay out of the west parking.
+const escapes=sections.find(s=>s.id==="incendio").zones.flatMap(z=>z.routes ?? []), gates=[[22.65,0],[143,46.3],[143,71.6]];
+assert.equal(escapes.length,3);
+escapes.forEach((route,r)=>{
+ assert.ok(!streets.inPlot(...route.at(-1))&&roadway(...route.at(-1)),"route "+r+" ends on the street");
+ let crossed=false;
+ for(let i=1;i<route.length;i++)for(let t=0;t<=1;t+=.05){
+  const [a,b]=[0,1].map(k=>route[i-1][k]+(route[i][k]-route[i-1][k])*t);
+  if(i>2)assert.ok(!inBuilding(a,b),"route "+r+" enters a building at "+[a,b]);
+  assert.ok(a>40||!paved(parking.road,a+parcel[0][0],b+parcel[0][1]),"route "+r+" over the west parking at "+[a,b]);
+  if(!crossed&&!streets.inPlot(a,b)){crossed=true;assert.ok(Math.hypot(a-gates[r][0],b-gates[r][1])<1.2,"route "+r+" leaves the plot away from its gate at "+[a,b]);}
+ }
+});
 const planted=(a,b)=>paved(street.green,a+parcel[0][0],b+parcel[0][1]);
 // The canal stays inside the green area and clear of its trees.
 assert.ok(flora.water.every(([a,b])=>planted(a,b)),"canal inside the green area");

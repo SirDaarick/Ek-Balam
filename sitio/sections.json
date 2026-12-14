@@ -1758,10 +1758,11 @@
   },
   {
     "id": "cos-cus",
+    "zones": [{"label":"Área libre · ≈ 8,455 m²","color":"#f2c14e","ground":"free"},{"label":"Nivel 1 (desplante) · ≈ 5,170 m²","color":"#12396f","parts":["nivel_1"]},{"label":"Nivel 2 · ≈ 4,440 m²","color":"#2f6db5","parts":["nivel_2"]},{"label":"Nivel 3 · ≈ 4,960 m²","color":"#6aa3dc","parts":["nivel_3"]},{"label":"Nivel 4 · ≈ 4,960 m²","color":"#b3d3f2","parts":["nivel_4","azotea"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "COEFICIENTE DE OCUPACIÓN DEL SUELO (COS) Y COEFICIENTE DE UTILIZACIÓN DEL SUELO (CUS)",
     "ref": "PRE-07",
-    "text": "COS = 1 - % área libre = 1 - 0.50 = 0.50",
+    "text": ["COS = 1 - % área libre = 1 - 0.50 = 0.50","El modelo ocupa ≈ 5,170 m² de desplante (COS 0.38) y suma ≈ 19,530 m² de losas en cuatro niveles (CUS 1.43): queda dentro de ambos máximos. Medido en la maqueta, sin contar tapancos."],
     "side": "right",
     "camera": [
       100,
@@ -1774,21 +1775,17 @@
       0
     ],
     "hide": [
+      "envolvente_normativa",
       "reticula",
       "trazos_reguladores",
       "centroide",
       "plano_virtual",
       "sol",
       "vientos",
-      "ruta_accesible",
-      "edificio"
+      "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "envolvente_normativa",
-      "terreno",
-      "poligono"
-    ],
+    "isolate": ["edificio","terreno","poligono"],
     "images": [
       {
         "src": "laminas/page-11.jpg",
@@ -1803,15 +1800,15 @@
     "stats": [
       [
         "0.50",
-        "COS"
+        "COS máximo"
       ],
       [
         "2.00",
-        "CUS"
+        "CUS máximo"
       ],
       [
         "6,812.51 m²",
-        "Desplante"
+        "Desplante máximo"
       ],
       [
         "27,250.06 m²",
@@ -1821,22 +1818,17 @@
   },
   {
     "id": "alturas",
+    "zones": [{"label":"Edificio: 4 niveles","color":"#2f6db5","parts":["edificio"]},{"label":"Plano virtual: 36.54 m de altura máxima","color":"#9ccaf0","ground":"plot","height":36.54}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "ALTURAS DE EDIFICACIÓN Y RESTRICCIONES EN LA COLINDANCIA POSTERIOR DEL PREDIO",
     "ref": "PRE-07",
     "text": "Plano virtual: Ningún punto de la edificación podrá rebasar el plano virtual determinado por el ancho de la calle.",
     "side": "left",
-    "camera": [
-      123,
-      59,
-      122
-    ],
-    "target": [
-      0,
-      0,
-      0
-    ],
+    "camera": [140, 62, 138],
+    "target": [0, 12, 0],
     "hide": [
+      "plano_virtual",
+      "envolvente_normativa",
       "reticula",
       "trazos_reguladores",
       "centroide",
@@ -1845,11 +1837,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "plano_virtual",
-      "envolvente_normativa",
-      "calles"
-    ],
+    "isolate": ["edificio", "calles"],
     "images": [
       {
         "src": "laminas/page-11.jpg",
@@ -1857,7 +1845,7 @@
         "alt": "PRE-07 · NORMAS DE ORDENAMIENTO TERRITORIAL"
       }
     ],
-    "focus": "plano_virtual",
+    "focus": "edificio",
     "section": "I",
     "item": 10,
     "key": "PRE-07"
@@ -1867,7 +1855,7 @@
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "ÁREA LIBRE DE CONSTRUCCIÓN Y RECARGA DE AGUAS PLUVIALES AL SUBSUELO",
     "ref": "PRE-07",
-    "text": "30% del área libre requerida con materiales permeables. 70% deberá mantenerse como área ajardinada.",
+    "text": ["30% del área libre requerida con materiales permeables. 70% deberá mantenerse como área ajardinada.","El 70% de 6,812.51 m² de área libre son 4,768.76 m². La maqueta tiene ≈ 5,000 m² de jardín."],
     "side": "right",
     "camera": [
       20,
@@ -1895,28 +1883,7 @@
       "terreno",
       "poligono"
     ],
-    "zones": [
-      {
-        "label": "Permeable 30%",
-        "color": "#8d949b",
-        "pin": [124, 55],
-        "areas": [
-          [[0, 0], [22, 0], [22, 50.6], [0, 50.6]],
-          [[105, 6], [142.96, 6], [142.4, 104.7], [105, 104.7]]
-        ]
-      },
-      {
-        "label": "Jardín 70%",
-        "color": "#5e9a4f",
-        "pin": [72, 49.5],
-        "areas": [
-          [[22, 0], [143, 0], [142.96, 6], [105, 6], [105, 10], [22, 10]],
-          [[22, 10], [40, 10], [40, 89], [24.3, 89], [24.4, 50.6], [22, 50.6]],
-          [[24.3, 89], [105, 89], [105, 104.7], [24.1, 104.7]],
-          [[62, 10], [82, 10], [82, 43], [94, 43], [94, 56], [82, 56], [82, 89], [62, 89], [62, 56], [50, 56], [50, 43], [62, 43]]
-        ]
-      }
-    ],
+    "zones": [{"label":"Permeable 30%","color":"#8d949b","pin":[134,58],"ground":"free"},{"label":"Jardín 70%","color":"#5e9a4f","pin":[60,98],"ground":"grass"}],
     "images": [
       {
         "src": "laminas/page-11.jpg",
@@ -1931,6 +1898,7 @@
   },
   {
     "id": "instalaciones-azotea",
+    "zones": [{"label":"Azotea: lugar de las instalaciones","color":"#2f6db5","parts":["azotea"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "INSTALACIONES PERMITIDAS POR ENCIMA DEL NÚMERO DE NIVELES",
     "ref": "PRE-07-A",
@@ -1957,9 +1925,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "azotea"
-    ],
+    "isolate": [],
     "images": [
       {
         "src": "laminas/page-12.jpg",
@@ -2046,6 +2012,7 @@
   },
   {
     "id": "accesibilidad",
+    "zones": [{"label":"Ruta accesible","color":"#e0701a","parts":["ruta_accesible"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "ESTACIONAMIENTOS Y ACCESIBILIDAD",
     "ref": "PRE-07-A",
@@ -2091,21 +2058,14 @@
   },
   {
     "id": "incendio",
+    "zones": [{"label":"Ruta de evacuación","color":"#e3211c","routes":[[[39.5,55],[34.5,53.6],[32.3,50],[32,45],[29.6,39],[27.3,33.5],[27.3,22],[27.3,10.5],[27,8.6],[25.4,6.7],[22.7,2.5],[22.65,-2],[22.65,-5.5]],[[120.5,56.5],[123.5,51.5],[127.5,49.2],[133,48.8],[138.5,48.4],[140.8,46.5],[143.1,46.3],[148.5,46.3]],[[120.5,56.5],[122.4,61.5],[126,65.6],[131,67.4],[134,69],[138.5,71],[143,71.6],[148.5,71.6]]]},{"label":"Muro RF-120","color":"#e39a84","parts":["muros_RF120"]},{"label":"Muro RF-60","color":"#e0d493","parts":["muros_RF60"]},{"label":"Escaleras","color":"#2f6db5","parts":["nucleo_escaleras"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "NORMAS PARA VIVIENDA",
     "ref": "PRE-07-H",
-    "text": "El proyecto arquitectónico debe identificar mediante simbología clara cuáles muros y losas operan como barreras cortafuego (ej.",
+    "text": "El proyecto arquitectónico debe identificar mediante simbología clara cuáles muros y losas operan como barreras cortafuego (ej. Muro RF-60 o Muro RF-120), garantizando la compartimentación del inmueble.",
     "side": "left",
-    "camera": [
-      46,
-      36,
-      64
-    ],
-    "target": [
-      0,
-      0,
-      0
-    ],
+    "camera": [25, 160, 98],
+    "target": [5, 0, -12],
     "hide": [
       "reticula",
       "trazos_reguladores",
@@ -2136,6 +2096,7 @@
   },
   {
     "id": "circulacion-vertical",
+    "zones": [{"label":"Elevadores","color":"#e0701a","parts":["elevadores"]},{"label":"Escaleras","color":"#2f6db5","parts":["nucleo_escaleras"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "ELEVADORES EN RUTAS ACCESIBLES",
     "ref": "PRE-07-C",

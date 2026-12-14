@@ -207,6 +207,11 @@ async function init(){
    for(const [value,label] of s.stats){const tile=el("div");tile.append(el("dt",label),el("dd",value));stats.append(tile);}
    panel.append(stats);
   }
+  if(s.zones){
+   const legend=el("ul");legend.className="risk-legend zone-legend";legend.setAttribute("aria-label","Colores en la maqueta");
+   for(const z of s.zones){const li=el("li",z.label);li.style.setProperty("--level-color",z.color);legend.append(li);}
+   panel.append(legend);
+  }
   for(const t of (Array.isArray(s.text)?s.text:[s.text]).filter(Boolean)){
    const words=t.split(/\s+/);
    if(words.length<=70)panel.append(el("p",t));
@@ -223,11 +228,6 @@ async function init(){
   if(s.profiles || s.layers)studyChoices(panel,s);
   if(s.flora)floraCard(panel,s);
   if(s.carousel){carousels.set(s.id,carousel(s));part.classList.add("has-carousel");}
-  if(s.zones){
-   const legend=el("ul");legend.className="risk-legend zone-legend";legend.setAttribute("aria-label","Distribución del área libre en la maqueta");
-   for(const z of s.zones){const li=el("li",z.label);li.style.setProperty("--level-color",z.color);legend.append(li);}
-   panel.append(legend);
-  }
   if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","viabilidad":"Costos e ingresos estimados"};
    const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row){
     const cell=el("td");if(/^(pasa|cumple|no pasa|no cumple)$/i.test(v)){
