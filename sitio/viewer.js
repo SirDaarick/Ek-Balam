@@ -2,7 +2,7 @@ import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
 import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
 import { extendRim, riskLevel } from "./ground.js";
-import { greenTop, groundPlan, inRing, makeGrass, makeStreets, streetLift, walkTop, within } from "./streets.js";
+import { greenTop, groundPlan, inRing, makeGrass, makeStreets, placeTables, streetLift, walkTop, within } from "./streets.js";
 import { parking, grass as lawns } from "./pavement.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
@@ -214,11 +214,82 @@ function settleHouses(geometries, groundHeight) {
   for (const geometry of geometries) { geometry.computeBoundingBox(); geometry.computeBoundingSphere(); }
 }
 
+const decoderPath = "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/";
+
 export async function start(sections) {
   const canvas = document.querySelector("canvas");
   const caption = document.querySelector("#scene-caption");
   const freeTools = document.querySelector("#free-tools");
   const isolate = document.querySelector("#isolate");
+  const planPick = document.querySelector("#plan");
+  // Floor levels of the west block in Revit (m): planta baja, niveles 1 to 3.
+  const planFloors = [0, 3.5, 7, 10.5];
+  const cutPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), clips = new Map();
+  // Cut walls are open at the top, so their inner faces must show from above.
+  const clipped = material => {
+    if (!clips.has(material)) clips.set(material, Object.assign(material.clone(), { clippingPlanes: [cutPlane], side: THREE.DoubleSide }));
+    return clips.get(material);
+  };
+  // A prototype is drawn last, over a white wash that fades everything else.
+  const fronts = new Map();
+  const inFront = object => {
+    const material = object.material;
+    if (!fronts.has(material)) fronts.set(material, Object.assign(material.clone(), { transparent: true, forceSinglePass: true }));
+    object.material = fronts.get(material);
+    object.renderOrder = material.transparent ? 12 : 11;
+  };
+  const wash = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: "void main(){ gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: "void main(){ gl_FragColor = vec4(1., 1., 1., .72); }" }));
+  wash.renderOrder = 10; wash.frustumCulled = false; wash.visible = false;
+  // Nothing faded may hide the prototype, so it starts on a clean depth buffer.
+  wash.onAfterRender = renderer => { renderer.state.buffers.depth.setMask(true); renderer.clearDepth(); };
+  // The furniture is heavy and only shows in floor plans and prototypes, so its file loads on the first visit to one of them.
+  // It lists every shape once and, per level or prototype, where its copies stand (3x4 placements in the building's own axes).
+  let furniture, furnished;
+  const furnitureSets = new Map();
+  async function loadFurniture() {
+    const draco = new DRACOLoader().setDecoderPath(decoderPath);
+    try {
+      const { scene: file } = await new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL("../modelo/muebles.glb", import.meta.url).href);
+      const shapes = new Map();
+      let sets;
+      file.traverse(o => {
+        if (o.userData.sets) sets = JSON.parse(o.userData.sets);
+        const id = o.isMesh && Number(/^mueble_(\d+)_/.exec(o.name)?.[1]);
+        if (o.isMesh) shapes.set(id, [...(shapes.get(id) ?? []), o]);
+      });
+      // glTF is Y up and Revit Z up: turn each placement the same way the shapes were.
+      const turn = new THREE.Matrix4().makeRotationX(-Math.PI / 2), back = turn.clone().invert();
+      for (const [name, places] of Object.entries(sets)) {
+        const group = new THREE.Group(), byShape = new Map();
+        for (const [id, ...m] of places) byShape.set(id, [...(byShape.get(id) ?? []), new THREE.Matrix4().set(...m, 0, 0, 0, 1).premultiply(turn).multiply(back)]);
+        for (const [id, spots] of byShape) for (const { geometry, material } of shapes.get(id)) {
+          material.flatShading = true;
+          const copies = new THREE.InstancedMesh(geometry, material, spots.length);
+          spots.forEach((m, i) => copies.setMatrixAt(i, m));
+          // Floor plans cut the furniture together with the walls, so nothing stands above them.
+          if (name.startsWith("prototipo_")) inFront(copies);
+          else { copies.material = clipped(material); if (name === "1") copies.renderOrder = -4; }   // before the ground lid
+          group.add(copies);
+        }
+        group.visible = false;
+        named.get("edificio").add(group);
+        furnitureSets.set(name, group);
+      }
+      showFurniture(furnished);
+    } catch (error) {
+      console.warn("Furniture not loaded", error);
+      furniture = undefined;      // the next visit tries again
+    } finally {
+      draco.dispose();
+    }
+  }
+  function showFurniture(set) {
+    furnished = set;
+    if (set) furniture ??= loadFurniture();
+    for (const [name, group] of furnitureSets) group.visible = name === set;
+    queueDraw();
+  }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Keep centimetre-scale paving and markings distinct even in the aerial views.
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: "high-performance" });
@@ -228,6 +299,7 @@ export async function start(sections) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xffffff);
+  scene.add(wash);
   const sky = new THREE.HemisphereLight(0xffffff, 0xabb4c1, 1.5);
   // Sun-study sky tones: day (the default look), dawn/dusk glow and night.
   const daySky = new THREE.Color(0xffffff), dayGround = new THREE.Color(0xabb4c1), dawnSky = new THREE.Color(0xf3c08f), nightSky = new THREE.Color(0x1b2740), moonlight = new THREE.Color(0x8ea3d4), nightGround = new THREE.Color(0x4a587c);
@@ -236,7 +308,7 @@ export async function start(sections) {
   key.position.set(-100, 200, 115);
   scene.add(key);
 
-  const decoder = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
+  const decoder = new DRACOLoader().setDecoderPath(decoderPath);
   let model;
   try {
     ({ scene: model } = await new GLTFLoader().setDRACOLoader(decoder).loadAsync(new URL("../modelo/maqueta.glb", import.meta.url).href,event=>{
@@ -356,6 +428,7 @@ export async function start(sections) {
     result.computeVertexNormals();
     return result;
   }
+  for (const part of ["Teak","Metal","Stone"]) placeTables(named.get("jardin_"+part).geometry, part==="Stone" ? .2 : 0);
   for (const part of renderables) {
     if (hasAny(part.names,siteMarks) || hasAny(part.names,exteriorParts)) {
       part.draped=(hasAny(part.names,sketchMarks) ? drapeStrokes : drape)(part.sourceGeometry);
@@ -436,6 +509,15 @@ export async function start(sections) {
   relief.parent.add(access.group);
   const grass=makeGrass(drape);
   relief.parent.add(grass);
+  // The terrain rises above some ground floors. The ground storey is drawn first, then this invisible lid over its footprint keeps the terrain out.
+  const storeyShapes=JSON.parse(named.get("edificio").userData.outline).map(rings=>{
+    const [shape,...holes]=rings.map(ring=>new THREE.Shape(ring.map(p=>new THREE.Vector2(...p))));
+    shape.holes=holes;return shape;
+  });
+  const groundLid=new THREE.Mesh(drape(new THREE.ShapeGeometry(storeyShapes).rotateX(Math.PI/2).translate(0,.06,0)),new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide}));
+  groundLid.renderOrder=-3;relief.parent.add(groundLid);
+  const groundStorey=renderables.filter(r=>r.names.has("nivel_1"));
+  for(const {object} of groundStorey)object.renderOrder=-4;
   // Garden and parking share one cutting plane, so they can appear from north to south as if plotted.
   const sweep=new THREE.Plane(new THREE.Vector3(0,0,-1),1e6);gl.localClippingEnabled=true;
   for(const r of renderables)if(hasAny(r.names,exteriorParts))r.sourceMaterial.clippingPlanes=[sweep];
@@ -1488,6 +1570,14 @@ export async function start(sections) {
     if (current.profiles && !reliefPlan) reliefPlan = createReliefPlan();
     if (reliefPlan) reliefPlan.visible = showSite && Boolean(current.profiles);
     let treesShown=false;
+    // A floor plan cuts the building like a drawing: 1.2 m above that floor of the west block (`plan` 1 = ground floor).
+    // A prototype shows in its own dwelling, with the building cut at `cut` metres and its furniture in place.
+    const prototype = selected?.find(name => name.startsWith("prototipo_"));
+    const plan = mode() === "free" ? Number(planPick?.value || 0) : 0;
+    const height = prototype ? sections.find(s => s.focus === prototype).cut : plan ? planFloors[plan - 1] + 1.2 : undefined;
+    if (height !== undefined) cutPlane.constant = named.get("edificio").localToWorld(new THREE.Vector3(0, height, 0)).y;
+    wash.visible = Boolean(prototype);
+    showFurniture(prototype ?? (plan && !filter ? String(plan) : undefined));
     for (const { object, names, role, zone, sourceMaterial, sourceGeometry, draped, risk } of renderables) {
       object.geometry=draped ?? sourceGeometry;
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
@@ -1499,8 +1589,7 @@ export async function start(sections) {
       }
       // The original slab remains a reference for framing and map votes only.
       if (names.has("terreno")) { object.visible=false; continue; }
-      if (names.has("edificio") && selected?.some(name => name.startsWith("prototipo_"))) object.visible = false;
-      // The furnished units share one spot, so each shows only in its own section. The roof plate closes the building and lifts off where levels are studied.
+      // Each prototype repeats a dwelling of the building, so it shows only in its own section. The roof plate closes the building and lifts off where levels are studied.
       if (!highlighted && (names.has("prototipos") || (names.has("azotea") && selected?.length))) object.visible = false;
       const cut=cuts.find(c=>names.has(c.node));
       const contour=names.has("curvas_nivel");
@@ -1524,10 +1613,12 @@ export async function start(sections) {
         centroidStudy && names.has("centroide") ? "#be5b2e" :
         sourceMaterial?.name==="Revit vidrio" ? null : current.zones?.find(z=>hasAny(names,z.parts))?.color;
       object.material = materialFor(
-        object, selected?.length && !highlighted ? "ghost" : role, highlighted,
+        object, selected?.length && !highlighted && !(prototype && names.has("edificio")) ? "ghost" : role, highlighted,
         current.id === "zonificacion" && highlighted ? zone : undefined,
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
+      if (height !== undefined && names.has("edificio")) object.material = clipped(object.material);
+      if (prototype && names.has(prototype)) inFront(object);
       if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }
     const strip=greenStrip.risk, painted=strip && riskIndex>=0;
@@ -1537,6 +1628,7 @@ export async function start(sections) {
     transition.visible=!current.profiles;
     // Streets keep their asphalt in every section that shows the neighborhood, even when its houses fade.
     streets.visible=!current.profiles && !current.hide.includes("calles") && (!filter || filter==="calles");
+    groundLid.visible=!current.profiles && groundStorey.some(r=>r.object.visible && !r.object.material.transparent);
     grass.visible=showSite && !current.profiles && (!filter || ["terreno","jardin"].includes(filter));
     access.group.visible=showSite && !current.profiles && (!filter || ["terreno","estacionamiento"].includes(filter));
     // The fence stands on the property line, so the painted line only shows while there is no fence.
@@ -1636,6 +1728,7 @@ export async function start(sections) {
     const animate = !first && !reduced.matches, stagger = animate && Boolean(window.gsap);
     if (stagger) motion = window.gsap.timeline({ onUpdate: queueDraw });
     if (isolate) isolate.value = "";
+    if (planPick) planPick.value = "0";
     if (freeTools) freeTools.hidden = effect !== "free";
     canvas.style.touchAction = effect === "free" ? "none" : "pan-y";
     controls.enablePan = effect === "free";
@@ -1788,6 +1881,13 @@ export async function start(sections) {
     if (current?.id === e.detail.id) apply(sections.find(s => s.id === e.detail.id));
   });
   isolate?.addEventListener("change", styleScene);
+  // Choosing a floor plan looks down on the building from almost straight above.
+  planPick?.addEventListener("change", () => {
+    styleScene();
+    if (planPick.value === "0" || !controls.enabled) return queueDraw();
+    const center = bounds("edificio").getCenter(new THREE.Vector3());
+    glide(new THREE.Vector3(.02, 1, .3).setLength(modelSize * .32).add(center), center, { ...frame });
+  });
   reduced.addEventListener("change", () => {
     if (current) apply(current, true);
   });

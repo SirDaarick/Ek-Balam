@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile,stat} from "node:fs/promises";
 import {extendRim,riskLevel} from "./ground.js";
-import {street,parking,ramps,grass} from "./pavement.js";
+import {street,parking,ramps,grass,tables} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
 import {applyPose,flyTo,poseOf,stepFlight} from "./camera.js";
 const here=file=>new URL(file,import.meta.url);
@@ -385,6 +385,12 @@ for (const [group,parts] of [["jardin",["Planting","Meadow","Court","Reserve"]],
 }
 
 for(const loop of step("trazo-edificio").footprint)assert.ok(loop.length>=4 && loop.every(([a,b])=>a>=0 && a<=130 && b>=0 && b<=110));
+// Courtyard tables: thirteen, with room for the stools between them and none under the canopies on either side.
+assert.equal(tables.length,13);
+tables.forEach(([,[x,z]],i)=>{
+ assert.ok(x>-15.95+.57&&x<23.95-.94,"table "+i+" under a canopy");
+ for(const [,[u,v]] of tables.slice(0,i))assert.ok(Math.hypot(x-u,z-v)>1.9,"tables too close");
+});
 // Structural axes from the DWG, drawn as "M a b a b" segments inside the plot.
 const axes=step("trazo-edificio").grid.split("M").filter(Boolean).map(p=>p.trim().split(/\s+/).map(Number));
 assert.ok(axes.length>=20 && axes.every(p=>p.length===4 && p.every(Number.isFinite) && p.every((v,i)=>v>=0 && v<=(i%2?110:130))));
@@ -393,11 +399,17 @@ assert.deepEqual(["title","subtitle"].map(k=>sections.find(s=>s.id==="seccion-i"
 assert.deepEqual(sections.find(s=>s.id==="usuario").images.map(i=>i.src),["laminas/page-31.jpg","laminas/page-32.jpg","laminas/page-33.jpg"]);
 for(const id of ["radio-influencia","perfil-estudiantil","oferta-analoga","anexo","mobiliario","vm-houses"])assert.ok(!sections.some(s=>s.id===id),id+" was removed");
 // Blokey opens from walls only: never from plates, roof or cores, nor from the top of a wall. Its courses must bond.
-for(const name of ["azotea","nivel_1_losa","nivel_1_elevadores_muro","nivel_4_vidrio"])assert.ok(names.has(name)&&!isWall(name,0),name+" is not a wall");
+for(const name of ["azotea","nivel_1_losa","nivel_2_elevadores_muro","nivel_4_vidrio"])assert.ok(names.has(name)&&!isWall(name,0),name+" is not a wall");
 for(const name of ["prototipo_3_muro","nivel_2_muro","nivel_4_ladrillo"])assert.ok(names.has(name)&&isWall(name,0)&&!isWall(name,1),name+" is a wall");
 // The building and its eight dwelling prototypes each bring geometry.
 const revit=model.nodes.filter(n=>/^(edificio|prototipo_\d)$/.test(n.name));
 assert.equal(revit.length,9);assert.ok(revit.every(n=>n.children?.length));
+// Furniture loads apart: every floor and prototype has its set, and each entry points at a modelled shape with a 3x4 placement.
+const furniture=await readFile(new URL("../modelo/muebles.glb",import.meta.url));
+const furnitureNodes=JSON.parse(furniture.subarray(20,20+furniture.readUInt32LE(12)).toString()).nodes;
+const placed=JSON.parse(furnitureNodes.find(n=>n.extras?.sets).extras.sets), shapes=new Set(furnitureNodes.map(n=>Number(/^mueble_(\d+)_/.exec(n.name)?.[1])));
+for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.focus)).map(s=>s.focus)])assert.ok(placed[set]?.length && placed[set].every(([id,...m])=>shapes.has(id) && m.length===12 && m.every(Number.isFinite)),"furniture of "+set);
+assert.ok(sections.filter(s=>/^prototipo_/.test(s.focus)).every(s=>Number.isFinite(s.cut)),"each prototype has its cut height");
 assert.deepEqual(courses[0],[0,0]);
 for(const [x,y] of courses)if(y)assert.equal(courses.filter(([u,v])=>v===y-block.height&&Math.abs(u-x)===block.length/2).length,2,"each block sits across two below");
 console.log(`Verified ${sections.length} states, five sections, camera targets, GLB references and sheet assets.`);

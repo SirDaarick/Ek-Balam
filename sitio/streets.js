@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { street, parking, ramps, lanes, grass } from "./pavement.js";
+import { street, parking, ramps, lanes, grass, tables } from "./pavement.js";
 
 // Heights above the draped ground, in metres.
 export const roadTop = .05, walkTop = .19, greenTop = .12, grassTop = .03;
@@ -8,6 +8,15 @@ const asphalt = 0x3b4045, concrete = 0xa9afb4, yellow = 0xf3b81a, rampBlue = 0x4
 const layers = ({ road, walk, curb, green = [], path = [] }) => [[green, 0x86ad66, greenTop], [path, 0xbfc3c5, walkTop], [road, asphalt, roadTop], [walk, concrete, walkTop], [curb, yellow, walkTop]];
 // Flat outlines of the parking surfaces and the grass, for the plan drawn over the contour study.
 export const groundPlan = [[grass, lawn, grassTop], ...layers(parking)].flatMap(([areas, color, height]) => areas.map(rings => ({ rings: rings.map(ring => ring.map(([x, z]) => ({ x, z }))), color, height })));
+
+// `above` leaves the paving stones under the tables where they are.
+export function placeTables(geometry, above = 0) {
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const move = p.getY(i) > above && tables.find(([[x, z]]) => Math.hypot(p.getX(i) - x, p.getZ(i) - z) < .98);
+    if (move) p.setXYZ(i, p.getX(i) + move[1][0] - move[0][0], p.getY(i), p.getZ(i) + move[1][1] - move[0][1]);
+  }
+}
 
 export const inRing = (ring, x, z) => ring.reduce((inside, [ax, az], i) => {
   const [bx, bz] = ring.at(i - 1);

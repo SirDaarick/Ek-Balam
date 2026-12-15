@@ -3250,10 +3250,11 @@
   },
   {
     "id": "prototipo-1",
-    "label": "Prototipo 1 (Bitiah Hidai Alcántara Herrera)",
-    "title": "PROTOTIPO 1 -BITIAH HIDAI ALCANTARA HERRERA",
+    "label": "Prototipo 1 — Departamento Compartido",
+    "title": "PROTOTIPO 1",
+    "subtitle": "Habitación simple · 4 personas",
     "ref": "PRE-58",
-    "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
+    "text": "Departamento en un solo nivel con 2 recámaras para dos personas cada una, estancia con sofás y televisión, cocina con barra y un baño completo.",
     "side": "left",
     "camera": [
       10,
@@ -3283,7 +3284,7 @@
       {
         "src": "laminas/page-78.jpg",
         "key": "PRE-58",
-        "alt": "PRE-58 · PROTOTIPO 1 -BITIAH HIDAI ALCANTARA HERRERA"
+        "alt": "PRE-58 · PROTOTIPO 1"
       },
       {
         "src": "laminas/page-79.jpg",
@@ -3292,6 +3293,7 @@
       }
     ],
     "focus": "prototipo_1",
+    "cut": 9.95,
     "table": {
       "headers": [
         "Espacio",
@@ -3383,9 +3385,10 @@
   {
     "id": "prototipo-2",
     "label": "Prototipo 2 — Casa Dúplex",
-    "title": "PROTOTIPO 2 -ALCANTARA HERRERA BITIAH",
+    "title": "PROTOTIPO 2",
+    "subtitle": "Habitación dúplex · 4 personas",
     "ref": "PRE-60",
-    "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
+    "text": "Departamento en dos niveles. Planta baja: sala, comedor, cocina con barra, una recámara y un baño. Planta alta: una recámara doble, una individual y un segundo baño.",
     "side": "right",
     "camera": [
       -13,
@@ -3415,7 +3418,7 @@
       {
         "src": "laminas/page-80.jpg",
         "key": "PRE-60",
-        "alt": "PRE-60 · PROTOTIPO 2 -ALCANTARA HERRERA BITIAH"
+        "alt": "PRE-60 · PROTOTIPO 2"
       },
       {
         "src": "laminas/page-81.jpg",
@@ -3424,6 +3427,7 @@
       }
     ],
     "focus": "prototipo_2",
+    "cut": 1.25,
     "table": {
       "headers": [
         "Espacio",
@@ -3515,9 +3519,10 @@
   {
     "id": "prototipo-3",
     "label": "Prototipo 3 — Casa Dúplex",
-    "title": "PROTOTIPO 3 -DIEGO RIVIELLO LAVANDERA",
+    "title": "PROTOTIPO 3",
+    "subtitle": "Habitación dúplex · 4 personas",
     "ref": "PRE-62",
-    "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
+    "text": "Departamento en dos niveles. Planta baja: sala, comedor, cocina con barra, una recámara y un baño. Planta alta: una recámara doble, una individual y un segundo baño.",
     "side": "left",
     "camera": [
       13,
@@ -3547,7 +3552,7 @@
       {
         "src": "laminas/page-82.jpg",
         "key": "PRE-62",
-        "alt": "PRE-62 · PROTOTIPO 3 -DIEGO RIVIELLO LAVANDERA"
+        "alt": "PRE-62 · PROTOTIPO 3"
       },
       {
         "src": "laminas/page-83.jpg",
@@ -3556,6 +3561,7 @@
       }
     ],
     "focus": "prototipo_3",
+    "cut": -1.95,
     "table": {
       "headers": [
         "Espacio",
@@ -3647,9 +3653,10 @@
   {
     "id": "prototipo-4",
     "label": "Prototipo 4 — Departamento Compartido",
-    "title": "PROTOTIPO 4 -DIEGO RIVIELLO LAVANDERA",
+    "title": "PROTOTIPO 4",
+    "subtitle": "Habitación simple · 4 personas",
     "ref": "PRE-64",
-    "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
+    "text": "Departamento compartido en un solo nivel con 2 recámaras para dos personas cada una, cocina con barra para comer y un baño.",
     "side": "right",
     "camera": [
       -10,
@@ -3679,7 +3686,7 @@
       {
         "src": "laminas/page-84.jpg",
         "key": "PRE-64",
-        "alt": "PRE-64 · PROTOTIPO 4 -DIEGO RIVIELLO LAVANDERA"
+        "alt": "PRE-64 · PROTOTIPO 4"
       },
       {
         "src": "laminas/page-85.jpg",
@@ -3688,6 +3695,7 @@
       }
     ],
     "focus": "prototipo_4",
+    "cut": 6.45,
     "table": {
       "headers": [
         "Espacio",
@@ -3747,9 +3755,10 @@
   {
     "id": "prototipo-5",
     "label": "Prototipo 5-7 — Departamento Compartido",
-    "title": "PROTOTIPO 5 - JUÁREZ AGUIRRE VALERIA",
+    "title": "PROTOTIPO 5",
+    "subtitle": "Habitación simple · 4 personas",
     "ref": "PRE-66",
-    "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
+    "text": "Departamento compartido en un solo nivel con 2 recámaras para dos personas cada una, estancia con sofás y televisión, cocina con barra y un baño completo.",
     "side": "left",
     "camera": [
       10,
@@ -3779,7 +3788,7 @@
       {
         "src": "laminas/page-86.jpg",
         "key": "PRE-66",
-        "alt": "PRE-66 · PROTOTIPO 5 - JUÁREZ AGUIRRE VALERIA"
+        "alt": "PRE-66 · PROTOTIPO 5"
       },
       {
         "src": "laminas/page-87.jpg",
@@ -3788,6 +3797,7 @@
       }
     ],
     "focus": "prototipo_5",
+    "cut": 9.95,
     "table": {
       "headers": [
         "Espacio",
@@ -3855,9 +3865,10 @@
   {
     "id": "prototipo-6",
     "label": "Prototipo 5-7 — Departamento Compartido",
-    "title": "PROTOTIPO 6 - JUÁREZ AGUIRRE VALERIA",
+    "title": "PROTOTIPO 6",
+    "subtitle": "Habitación simple · 1 persona",
     "ref": "PRE-68",
-    "text": "Planta arquitectónica · Corte A-A′ · Corte B-B′",
+    "text": "Cuarto individual en un solo nivel con cama, escritorio, armario, repisas y baño propio con regadera. Se muestran dos cuartos contiguos.",
     "side": "right",
     "camera": [
       -8,
@@ -3887,7 +3898,7 @@
       {
         "src": "laminas/page-88.jpg",
         "key": "PRE-68",
-        "alt": "PRE-68 · PROTOTIPO 6 - JUÁREZ AGUIRRE VALERIA"
+        "alt": "PRE-68 · PROTOTIPO 6"
       },
       {
         "src": "laminas/page-89.jpg",
@@ -3896,6 +3907,7 @@
       }
     ],
     "focus": "prototipo_6",
+    "cut": 2.95,
     "table": {
       "headers": [
         "Espacio",
@@ -3939,9 +3951,10 @@
   {
     "id": "prototipo-7",
     "label": "Prototipo 5-7 — Departamento Compartido",
-    "title": "PROTOTIPO 7 - EVALUACIÓN NORMATIVA",
+    "title": "PROTOTIPO 7",
+    "subtitle": "Habitación simple · 1 persona",
     "ref": "PRE-70",
-    "text": "Planta arquitectónica · Corte A-A′",
+    "text": "Cuarto individual en un solo nivel con cama, escritorio, armario, repisas y baño propio con regadera. Se muestran tres cuartos contiguos.",
     "side": "left",
     "camera": [
       8,
@@ -3975,6 +3988,7 @@
       }
     ],
     "focus": "prototipo_7",
+    "cut": 2.95,
     "table": {
       "headers": [
         "Espacio",
@@ -4018,9 +4032,10 @@
   {
     "id": "prototipo-8",
     "label": "Prototipo 8 — Adaptado Inclusivo",
-    "title": "PROTOTIPO 8 - EVALUACIÓN NORMATIVA",
+    "title": "PROTOTIPO 8",
+    "subtitle": "Habitación simple · 2 personas",
     "ref": "PRE-71",
-    "text": "Planta arquitectónica · Corte A-A′",
+    "text": "Cuarto adaptado en un solo nivel con 2 camas, 2 escritorios, armarios, repisas y un baño amplio accesible con regadera.",
     "side": "right",
     "camera": [
       -8,
@@ -4059,6 +4074,7 @@
       }
     ],
     "focus": "prototipo_8",
+    "cut": 2.95,
     "table": {
       "headers": [
         "Espacio",

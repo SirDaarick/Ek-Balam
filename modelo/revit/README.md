@@ -2,9 +2,9 @@
 
 Run again whenever the Revit model changes. Everything runs from the repository root in PowerShell.
 
-1. In Revit, export two IFC files to `modelo/`: **IFC4 Reference View**, coordinate base **Project Base Point**, only elements visible in the view.
-   - `edificio-avance.ifc` from view `EXPORT_WEB` (building only, no furniture or terrain).
-   - `edificio-completo.ifc` from view `{3D}` (furniture and the loose prototype modules).
+1. In Revit, export the whole model to `modelo/edificio-final.ifc`: **File > Export > IFC**, setup **IFC4 Reference View [Arquitectura]**, and under *Modify setup > Geographic reference* set the coordinate base to **Project Base Point**. About 15 minutes; Revit shows "not responding" meanwhile.
+   The final model (2026-12-14) needs no special view: the building and the furniture are read apart, and `classify.py` turns the ~17k lattice blocks into panels.
+   Do the same with `VIVIENDA COLECTIVA (1) (1).rvt` into `modelo/edificio-planta-baja.ifc`: the team works on two copies and only this one has the finished ground floor. `with_ground` in `classify.py` joins them: the west ground floor and its duplexes come from this copy, the floors above from the main one lowered 2.1 m (`DROP`) so they rest on it, and the east ground floor gets only what the main copy lacks. The team still has to confirm the real height of the west block.
 2. Once, create the Python environment:
    ```powershell
    python -m venv "$env:USERPROFILE\ifcenv"
@@ -12,13 +12,20 @@ Run again whenever the Revit model changes. Everything runs from the repository 
    ```powershell
    & "$env:USERPROFILE\ifcenv\Scripts\pip.exe" install ifcopenshell numpy shapely
    ```
-3. Classify (about 4 minutes):
+3. Read the furniture of each file (about 5 minutes each), then join everything (about an hour):
    ```powershell
-   & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\classify.py modelo\edificio-avance.ifc modelo\edificio-completo.ifc "$env:TEMP\parts.pkl"
+   & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\furniture.py modelo\edificio-final.ifc "$env:TEMP\furn_a.pkl"
    ```
-4. Build the light model:
    ```powershell
-   E:\blender\blender.exe -b --factory-startup --python modelo\revit\build.py -- "$env:TEMP\parts.pkl" "$env:TEMP\edificio.glb"
+   & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\furniture.py modelo\edificio-planta-baja.ifc "$env:TEMP\furn_b.pkl"
+   ```
+   ```powershell
+   & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\classify.py modelo\edificio-final.ifc modelo\edificio-planta-baja.ifc "$env:TEMP\furn_a.pkl" "$env:TEMP\furn_b.pkl" "$env:TEMP\parts.pkl"
+   ```
+   It stops if a prototype's dwelling comes out without walls or furniture.
+4. Build both models. `muebles.glb` holds every piece of furniture once plus where its copies stand, per level and per prototype; the site downloads it only when a floor plan or a prototype is opened:
+   ```powershell
+   E:\blender\blender.exe -b --factory-startup --python modelo\revit\build.py -- "$env:TEMP\parts.pkl" "$env:TEMP\edificio.glb" modelo\muebles.glb
    ```
 5. Put it in the site model and check:
    ```powershell
@@ -38,13 +45,18 @@ The `.ifc` files stay out of the repository (118 MB together): keep them locally
 | --- | --- | --- |
 | `FLOORS`, `ROOFS` | `classify.py` | Level heights of each block |
 | `SHAFTS` | `classify.py` | Lift positions, read off the plan; Revit has no lifts yet |
-| `MODULES` | `classify.py` | Where each furnished prototype stands in Revit |
+| `DWELLINGS` | `classify.py` | The dwelling that shows each prototype, with its outline and floor. 3, 5, 6, 7 and 8 match the furnished samples of the earlier export wall by wall, 4 nearly; 1 and 2 stand in the closest dwelling. If they move, change `cut` (floor + 1.25 m) in `sitio/sections.json` too |
 | dwelling zones | `classify.py` | Assumed: A duplex, B top-floor flats, C studios |
 | `muros_RF60`, `muros_RF120` | `classify.py` | Assumed: dwelling walls and lift shafts; Revit has no fire rating |
+| `lifted` | `classify.py` | West tables and beds sit 0.4 m below their floor in Revit; they are raised here. Remove it once Revit is fixed |
+| `footing`, `within_site` | `classify.py` | Plinth from the flat ground floors down to the sloping terrain, assumed since Revit has none; Revit's flat car park and booths are left out because the site draws them on the terrain |
+| `COURTYARD`, `courtyard` | `classify.py` | Ground slabs stop under the floors above, so none covers the garden; the two benches rise to the terrain and Revit's north oval deck is left out because the site draws it. Keyed by Revit number |
+| `SHAPED` | `build.py` | Families drawn with their real shape instead of a box, which stuck out through the walls |
+| `COLORS`, facade tone | `build.py` | Client palette: Revit brick walls are the facade, navy above the stone ground floor |
+| `DROP`, `SEAM`, `TURN`, `PIVOT`, `MOVE` | `classify.py` | Where both copies meet, and the 1.5 degree turn of the west block between them |
 | `SHIFT` | `build.py` | Revit origin to plot origin |
 | `WORKSHOPS` | `build.py` | Workshops outline from sheet PRE-96 |
-| `P1`, `LOW`, `UP` | `build.py` | Prototypes 1 and 2, drawn from sheets PRE-58 and PRE-60 |
-| roofs | `classify.py` | Copied from the top floor slab; Revit has no roof yet |
+| `FOOD_COURT`, `BOOTH_MOVE` | `build.py` | Client corrections missing in Revit: the 45 extra fast food tables of the CAD plan and the round booth repeated in the west block. Remove each one once Revit has it, or it will be drawn twice |
 
 ## Dwelling types: provisional
 

@@ -1,27 +1,58 @@
-"""Step 2 (Blender). Turns parts.pkl into edificio.glb: light meshes grouped by level, scene names and finish.
+"""Step 3 (Blender). Turns parts.pkl into edificio.glb (light meshes grouped by level, scene names and finish) and
+muebles.glb (each piece of furniture once, with the list of places where it stands).
 
-blender -b --factory-startup --python build.py -- parts.pkl edificio.glb
+blender -b --factory-startup --python build.py -- parts.pkl edificio.glb muebles.glb
 """
-import collections, math, pickle, sys
+import collections, json, math, pickle, re, sys
 
 import bpy
 import numpy as np
 
-source, target = sys.argv[sys.argv.index("--") + 1:]
+source, target, furniture = sys.argv[sys.argv.index("--") + 1:]
 data = pickle.load(open(source, "rb"))
 
 # Revit plan -> site frame: both parcels measure 143.0 x 104.6 m, so matching corners only takes a shift.
 SHIFT = np.array([3.69, -4.60, 0])
-# Where the furnished units stand, one at a time, with the building hidden; cut like a floor plan so the rooms show.
-STAND = np.array([-22.0, -14.0, 0.2])
-CUT = 1.7
+CUT = 1.5      # the prototypes are cut like a floor plan, a little above the building around them
 # Talleres (sheet PRE-96, north arm of the east block); Revit only has its floor. Plot metres from the north-west corner.
 WORKSHOPS = [(88.6, 16), (123, 7.2), (121.9, 24), (102.4, 29), (87.6, 28)]
+# Client palette (reference photo, 2026-12-14): navy panels above a cream stone base, wood accents, dark grey edges and frames.
 COLORS = {
-    "muro": (.93, .92, .89), "ladrillo": (.72, .42, .29), "losa": (.80, .80, .78), "vidrio": (.45, .66, .78),
-    "madera": (.66, .46, .28), "metal": (.52, .40, .30), "oscuro": (.12, .13, .15), "blanco": (.95, .95, .94),
-    "verde": (.30, .45, .26), "tela": (.52, .58, .66),
+    "muro": (.76, .70, .58), "fachada": (.024, .042, .107), "ladrillo": (.43, .16, .048), "losa": (.62, .60, .55),
+    "vidrio": (.45, .66, .78), "madera": (.43, .16, .048), "metal": (.048, .052, .058), "oscuro": (.03, .032, .036),
+    "blanco": (.95, .95, .94), "celosia": (.70, .64, .52), "verde": (.30, .45, .26), "tela": (.52, .58, .66),
 }
+
+# Client corrections (2026-12-15) to the ground floor that Revit does not have yet, in Revit plan axes.
+# Fast food, north arm of the west block: Revit has one table; its copies stand where the client's CAD plan draws them.
+FOOD_TABLE = (-36.03, 40.79)
+FOOD_COURT = [
+    (-33.64, 39.90), (-31.42, 39.00), (-28.93, 38.06), (-26.54, 37.17), (-24.31, 36.28), (-21.77, 35.34), (-36.29, 38.36), (-33.90, 37.47),
+    (-31.68, 36.58), (-29.18, 35.64), (-26.80, 34.75), (-24.57, 33.86), (-22.03, 32.92), (-36.50, 36.05), (-31.83, 34.32), (-29.34, 33.38),
+    (-27.01, 32.49), (-24.73, 31.59), (-22.24, 30.60), (-17.34, 43.54), (-15.06, 42.70), (-12.57, 41.76), (-10.18, 40.87), (-7.95, 39.97),
+    (-5.41, 38.98), (-17.54, 41.11), (-15.32, 40.22), (-12.83, 39.33), (-10.44, 38.44), (-8.16, 37.50), (-5.67, 36.51), (-19.98, 39.69),
+    (-17.75, 38.75), (-15.52, 37.85), (-13.03, 36.96), (-10.65, 36.02), (-8.37, 35.13), (-5.87, 34.19), (-20.13, 37.17), (-18.17, 36.32),
+    (-15.62, 35.33), (-13.39, 34.43), (-10.85, 33.50), (-13.60, 31.91), (-11.05, 30.92),
+]
+# The round booth at the south end of the east block, repeated across the courtyard; the west floor is 1.8 m higher.
+BOOTH, BOOTH_MOVE = (6.69, -35.31), np.array([-16.2, 1.7, 1.8])
+
+
+def table_at(spot):
+    """The ground floor piece of furniture standing at this point."""
+    piece, m = min(data["sets"]["1"], key=lambda q: math.dist(q[1][:2, 3], spot))
+    assert math.dist(m[:2, 3], spot) < .1, f"no table at {spot}: Revit moved it"
+    return piece, m
+
+
+def moved(m, by): return m + np.c_[np.zeros((3, 3)), by]
+
+
+(food, at), (round_table, stand_at) = table_at(FOOD_TABLE), table_at(BOOTH)
+booth = [p for p in data["parts"] if p["level"] == 1 and re.search(r":[35] cm:", p["name"]) and np.abs(p["v"][:, :2] - BOOTH).max() < 1.5]
+assert booth, "no booth around the round table"
+data["sets"]["1"] += [(food, moved(at, [x - FOOD_TABLE[0], y - FOOD_TABLE[1], 0])) for x, y in FOOD_COURT] + [(round_table, moved(stand_at, BOOTH_MOVE))]
+data["parts"] += [{**p, "v": p["v"] + BOOTH_MOVE} for p in booth]
 
 
 def components(t, count):
@@ -78,7 +109,8 @@ def empty(name, parent=None):
     return ob
 
 
-def emit(name, parent, finish, pieces, tags=()):
+def emit(name, parent, finish, pieces, tags=(), tone=None):
+    tone = tone or finish   # colour only: the object keeps its finish name, which the site uses to find walls
     vs, ts, n = [], [], 0
     for v, t in pieces:
         if not len(t): continue
@@ -88,9 +120,9 @@ def emit(name, parent, finish, pieces, tags=()):
     bpy.context.scene.collection.objects.link(ob)
     ob.parent = parent
     if tags: ob["tags"] = list(tags)
-    mat = bpy.data.materials.get("Revit " + finish) or bpy.data.materials.new("Revit " + finish)
+    mat = bpy.data.materials.get("Revit " + tone) or bpy.data.materials.new("Revit " + tone)
     mat.use_nodes = True
-    next(q for q in mat.node_tree.nodes if q.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*COLORS[finish], 1)
+    next(q for q in mat.node_tree.nodes if q.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*COLORS[tone], 1)
     ob.data.materials.append(mat)
     return sum(map(len, ts))
 
@@ -105,74 +137,78 @@ def plate(ring, top, thick):
     return v, np.array(t)
 
 
+# Turned or curved pieces: the box around them would stick out through the walls and over the garden.
+SHAPED = re.compile(r"Escalinata|Esenario|Landscap|ARROW", re.I)
 building = empty("edificio")
 levels = {k: empty(f"nivel_{k}", building) for k in range(1, 5)}
 groups = collections.defaultdict(list)
 for p in data["parts"]:
     v, t = p["v"] + SHIFT, p["t"]
-    if p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcFurniture", "IfcMember") and p["kind"] != "vidrio" and len(t) > 12:
+    if SHAPED.search(p["name"]): v, t = decimated(v, t, 8000)
+    elif p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcMember") and p["kind"] != "vidrio" and len(t) > 12:
         v, t = boxed(v, t, p["yaw"], p["cls"] in ("IfcBuildingElementProxy", "IfcMember") or "Abatible" in p["name"])
     groups[int(p["level"]), tuple(p["tags"]), p["kind"]].append((v, t))
 total = collections.Counter()
 for (level, tags, finish), pieces in sorted(groups.items()):
-    total["edificio"] += emit("_".join([f"nivel_{level}", *(tags[:1]), finish]), levels[level], finish, pieces, tags)
+    total["edificio"] += emit("_".join([f"nivel_{level}", *(tags[:1]), finish]), levels[level], finish, pieces, tags,
+                               # Revit's brick walls are the outer skin: navy above the stone ground floor.
+                               ("fachada" if level > 1 else "muro") if finish == "ladrillo" else None)
 ring = [(a - 75.82, 49.42 - b) for a, b in WORKSHOPS][::-1]
 emit("nivel_3_zona_talleres_losa", levels[3], "losa", [plate(ring, 5.24, .03)], ["zona_talleres"])
+rims, outline = data["footing"]   # closes the gap between the flat floors and the sloping terrain
+skirts = []
+for ring, top, low in rims:
+    n, at = len(ring), np.asarray(ring) + SHIFT[:2]
+    skirts.append((np.vstack([np.c_[at, np.full(n, top)], np.c_[at, np.full(n, low)]]), np.array([q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i))])))
+emit("basamento", levels[1], "muro", skirts)
+building["outline"] = json.dumps([[[[round(x + SHIFT[0], 2), round(-y - SHIFT[1], 2)] for x, y in ring] for ring in poly] for poly in outline])
 emit("azotea", building, "losa", [(r["v"] + SHIFT + [0, 0, np.ptp(r["v"][:, 2]) + .01], r["t"]) for r in data["roofs"]])   # rests on the walls
 
-stand = empty("prototipos")
-for name, parts in data["modules"].items():
-    node = empty(name, stand)
-    yaw = collections.Counter(round(p["yaw"] % (math.pi / 2), 3) for p in parts if p["cls"] == "IfcWall").most_common(1)[0][0]
-    c, s = math.cos(-yaw), math.sin(-yaw)
-    turn = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
-    for p in parts: p["v"] = p["v"] @ turn.T
-    walls = np.vstack([p["v"] for p in parts if p["cls"] == "IfcWall"])
-    lo, hi = walls.min(0), walls.max(0)
-    mid = np.array([*(lo + hi)[:2] / 2, lo[2]])
-    two = name == "prototipo_3"     # The duplex shows its upper floor beside the lower one.
-    gap = hi[0] - lo[0] + 2.5
-    groups = collections.defaultdict(list)
-    for p in parts:
-        upper = two and (p["v"][:, 2].min() + p["v"][:, 2].max()) / 2 > lo[2] + 3.4 and not p["cls"].startswith("IfcStair")
-        base = lo[2] + (3.5 if upper else 0)
-        if p["v"][:, 2].min() > base + CUT - .05: continue
-        p["v"][:, 2] = np.minimum(p["v"][:, 2], base + CUT)
-        off = np.array([gap / 2 if upper else -gap / 2 if two else 0, 0, -3.5 if upper else 0])
-        v, t = decimated(p["v"], p["t"], 90 if len(parts) > 250 and len(p["t"]) < 400 else 260)
-        groups[p["kind"]].append((v - mid + STAND + off, t))
-    half = (hi - lo)[:2] / 2 + .35
-    for k in (-1, 1) if two else (0,):
-        x, y = STAND[0] + k * gap / 2, STAND[1]
-        groups["losa"].append(plate([(x-half[0], y-half[1]), (x+half[0], y-half[1]), (x+half[0], y+half[1]), (x-half[0], y+half[1])], STAND[2], 1.2))
-    for finish, pieces in sorted(groups.items()): total[name] += emit(f"{name}_{finish}", node, finish, pieces)
+def capped(p, z):
+    """A floor plan cut: what stands higher is pressed down to the cut."""
+    return None if p["v"][:, 2].min() > z - .05 else (np.c_[p["v"][:, :2], np.minimum(p["v"][:, 2], z)], p["t"])
 
-# Prototypes 1 and 2 are not in the Revit file yet: walls (x0, y0, x1, y1) from the dimensions on sheets PRE-58 and PRE-60.
-T, H = .15, CUT
-P1 = [(0, 0, 4.6, T), (5.6, 0, 8, T), (0, 0, T, 9.2), (8 - T, 0, 8, 9.2), (3.92, 4, 4.08, 9.2), (0, 4, 2.9, 4.15), (5.1, 4, 8, 4.15),
-      (1.9, 1.2, 2.05, 4), (0, 1.5, 1.9, 1.65), (0, 9.05, .9, 9.2), (3.1, 9.05, 4.9, 9.2), (7.1, 9.05, 8, 9.2)]
-LOW = [(0, 0, 4, T), (5, 0, 8, T), (0, 0, T, 9.6), (8 - T, 0, 8, 9.6), (3.92, 5.6, 4.08, 9.6), (0, 4.4, 2.9, 4.55), (0, 2.7, 2.6, 2.85),
-       (2.6, 2.7, 2.75, 3.6), (0, 9.45, .9, 9.6), (3.1, 9.45, 4.9, 9.6), (7.1, 9.45, 8, 9.6)]
-UP = LOW[2:] + [(0, 0, 8, T), (5.1, 4.4, 8, 4.55)]
-def solid(x0, y0, x1, y1, z0, z1): return plate([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z1, z1 - z0)
-for name, floors, depth in (("prototipo_1", [P1], 9.2), ("prototipo_2", [LOW, UP], 9.6)):
-    node, pieces = empty(name, stand), collections.defaultdict(list)
-    for k, walls in enumerate(floors):
-        ox, oy, z = STAND[0] - 4 + (k - (len(floors) - 1) / 2) * 10.5, STAND[1] - 5.3, STAND[2]
-        put = lambda kind, *b: pieces[kind].append(solid(b[0] + ox, b[1] + oy, b[2] + ox, b[3] + oy, b[4] + z, b[5] + z))
-        pieces["losa"].append(plate([(ox - .3, oy - .3), (ox + 8.3, oy - .3), (ox + 8.3, oy + depth + 1), (ox - .3, oy + depth + 1.5)], z, 1.2))
-        for w in walls: put("muro", *w, 0, H)
-        for x in (.9, 4.9): put("vidrio", x, depth - .1, x + 2.2, depth - .05, 0, CUT)
-        put("vidrio", 0, depth + .9, 8, depth + .95, 0, 1)
-        for x in (.2, 6.85) if k or len(floors) == 1 else (.2,):      # beds and desks drawn on the sheet
-            for y in (depth - 1.4, depth - 2.9): put("tela", x, y, x + 1, y + .95, .15, .5)
-            put("madera", x, depth - 4.6, x + 1, depth - 4, .7, .75)
-        put("madera", 4.4, 1.6, 5.5, 2.7, .7, .76)
-        put("blanco", 7.2, .3, 7.8, 3.2, 0, .9)
-        if len(floors) == 2:
-            for i in range(9 if k == 0 else 0): put("madera", .2 + i * .28, .3, .48 + i * .28, 1.3, 0, .17 * (i + 1))
-    for finish, p in sorted(pieces.items()): total[name] += emit(f"{name}_{finish}", node, finish, p)
+
+stand = empty("prototipos")
+for name, m in data["modules"].items():
+    node, groups = empty(name, stand), collections.defaultdict(list)
+    for k in range(m["storeys"]):
+        base, off = m["floor"] + 3.5 * k, m["beside"] if k else np.zeros(3)
+        for p in m["parts"]:
+            mid = (p["v"][:, 2].min() + p["v"][:, 2].max()) / 2
+            tall = p["cls"] in ("IfcWall", "IfcPlate", "IfcMember")      # walls can run through both storeys
+            if p["v"][:, 2].max() < base - .3 or (k + 1 < m["storeys"] and p["cls"] == "IfcSlab" and mid > base + 2) or (k and not tall and mid < base - .25): continue
+            cut = capped(p, base + CUT)
+            if not cut: continue
+            v, t = cut
+            if k: v = np.c_[v[:, :2], np.maximum(v[:, 2], base - .15)]
+            if p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcMember") and p["kind"] != "vidrio" and len(t) > 12: v, t = boxed(v, t, p["yaw"], True)
+            groups["fachada" if p["kind"] == "ladrillo" else p["kind"]].append((v + SHIFT + off, t))
+        groups["losa"].append(plate([c + (SHIFT + off)[:2] for c in m["corners"]], base + off[2] + .015, .2))
+    for finish, pieces in sorted(groups.items()):
+        # The site finds the walls by "muro" or "ladrillo" in the name.
+        total[name] += emit(f"{name}_{'ladrillo' if finish == 'fachada' else finish}", node, finish, pieces)
 
 bpy.ops.export_scene.gltf(filepath=target, export_format="GLB", export_extras=True, export_normals=False, export_texcoords=False,
     export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=15)
 print("TRIANGLES", dict(total))
+
+# Furniture: every family once, in its own axes, and the places of its copies as text the site turns into instances.
+bpy.ops.wm.read_factory_settings(use_empty=True)
+# Both Revit copies and many families repeat the same shape under different numbers.
+number, shapes, seen = {}, {}, {}
+for piece in sorted({piece for places in data["sets"].values() for piece, _ in places}):
+    parts = data["types"][piece]
+    same = hash(tuple((k, v.round(3).tobytes(), t.tobytes()) for k, v, t in sorted(parts, key=lambda q: (q[0], len(q[1]), q[1].tobytes()))))
+    i = number[piece] = seen.setdefault(same, len(seen))
+    if i in shapes: continue
+    faces, size = sum(len(t) for _, _, t in parts), np.ptp(np.vstack([v for _, v, _ in parts]), 0).max()
+    keep = min(1, (350 if size < .35 else 2500) / faces)
+    for kind in {k for k, _, _ in parts}:
+        pieces = [decimated(v, t, max(12, int(len(t) * keep))) for k, v, t in parts if k == kind]
+        shapes[i] = shapes.get(i, 0) + emit(f"mueble_{i}_{kind}", None, kind, pieces)
+places = {name: [[number[piece], *(round(float(x), 3) for x in (m + np.c_[np.zeros((3, 3)), SHIFT]).ravel())] for piece, m in of] for name, of in data["sets"].items()}
+empty("muebles")["sets"] = json.dumps(places, separators=(",", ":"))
+bpy.ops.export_scene.gltf(filepath=furniture, export_format="GLB", export_extras=True, export_normals=False, export_texcoords=False,
+    export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=12)
+print("FURNITURE", len(seen), "shapes", sum(shapes.values()), "triangles; drawn per set", {k: sum(shapes[q[0]] for q in v) for k, v in places.items()})
