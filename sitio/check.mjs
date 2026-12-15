@@ -355,6 +355,12 @@ for(const s of sections){
 }
 assert.equal(used.size,pageKeys.size,"missing sheet");
 assert.doesNotMatch(JSON.stringify(sections),/409|requiere revisión|por verificar|parece calculado|no sustituye|no acredita|no representa|aproximad|por confirmar/i);
+// PRE-25: units times rent give each total, and the shares are of the monthly income.
+{
+ const rows=sections.find(s=>s.id==="pro-forma").table.rows, n=v=>Number(v.replace(/[$,%]/g,"")), sum=rows.at(-1);
+ for(const k of [1,6])assert.equal(rows.slice(0,-1).reduce((t,r)=>t+n(r[k]),0),n(sum[k]));
+ for(const r of rows.slice(0,-1)){assert.equal(n(r[1])*n(r[5]),n(r[6]),r[0]);assert.equal(r[7],(100*n(r[6])/n(sum[6])).toFixed(2)+"%",r[0]);}
+}
 // Each dwelling shows the monthly rent of its type in the PRE-25 table.
 {
  const rents=sections.find(s=>s.id==="pro-forma").table.rows.map(r=>r[5]);
