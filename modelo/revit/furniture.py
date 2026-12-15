@@ -9,7 +9,7 @@ import ifcopenshell.geom
 import ifcopenshell.util.placement as up
 import numpy as np
 
-from classify import kind, movable
+from classify import finish, movable
 
 
 def furnish(path):
@@ -31,7 +31,7 @@ def furnish(path):
                 number = re.search(r"(\d+)$", g.materials[k].name) if k >= 0 else None
                 mat = style.get(int(number[1]), g.materials[k].name) if number else None
                 u, inv = np.unique(t[ids == k], return_inverse=True)
-                out.append((kind(e.is_a(), e.Name or "", mat), v[u], inv.reshape(-1, 3)))
+                out.append((finish(e.Name or "", mat), v[u], inv.reshape(-1, 3)))
             types[g.id] = out
         m = np.array(shape.transformation.matrix).reshape(4, 4).T
         items.append(dict(id=e.id(), cls=e.is_a(), name=e.Name or "", type=g.id, m=m))

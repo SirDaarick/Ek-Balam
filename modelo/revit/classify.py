@@ -12,6 +12,7 @@ import ifcopenshell.util.placement as up
 import numpy as np
 from shapely import STRtree, constrained_delaunay_triangles
 from shapely.geometry import MultiPoint, Point, Polygon, box
+from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 # Floor tops (m) of levels 2, 3 and 4 in each block, from the Revit levels; the blocks are split at x = -0.5.
@@ -56,6 +57,24 @@ def kind(cls, name, mat):
     if re.search(r"fabric|cotton|lin|textil|tela", m, re.I): return "tela"
     if cls in ("IfcMember", "IfcStairFlight", "IfcStair"): return "metal" if cls == "IfcMember" else "losa"
     return "blanco"
+
+
+# Finish of furniture from its Revit material, or from its family where Revit has none (its default wood, "Listel", covers plants and laptops).
+FAMILIES = [("verde", r"Monstera|Fern|Cactus"), ("blanco", r"WC con|Toilet|Plato de ducha|toallas"), ("acero", r"LAPTOP|^Ducha"), ("oscuro", r"TELEVIS|WideScreen|Tablet"), ("arena", r"canasta")]
+MATERIALS = [
+    ("vidrio", r"glass|vidrio|transparen"), ("oscuro", r"black|negro|noir|preto|rubber|oscuro|65-65|vitro|iron|screen"), ("verde", r"vegetation|planta - verde"),
+    ("blanco", r"blanc|branc|white|laca|gypsum|porcel|milk"), ("piedra", r"tablero|m[aá]rmol|marble|granit|concret|stone|cubierta|travert|ceramic"),
+    ("roble", r"\bash\b|birch|maple|\boak|wood inn|melamine claro"), ("madera", r"mader|wood|listel|planked"), ("acero", r"mirror"),
+    ("azul", r"azul|blue"), ("tela", r"celeste|cyan|purple|morado"), ("verde", r"verde|green"), ("terracota", r"terracota|\bred\b|rojo|burg|cinnamon|tierra|rosa|earth|mulch"),
+    ("mostaza", r"mostaza|amarillo|yellow|orange|\bgold|brass"), ("acero", r"m[eé]tal|steel|acero|inox|alumi|chrom|crom|nickel|zinc|silver|satin"),
+    ("gris", r"gris|gr[ae]y|grafito|carbon|slate|anthra"), ("arena", r"bei[gs]|lino|linen|fabric|crema|clara|sand|carpet|alfombra|moqueta|vime|canvas"),
+]
+
+
+def finish(name, mat):
+    own = [k for k, names in FAMILIES if re.search(names, name)]
+    if own and (own[0] != "acero" or not re.search("negro", mat or "", re.I)): return own[0]
+    return next((k for k, words in MATERIALS if re.search(words, mat or "", re.I)), "blanco")
 
 
 def read(path, keep=lambda e, p: True):
@@ -283,7 +302,7 @@ def extruded(shape, low, high):
     for tri in constrained_delaunay_triangles(shape).geoms:
         a, b, c = tri.exterior.coords[:3] if tri.exterior.is_ccw else tri.exterior.coords[2::-1]
         out += [[(*q, high) for q in (a, b, c)], [(*q, low) for q in (c, b, a)]]
-    for poly in getattr(shape, "geoms", [shape]):
+    for poly in map(orient, getattr(shape, "geoms", [shape])):      # faces look outwards
         for ring in (poly.exterior, *poly.interiors):
             for a, b in zip(ring.coords, ring.coords[1:]):
                 out += [[(*a, low), (*b, low), (*b, high)], [(*a, low), (*b, high), (*a, high)]]
@@ -455,6 +474,7 @@ def assemble(main_parts, ground_parts, main_furniture, ground_furniture, target)
     parts = stairwells(courtyard([p for p in parts if not top(p)], roofs))
     pickle.dump(dict(parts=[{k: p[k] for k in ("cls", "name", "kind", "mat", "yaw", "v", "t", "level", "tags")} for p in parts],
                      modules=modules, roofs=roofs, footing=footing(parts), sets=dict(sets),
+                     names={(k, i["type"]): i["name"] for k, f in (("main", main_furniture), ("ground", ground_furniture)) for i in f[1]},
                      types={("main", k): v for k, v in main_furniture[0].items()} | {("ground", k): v for k, v in ground_furniture[0].items()}), open(target, "wb"), protocol=4)
     print("duplex units", len(duplex), "clusters", [(c[0], c[1], round(c[2].area)) for c in clusters])
     print(collections.Counter((p["level"], *p["tags"]) for p in parts))

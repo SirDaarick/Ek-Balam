@@ -221,10 +221,19 @@ export async function start(sections) {
   // Floor levels of the west block in Revit (m): planta baja, niveles 1 to 3.
   const planFloors = [0, 3.5, 7, 10.5];
   const cutPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), clips = new Map();
-  // Cut walls are open at the top, so their inner faces must show from above.
-  const clipped = material => {
-    if (!clips.has(material)) clips.set(material, Object.assign(material.clone(), { clippingPlanes: [cutPlane], side: THREE.DoubleSide }));
-    return clips.get(material);
+  // Cut pieces are open at the top, so their inner faces must show from above. Walls are closed solids: painting those inner faces
+  // in one flat tone makes the cut look solid, like the walls of a drawn floor plan.
+  const wallCuts = new Map();
+  const clipped = (material, wall = false) => {
+    const made = wall ? wallCuts : clips;
+    if (!made.has(material)) {
+      const cut = Object.assign(material.clone(), { clippingPlanes: [cutPlane], side: THREE.DoubleSide });
+      if (wall) cut.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>");
+      };
+      made.set(material, cut);
+    }
+    return made.get(material);
   };
   // A prototype is drawn last, over a white wash that fades everything else.
   const fronts = new Map();
@@ -261,6 +270,7 @@ export async function start(sections) {
         for (const [id, ...m] of places) byShape.set(id, [...(byShape.get(id) ?? []), new THREE.Matrix4().set(...m, 0, 0, 0, 1).premultiply(turn).multiply(back)]);
         for (const [id, spots] of byShape) for (const { geometry, material } of shapes.get(id)) {
           material.flatShading = true;
+          if (material.name === "Revit vidrio") Object.assign(material, { transparent: true, opacity: 0.38, depthWrite: false });
           const copies = new THREE.InstancedMesh(geometry, material, spots.length);
           spots.forEach((m, i) => copies.setMatrixAt(i, m));
           // Floor plans cut the furniture together with the walls, so nothing stands above them.
@@ -1644,7 +1654,7 @@ export async function start(sections) {
         object, selected?.length && !highlighted && !(prototype && names.has("edificio")) ? "ghost" : role, highlighted,
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
-      if (height !== undefined && names.has("edificio")) object.material = clipped(object.material);
+      if (height !== undefined && names.has("edificio")) object.material = clipped(object.material, /muro|ladrillo/.test(object.name));
       if (prototype && names.has(prototype)) inFront(object);
       if(risk && riskIndex>=0){object.geometry=risk.geometry;risk.geometry.setAttribute("color",risk.colors[riskIndex]);object.material=riskMaterial;}
     }

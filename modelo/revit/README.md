@@ -23,11 +23,15 @@ Run again whenever the Revit model changes. Everything runs from the repository 
    & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\classify.py modelo\edificio-final.ifc modelo\edificio-planta-baja.ifc "$env:TEMP\furn_a.pkl" "$env:TEMP\furn_b.pkl" "$env:TEMP\parts.pkl"
    ```
    It stops if a prototype's dwelling comes out without walls or furniture.
-4. Build both models. `muebles.glb` holds every piece of furniture once plus where its copies stand, per level and per prototype; the site downloads it only when a floor plan or a prototype is opened:
+4. Add the client corrections that Revit lacks and clean the geometry (about a minute). Walls and slabs become closed solids that never share a surface, which is what flickers on the site; the prototypes are cut from them; hinged doors, beds and rugs are redrawn in the same place and size:
    ```powershell
-   E:\blender\blender.exe -b --factory-startup --python modelo\revit\build.py -- "$env:TEMP\parts.pkl" "$env:TEMP\edificio.glb" modelo\muebles.glb
+   & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\clean.py "$env:TEMP\parts.pkl" "$env:TEMP\clean.pkl"
    ```
-5. Put it in the site model and check:
+5. Build both models. `muebles.glb` holds every piece of furniture once plus where its copies stand, per level and per prototype; the site downloads it only when a floor plan or a prototype is opened:
+   ```powershell
+   E:\blender\blender.exe -b --factory-startup --python modelo\revit\build.py -- "$env:TEMP\clean.pkl" "$env:TEMP\edificio.glb" modelo\muebles.glb
+   ```
+6. Put it in the site model and check:
    ```powershell
    node modelo\revit\graft.mjs modelo\maqueta-provisional.glb "$env:TEMP\edificio.glb" modelo\maqueta.glb
    ```
@@ -58,9 +62,12 @@ The `.ifc` files stay out of the repository (118 MB together): keep them locally
 | `COLORS`, facade tone | `build.py` | Client palette: Revit brick walls are the facade, navy above the stone ground floor |
 | `DROP`, `SEAM`, `TURN`, `PIVOT`, `MOVE` | `classify.py` | Where both copies meet, and the 1.5 degree turn of the west block between them |
 | `SHIFT` | `build.py` | Revit origin to plot origin |
+| `CUT`, `SHELF` | `clean.py` | Height where the prototypes are cut, and where the wall behind a wall shelf is cut so the shelf does not float |
+| `FAMILIES`, `MATERIALS` | `classify.py` | Finish of each piece of furniture, by family name or Revit material |
+| `CM.1_Cama`, `Blocks_Palau Outdoor Rug`, `LAPTOP`, `M.5_Mesa` | `clean.py` | Families redrawn or moved onto their desk, found by name: if the team renames them, Revit's own shape shows |
 | `WORKSHOPS` | `build.py` | Workshops outline from sheet PRE-96 |
-| `MIRROR`, `LAUNDRY`, `KITCHEN`, `closet` | `build.py` | Client corrections missing in Revit: the east laundry and cleaning room repeated on levels 2 to 4 of the west block, the east level 2 kitchen mirrored to the west one, and the wall and door of the cleaning room on the upper east levels. Remove each one once Revit has it. The zones the site paints over them are in `sitio/zoning.js` |
-| `FOOD_COURT`, `BOOTH_MOVE` | `build.py` | Client corrections missing in Revit: the 45 extra fast food tables of the CAD plan and the round booth repeated in the west block. Remove each one once Revit has it, or it will be drawn twice |
+| `MIRROR`, `LAUNDRY`, `KITCHEN`, `closet` | `clean.py` | Client corrections missing in Revit: the east laundry and cleaning room repeated on levels 2 to 4 of the west block, the east level 2 kitchen mirrored to the west one, and the wall and door of the cleaning room on the upper east levels. Remove each one once Revit has it. The zones the site paints over them are in `sitio/zoning.js` |
+| `FOOD_COURT`, `BOOTH_MOVE` | `clean.py` | Client corrections missing in Revit: the 45 extra fast food tables of the CAD plan and the round booth repeated in the west block. Remove each one once Revit has it, or it will be drawn twice |
 
 ## Dwelling types: provisional
 
@@ -72,6 +79,6 @@ Working assumption since 2026-12-13, pending confirmation from the team.
 | B | Flats on level 4 | `zona_vivienda_B` |
 | C | Remaining dwellings on levels 1 and 2, mostly studios | `zona_vivienda_C` |
 
-If the answer differs, swap the letters in the two `zona_vivienda_` lines that assign `tags` in `classify.py`, then run steps 3 to 5 again. No new Revit export is needed while the two `.ifc` files are still there. A different grouping, not just other letters, needs a new rule there.
+If the answer differs, swap the letters in the two `zona_vivienda_` lines that assign `tags` in `classify.py`, then run steps 3 to 6 again. No new Revit export is needed while the two `.ifc` files are still there. A different grouping, not just other letters, needs a new rule there.
 
 It shows in the website sections `zonificacion` and `tipos-vivienda`, and in the "Vivienda A/B/C" options of the free tour. The names and pictures of each type come from the sheets and do not change.
