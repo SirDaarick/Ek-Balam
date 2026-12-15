@@ -4441,6 +4441,199 @@
     "key": ""
   },
   {
+    "id": "renders",
+    "label": "Renders",
+    "title": "RENDERS",
+    "ref": "",
+    "text": "",
+    "side": "right",
+    "camera": [-8, 80, 66],
+    "target": [0, 0, 8],
+    "hide": [
+      "reticula",
+      "trazos_reguladores",
+      "centroide",
+      "envolvente_normativa",
+      "plano_virtual",
+      "sol",
+      "vientos",
+      "ruta_accesible"
+    ],
+    "show": [
+      "edificio"
+    ],
+    "isolate": [],
+    "images": [],
+    "carouselLabel": "Renders del proyecto",
+    "carousel": [
+      {
+        "label": "Escalera y área de descanso",
+        "src": "renders/escalera-sala.webp",
+        "alt": "Escalera de caracol con huellas terracota, graderío con cojines y sala circular con celosía de madera",
+        "place": "Nivel 2 · Edificio oriente, ala sur",
+        "level": 2,
+        "area": [
+          [13.3, -25.7],
+          [20.4, -22.4],
+          [21.2, -17.1],
+          [26.3, -17.1],
+          [26, -25.7],
+          [20.6, -32.2],
+          [13.3, -32.2]
+        ]
+      },
+      {
+        "label": "Área de lectura",
+        "src": "renders/lectura.webp",
+        "alt": "Banca curva de madera con cojines, mesas con tapete redondo y nichos de lectura",
+        "place": "Nivel 2 · Edificio oriente, ala sur",
+        "level": 2,
+        "area": [
+          [9.1, -16.8],
+          [17.8, -16.8],
+          [18.8, -19.4],
+          [17.8, -24.7],
+          [13.2, -25.3],
+          [10.6, -28.9],
+          [9.9, -39.3],
+          [7.7, -39.2],
+          [8.5, -28.3]
+        ]
+      },
+      {
+        "label": "Cocina",
+        "src": "renders/cocina.webp",
+        "alt": "Cocina compartida con dos barras, campanas y casilleros",
+        "place": "Nivel 2 · Edificio oriente, centro",
+        "level": 2,
+        "area": [
+          [27.1, 1.2],
+          [31.7, 0.8],
+          [31.2, -10.3],
+          [26.9, -9.8]
+        ]
+      },
+      {
+        "label": "Comedor",
+        "src": "renders/comedor.webp",
+        "alt": "Comedor con sillas terracota, barra junto al muro y jardineras",
+        "place": "Nivel 2 · Edificio oriente, centro",
+        "level": 2,
+        "area": [
+          [25.3, 11.8],
+          [34.1, 7.5],
+          [33.3, -0.8],
+          [27.4, 1.2],
+          [25, 2.2]
+        ]
+      },
+      {
+        "label": "Aula de estudio",
+        "src": "renders/aula-estudio.webp",
+        "alt": "Aula con mesas hexagonales, pizarrón y muro de celosía",
+        "place": "Nivel 3 · Edificio oriente, ala sur",
+        "level": 3,
+        "area": [
+          [7.8, -34.6],
+          [14.8, -35.4],
+          [14.3, -43.7],
+          [7.2, -44.4]
+        ]
+      },
+      {
+        "label": "Vestíbulo y escalera norte",
+        "src": "renders/vestibulo-norte.webp",
+        "alt": "Vestíbulo del último nivel con escalera de caracol, jardineras y salida a la terraza",
+        "place": "Nivel 4 · Edificio oriente, ala norte",
+        "level": 4,
+        "area": [
+          [25, 20.3],
+          [24.3, 17.9],
+          [22.6, 16.2],
+          [20.2, 15.5],
+          [17.9, 16.2],
+          [16.1, 17.9],
+          [15.5, 20.3],
+          [16.1, 22.6],
+          [17.9, 24.4],
+          [20.2, 25],
+          [22.6, 24.4],
+          [24.3, 22.6]
+        ]
+      },
+      {
+        "label": "Coworking",
+        "src": "renders/coworking.webp",
+        "alt": "Coworking con mesas altas, sala y jardineras bajo la pérgola",
+        "place": "Nivel 4 · Edificio oriente, ala norte",
+        "level": 4,
+        "area": [
+          [12.7, 34.7],
+          [26.7, 37.2],
+          [28.6, 34.1],
+          [27.9, 23.5],
+          [17, 23.9],
+          [12, 23.5]
+        ]
+      },
+      {
+        "label": "Vestíbulo y mesas altas",
+        "src": "renders/vestibulo-sur.webp",
+        "alt": "Vestíbulo con escalera de caracol y plataforma con mesas altas",
+        "place": "Nivel 4 · Edificio oriente, ala sur",
+        "level": 4,
+        "area": [
+          [8.6, -20.4],
+          [19.9, -20.9],
+          [20.2, -32.1],
+          [7.9, -31.3]
+        ]
+      },
+      {
+        "label": "Salón de juegos: billar",
+        "src": "renders/juegos-billar.webp",
+        "alt": "Salón de juegos con billar, futbolito y sillones azules",
+        "place": "Nivel 4 · Edificio oriente, centro",
+        "level": 4,
+        "area": [
+          [30.7, 2.3],
+          [44.6, 1.4],
+          [43.6, -12.5],
+          [30, -11.6]
+        ]
+      },
+      {
+        "label": "Salón de juegos: mesas",
+        "src": "renders/juegos-mesas.webp",
+        "alt": "Salón de juegos con mesas de cartas, hockey de aire y dardos",
+        "place": "Nivel 4 · Edificio oriente, centro",
+        "level": 4,
+        "area": [
+          [30.7, 2.3],
+          [44.6, 1.4],
+          [43.6, -12.5],
+          [30, -11.6]
+        ]
+      },
+      {
+        "label": "Recámara",
+        "src": "renders/recamara.webp",
+        "alt": "Recámara doble con escritorios y balcón",
+        "place": "Nivel 4 · Edificio oriente, ala sur",
+        "level": 4,
+        "area": [
+          [17.3, -40],
+          [25.8, -40.8],
+          [25.7, -45.1],
+          [17.2, -44.6]
+        ]
+      }
+    ],
+    "section": "V",
+    "item": 5,
+    "key": ""
+  },
+  {
     "id": "creditos",
     "label": "Créditos",
     "title": "Créditos",

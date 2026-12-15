@@ -49,7 +49,7 @@ const depthStep=(logarithmic ? (distance+1)*Math.log(far+1) : distance**2*(1/nea
 assert.ok(depthStep<gap/2,"Ground and building reserve lose depth separation");
 if(logarithmic)for(const chunk of ["pars_vertex","vertex","pars_fragment","fragment"])
  assert.ok(viewer.includes("#include <logdepthbuf_"+chunk+">"),"Wind must use the scene depth convention");
-assert.equal(sections.length,57);
+assert.equal(sections.length,58);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
 const [districtMap,parcelMap]=await Promise.all(["culhuacan","predio"].map(id=>readFile(here("mapas/"+id+".svg"),"utf8")));
@@ -157,7 +157,7 @@ for(const p of urban.photos){
  assert.ok(p.at.length===2&&p.at.every(v=>Number.isFinite(v)&&Math.abs(v)<1000),p.src+" position");
 }
 // S1: dwelling types from PRE-12-A in a bottom carousel, each framing its own model node.
-assert.deepEqual(sections.filter(s=>s.carousel).map(s=>s.id),["flora-fauna","tipos-vivienda"]);
+assert.deepEqual(sections.filter(s=>s.carousel).map(s=>s.id),["flora-fauna","tipos-vivienda","renders"]);
 assert.deepEqual(sections.find(s=>s.id==="tipos-vivienda").carousel.map(c=>[c.label,c.node]),[["Viviendas tipo A","zona_vivienda_A"],["Viviendas tipo B","zona_vivienda_B"],["Viviendas tipo C","zona_vivienda_C"],["Cubículos en azotea","azotea"]]);
 for(const s of sections.filter(s=>s.carousel))for(const c of s.carousel){
  assert.match(c.src,/^[a-z-]+\/[a-z0-9-]+\.webp$/);assert.ok((await stat(here(c.src))).size>1000,c.src);assert.ok(c.label&&c.alt,c.src);
@@ -311,7 +311,7 @@ for(const s of sections){
  assert.ok(Object.hasOwn(s,"section") && Number.isInteger(s.item),s.id);
  if(!s.section || s.divider)continue;
  assert.ok(s.item>0 && s.label,s.id);
- assert.equal(s.key,s.images[0].key,s.id+" first sheet key");
+ assert.equal(s.key,s.images[0]?.key ?? "",s.id+" first sheet key");
  const cover=s.images.find(im=>im.src.endsWith(".jpg"));if(cover)assert.ok((await stat(here(cover.src.replace("laminas/","miniaturas/").replace(".jpg",".webp")))).size>1000,cover.src+" thumbnail");
 }
 // Page 02 is the navigation contract; repeated states share an index item.
@@ -320,7 +320,7 @@ const expectedGroups=[
  ["usuario","viabilidad","pro-forma"],
  ["fichas-normativas","propiedad","condominio","emplazamiento","espacios","dimensiones","inclusion"],
  ["prototipo-1","prototipo-2","prototipo-3","prototipo-4","prototipo-5 prototipo-6 prototipo-7","","","prototipo-8"],
- ["contexto-urbano","zonificacion jardin","niveles","tipos-vivienda"]
+ ["contexto-urbano","zonificacion jardin","niveles","tipos-vivienda","renders"]
 ];
 const expectedIds=["portada"];
 for(const [i,items] of expectedGroups.entries()){
@@ -409,6 +409,13 @@ const furniture=await readFile(new URL("../modelo/muebles.glb",import.meta.url))
 const furnitureNodes=JSON.parse(furniture.subarray(20,20+furniture.readUInt32LE(12)).toString()).nodes;
 const placed=JSON.parse(furnitureNodes.find(n=>n.extras?.sets).extras.sets), shapes=new Set(furnitureNodes.map(n=>Number(/^mueble_(\d+)_/.exec(n.name)?.[1])));
 for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.focus)).map(s=>s.focus)])assert.ok(placed[set]?.length && placed[set].every(([id,...m])=>shapes.has(id) && m.length===12 && m.every(Number.isFinite)),"furniture of "+set);
+// Renders: each one marks a part of its level that holds furniture, so a moved plan cannot leave a mark over empty floor.
+const renders=sections.find(s=>s.id==="renders").carousel;
+assert.equal(renders.length,11);assert.equal(new Set(renders.map(c=>c.src)).size,11,"no repeated render");
+for(const {label,place,level,area} of renders){
+ assert.ok(place.startsWith("Nivel "+level)&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
+ assert.ok(placed[level].some(([,...m])=>paved([[area]],m[3],m[7])),label+" marks an empty spot on level "+level);
+}
 assert.ok(sections.filter(s=>/^prototipo_/.test(s.focus)).every(s=>Number.isFinite(s.cut)),"each prototype has its cut height");
 assert.deepEqual(courses[0],[0,0]);
 for(const [x,y] of courses)if(y)assert.equal(courses.filter(([u,v])=>v===y-block.height&&Math.abs(u-x)===block.length/2).length,2,"each block sits across two below");
