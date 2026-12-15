@@ -4467,6 +4467,51 @@
     "carouselLabel": "Renders del proyecto",
     "carousel": [
       {
+        "label": "Gimnasio",
+        "src": "renders/gimnasio.webp",
+        "alt": "Gimnasio con caminadoras, bicicletas, aparatos y zona de estiramiento",
+        "place": "Nivel 1 · Edificio oriente, ala norte",
+        "level": 1,
+        "area": [
+          [35.8, 40.6],
+          [47.1, 43.4],
+          [46.4, 25.8],
+          [35.2, 23.3]
+        ]
+      },
+      {
+        "label": "Salón con escenario",
+        "src": "renders/salon-escenario.webp",
+        "alt": "Salón con mesas redondas, ventanal y escenario",
+        "place": "Nivel 1 · Edificio oriente, ala norte",
+        "level": 1,
+        "floor": -3,
+        "area": [
+          [12.7, 34.1],
+          [26.3, 37.6],
+          [30, 36],
+          [29.6, 28],
+          [26, 28],
+          [25.9, 25.3],
+          [12.2, 25.6]
+        ]
+      },
+      {
+        "label": "Papelería",
+        "src": "renders/papeleria.webp",
+        "alt": "Papelería con mostrador, góndola central y estantes",
+        "place": "Nivel 1 · Edificio oriente, centro",
+        "level": 1,
+        "floor": -3.2,
+        "area": [
+          [25.2, 8.2],
+          [29.3, 7.7],
+          [32.9, 6.2],
+          [31.9, 0.6],
+          [24.6, 1.9]
+        ]
+      },
+      {
         "label": "Escalera y área de descanso",
         "src": "renders/escalera-sala.webp",
         "alt": "Escalera de caracol con huellas terracota, graderío con cojines y sala circular con celosía de madera",
@@ -4538,6 +4583,19 @@
           [14.8, -35.4],
           [14.3, -43.7],
           [7.2, -44.4]
+        ]
+      },
+      {
+        "label": "Lavandería",
+        "src": "renders/lavanderia.webp",
+        "alt": "Lavandería con dos filas de lavadoras y mesa para doblar ropa",
+        "place": "Nivel 3 · Edificio oriente, ala sur",
+        "level": 3,
+        "area": [
+          [9.2, -14.5],
+          [17.3, -12.7],
+          [17.3, -17.1],
+          [9, -19.3]
         ]
       },
       {
@@ -4639,6 +4697,19 @@
           [25.8, -40.8],
           [25.7, -45.1],
           [17.2, -44.6]
+        ]
+      },
+      {
+        "label": "Vivienda cuádruple: sala y cocina",
+        "src": "renders/sala-cuadruple.webp",
+        "alt": "Sala con dos sillones, televisión y cocina con barra",
+        "place": "Nivel 4 · Edificio oriente, ala sur",
+        "level": 4,
+        "area": [
+          [27, -16.5],
+          [32.6, -16.8],
+          [32.4, -20.9],
+          [26.9, -20.7]
         ]
       }
     ],
