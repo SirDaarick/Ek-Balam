@@ -20,7 +20,7 @@ WORKSHOPS = [(88.6, 16), (123, 7.2), (121.9, 24), (102.4, 29), (87.6, 28)]
 COLORS = {
     "muro": (.76, .70, .58), "fachada": (.024, .042, .107), "ladrillo": (.43, .16, .048), "losa": (.62, .60, .55),
     "vidrio": (.45, .66, .78), "madera": (.43, .16, .048), "metal": (.048, .052, .058), "oscuro": (.03, .032, .036),
-    "blanco": (.95, .95, .94), "celosia": (.70, .64, .52), "verde": (.30, .45, .26), "tela": (.52, .58, .66),
+    "blanco": (.95, .95, .94), "celosia": (.70, .64, .52), "verde": (.30, .45, .26), "tela": (.52, .58, .66), "techo": (.14, .135, .138),
 }
 
 # Client corrections (2026-12-15) to the ground floor that Revit does not have yet, in Revit plan axes.
@@ -251,7 +251,7 @@ for ring, top, low in rims:
     skirts.append((np.vstack([np.c_[at, np.full(n, top)], np.c_[at, np.full(n, low)]]), np.array([q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i))])))
 emit("basamento", levels[1], "muro", skirts)
 building["outline"] = json.dumps([[[[round(x + SHIFT[0], 2), round(-y - SHIFT[1], 2)] for x, y in ring] for ring in poly] for poly in outline])
-emit("azotea", building, "losa", [(r["v"] + SHIFT + [0, 0, np.ptp(r["v"][:, 2]) + .01], r["t"]) for r in data["roofs"]])   # rests on the walls
+emit("azotea", building, "losa", [(r["v"] + SHIFT + [0, 0, np.ptp(r["v"][:, 2]) + .01], r["t"]) for r in data["roofs"]], tone="techo")   # rests on the walls
 
 def capped(p, z):
     """A floor plan cut: what stands higher is pressed down to the cut."""
