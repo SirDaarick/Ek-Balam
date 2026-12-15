@@ -229,6 +229,7 @@ async function init(){
    if(words.length<=70)panel.append(el("p",t));
    else{panel.append(el("p",words.slice(0,70).join(" ")));disclosures(panel,"Ver más").append(el("p",words.slice(70).join(" ")));}
   }
+  if(s.list){const list=el("ul");list.className="contents";list.append(...s.list.map(v=>el("li",v)));panel.append(list);}
   if(s.concept)conceptBubble(panel,s);
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");

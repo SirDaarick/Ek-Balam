@@ -321,3 +321,5 @@ body:has(canvas[data-ready=true]) #scene-caption{display:none}
 #guide dt{font-weight:700;color:var(--primary)}#guide dd{margin:0;font-size:.9rem;line-height:1.5}
 #guide button{min-height:44px;padding:0 1.4rem;border:0;background:var(--primary);color:#fff;font-weight:600}
 @media(prefers-reduced-motion:reduce){#story .panel,.divider-heading,#chapters a::after{transition:none}.cut-pin,.centroid-pin,.zone-pin,.photo-pin,.contour-label,.carousel{animation:none}}
+.contents{margin:0 0 .65em;padding-left:1.2em;font-size:.82rem;line-height:1.45}.contents li::marker{color:var(--accent)}
+.stats:has(>:only-child){grid-template-columns:1fr;margin:.5rem 0}
