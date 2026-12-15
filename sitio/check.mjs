@@ -425,7 +425,7 @@ const placed=JSON.parse(furnitureNodes.find(n=>n.extras?.sets).extras.sets), sha
 for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.focus)).map(s=>s.focus)])assert.ok(placed[set]?.length && placed[set].every(([id,...m])=>shapes.has(id) && m.length===12 && m.every(Number.isFinite)),"furniture of "+set);
 // Renders: each one marks a part of its level that holds furniture, so a moved plan cannot leave a mark over empty floor.
 const renders=sections.find(s=>s.id==="renders").carousel;
-assert.equal(renders.length,19);assert.equal(new Set(renders.map(c=>c.src)).size,19,"no repeated render");
+assert.equal(renders.length,20);assert.equal(new Set(renders.map(c=>c.src)).size,20,"no repeated render");
 for(const {label,place,level,area} of renders){
  assert.ok(place.startsWith("Nivel "+level)&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
  assert.ok(placed[level].some(([,...m])=>paved([[area]],m[3],m[7])),label+" marks an empty spot on level "+level);

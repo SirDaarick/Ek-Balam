@@ -4449,6 +4449,19 @@
         ]
       },
       {
+        "label": "Recepción",
+        "src": "renders/recepcion.webp",
+        "alt": "Recepción con mostrador circular azul y madera, jardineras y butacas curvas con mesas redondas",
+        "place": "Nivel 1 · Edificio oriente, centro",
+        "level": 1,
+        "area": [
+          [32.4, -0.2],
+          [42.6, -0.2],
+          [42.0, -10.1],
+          [31.9, -10.1]
+        ]
+      },
+      {
         "label": "Papelería",
         "src": "renders/papeleria.webp",
         "alt": "Papelería con mostrador, góndola central y estantes",
