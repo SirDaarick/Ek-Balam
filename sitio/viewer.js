@@ -14,8 +14,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const categories = {
   terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
   arboles: "Árboles", jardin: "Jardín", estacionamiento: "Estacionamiento", ruta_accesible: "Ruta accesible",
-  edificio: "Edificio", nivel_1: "Nivel 1", nivel_2: "Nivel 2", nivel_3: "Nivel 3",
-  nivel_4: "Nivel 4", azotea: "Azotea", nucleo_escaleras: "Escaleras", elevadores: "Elevadores",
+  edificio: "Edificio", nivel_1: "Planta baja", nivel_2: "Nivel 1", nivel_3: "Nivel 2",
+  nivel_4: "Nivel 3", azotea: "Azotea", nucleo_escaleras: "Escaleras", elevadores: "Elevadores",
   muros_RF60: "Muros RF60", muros_RF120: "Muros RF120",
   zona_vivienda_A: "Vivienda A", zona_vivienda_B: "Vivienda B", zona_vivienda_C: "Vivienda C",
   zona_talleres: "Talleres", zona_amenidades: "Amenidades", zona_comunes: "Espacios comunes",

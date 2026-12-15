@@ -1755,7 +1755,7 @@
   },
   {
     "id": "cos-cus",
-    "zones": [{"label":"Área libre · ≈ 8,455 m²","color":"#f2c14e","ground":"free"},{"label":"Nivel 1 (desplante) · ≈ 5,170 m²","color":"#12396f","parts":["nivel_1"]},{"label":"Nivel 2 · ≈ 4,440 m²","color":"#2f6db5","parts":["nivel_2"]},{"label":"Nivel 3 · ≈ 4,960 m²","color":"#6aa3dc","parts":["nivel_3"]},{"label":"Nivel 4 · ≈ 4,960 m²","color":"#b3d3f2","parts":["nivel_4","azotea"]}],
+    "zones": [{"label":"Área libre · ≈ 8,455 m²","color":"#f2c14e","ground":"free"},{"label":"Planta baja (desplante) · ≈ 5,170 m²","color":"#12396f","parts":["nivel_1"]},{"label":"Nivel 1 · ≈ 4,440 m²","color":"#2f6db5","parts":["nivel_2"]},{"label":"Nivel 2 · ≈ 4,960 m²","color":"#6aa3dc","parts":["nivel_3"]},{"label":"Nivel 3 · ≈ 4,960 m²","color":"#b3d3f2","parts":["nivel_4","azotea"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "COEFICIENTE DE OCUPACIÓN DEL SUELO (COS) Y COEFICIENTE DE UTILIZACIÓN DEL SUELO (CUS)",
     "ref": "PRE-07",
@@ -4257,7 +4257,7 @@
     "label": "Esquema Cromatico de Zonificación y Niveles",
     "title": "NIVELES 1, 2 Y 3",
     "ref": "",
-    "text": "Nivel 2 · Nivel 3 · Nivel 4",
+    "text": "Nivel 1 · Nivel 2 · Nivel 3",
     "side": "left",
     "camera": [
       107,
