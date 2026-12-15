@@ -1036,7 +1036,7 @@ export async function start(sections) {
       pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin),group});
     }
   }
-  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` is for the raised parts of level 1.
+  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` is for other heights. Without a `level` it is an exterior and the building stays whole.
   const eastFloors=[-3.9,1.7,5.2,8.7], floorOf=item=>item.floor ?? eastFloors[item.level-1], spots=new Map();
   for(const {carousel} of sections)for(const item of carousel?.filter(c=>c.area) ?? []){
     const shape=new THREE.Shape(item.area.map(p=>new THREE.Vector2(...p))), lift=floorOf(item)+.3;
@@ -1588,7 +1588,7 @@ export async function start(sections) {
     const prototype = selected?.find(name => name.startsWith("prototipo_"));
     const spot = current.spot;
     const plan = spot ? spot.level : mode() === "free" ? Number(planPick?.value || 0) : 0;
-    const height = prototype ? sections.find(s => s.focus === prototype).cut : spot ? floorOf(spot) + 1.5 : plan ? planFloors[plan - 1] + 1.2 : undefined;
+    const height = prototype ? sections.find(s => s.focus === prototype).cut : spot?.level ? floorOf(spot) + 1.5 : plan ? planFloors[plan - 1] + 1.2 : undefined;
     for (const [item, { group }] of spots) group.visible = item === spot;
     if (height !== undefined) cutPlane.constant = named.get("edificio").localToWorld(new THREE.Vector3(0, height, 0)).y;
     wash.visible = Boolean(prototype);
