@@ -1036,7 +1036,7 @@ export async function start(sections) {
       pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin),group});
     }
   }
-  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` is for the raised parts of level 1.
+  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` gives the height where level 1 is raised, or in the west block.
   const eastFloors=[-3.9,1.7,5.2,8.7], floorOf=item=>item.floor ?? eastFloors[item.level-1], spots=new Map();
   for(const {carousel} of sections)for(const item of carousel?.filter(c=>c.area) ?? []){
     const shape=new THREE.Shape(item.area.map(p=>new THREE.Vector2(...p))), lift=floorOf(item)+.3;

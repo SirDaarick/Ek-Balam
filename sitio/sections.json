@@ -4512,6 +4512,34 @@
         ]
       },
       {
+        "label": "Biblioteca: acervo y gradas",
+        "src": "renders/biblioteca-gradas.webp",
+        "alt": "Biblioteca con libreros, sillón circular y gradas de lectura al fondo",
+        "place": "Nivel 1 · Edificio poniente, centro",
+        "level": 1,
+        "floor": 0,
+        "area": [
+          [-35.1, 17.1],
+          [-22.6, 20.2],
+          [-23.6, -5.7],
+          [-35.9, -1.4]
+        ]
+      },
+      {
+        "label": "Biblioteca: acervo y recepción",
+        "src": "renders/biblioteca-recepcion.webp",
+        "alt": "Biblioteca vista desde las gradas, con libreros, cubículos y mostrador",
+        "place": "Nivel 1 · Edificio poniente, centro",
+        "level": 1,
+        "floor": 0,
+        "area": [
+          [-35.1, 17.1],
+          [-22.6, 20.2],
+          [-23.6, -5.7],
+          [-35.9, -1.4]
+        ]
+      },
+      {
         "label": "Escalera y área de descanso",
         "src": "renders/escalera-sala.webp",
         "alt": "Escalera de caracol con huellas terracota, graderío con cojines y sala circular con celosía de madera",
