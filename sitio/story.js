@@ -125,10 +125,22 @@ function conceptBubble(panel,s){
   panel.append(block);
  }
 }
+// Renders: the chosen carousel image, large, next to its place in the building.
+function renderView(panel,s){
+ const figure=el("figure"),open=el("button"),img=new Image(),caption=el("figcaption"),gallery=s.carousel.map(c=>({src:c.src,alt:c.label+" · "+c.place}));
+ let index=0;figure.className="render-view";open.type="button";open.setAttribute("aria-haspopup","dialog");open.append(img);caption.setAttribute("aria-live","polite");figure.append(open,caption);panel.append(figure);
+ img.loading="lazy";
+ open.onclick=()=>document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index,trigger:open}}));
+ document.addEventListener("study:item",e=>{
+  if(e.detail.id!==s.id)return;
+  const c=e.detail.item;index=e.detail.index;img.src=c.src;img.alt=c.alt;open.setAttribute("aria-label","Ampliar render: "+c.label);
+  caption.replaceChildren(el("strong",c.label),el("span",c.place));
+ });
+}
 // Bottom carousel for any section with a `carousel` list; the viewer frames the selected item's node/camera.
 function carousel(s){
  const root=el("div"),track=el("ul"),prev=el("button","‹"),next=el("button","›"),n=s.carousel.length;let index=0,swipe;
- root.className="carousel";root.dataset.side=s.side||"left";root.hidden=true;root.setAttribute("role","group");root.setAttribute("aria-roledescription","carrusel");root.setAttribute("aria-label",s.carouselLabel??s.label);
+ root.className="carousel";root.dataset.section=s.id;root.dataset.side=s.side||"left";root.hidden=true;root.setAttribute("role","group");root.setAttribute("aria-roledescription","carrusel");root.setAttribute("aria-label",s.carouselLabel??s.label);
  prev.type=next.type="button";prev.className="carousel-prev";next.className="carousel-next";prev.setAttribute("aria-label","Anterior");next.setAttribute("aria-label","Siguiente");
  const gallery=s.carousel.map(c=>({src:c.src,alt:c.label+" · "+c.alt}));
  const buttons=s.carousel.map((c,i)=>{
@@ -227,6 +239,7 @@ async function init(){
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
   if(s.flora)floraCard(panel,s);
+  if(s.carousel?.[0].area)renderView(panel,s);
   if(s.carousel){carousels.set(s.id,carousel(s));part.classList.add("has-carousel");}
   if(s.table){const labels={"poligonal":"Medidas del terreno","cos-cus":"Límites de ocupación","flora-fauna":"Fauna del entorno","absorcion":"Distribución del área libre","numero-viviendas":"Comparar estimaciones","programa":"Superficies por ambiente","viabilidad":"Costos e ingresos estimados"};
    const d=disclosures(panel,labels[s.id]??"Comparar dimensiones");const wrap=el("div");wrap.className="scroll-table";const table=el("table");const head=table.createTHead().insertRow();for(const v of s.table.headers)head.append(el("th",v));const body=table.createTBody();for(const row of s.table.rows){const tr=body.insertRow();for(const v of row){

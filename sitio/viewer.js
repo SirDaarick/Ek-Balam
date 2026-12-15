@@ -1036,6 +1036,19 @@ export async function start(sections) {
       pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin),group});
     }
   }
+  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` is for the raised parts of level 1.
+  const eastFloors=[-3.9,1.7,5.2,8.7], floorOf=item=>item.floor ?? eastFloors[item.level-1], spots=new Map();
+  for(const {carousel} of sections)for(const item of carousel?.filter(c=>c.area) ?? []){
+    const shape=new THREE.Shape(item.area.map(p=>new THREE.Vector2(...p))), lift=floorOf(item)+.3;
+    const group=new THREE.Group().add(
+      new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0xe0701a,transparent:true,opacity:.4,side:THREE.DoubleSide,depthWrite:false})),
+      new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(shape.getPoints()),new THREE.LineBasicMaterial({color:0xe0701a,depthTest:false,transparent:true})));
+    group.rotation.x=-Math.PI/2;group.position.y=lift;group.visible=false;named.get("edificio").add(group);group.updateWorldMatrix(true,true);
+    const box=new THREE.Box3().setFromObject(group);
+    const pin=document.createElement("span");pin.className="zone-pin";pin.textContent=item.label;pin.hidden=true;pin.style.setProperty("--zone-color","#e0701a");document.body.append(pin);
+    // The label sits just north of the mark, so it does not hide a small room.
+    zonePins.push({pin,anchor:box.getCenter(new THREE.Vector3()).setZ(box.min.z-1.5),group});spots.set(item,{group,box});
+  }
   // S8: PRE-05 photos as round bubbles at their spot (plot metres from the sheet); off-screen ones become an arrow on the view edge.
   const photoSection=sections.find(s=>s.photos), photoPins=[];
   const gallery=photoSection?.photos.map(p=>({src:p.src,alt:p.label+" · "+p.alt})) ?? [];
@@ -1573,8 +1586,10 @@ export async function start(sections) {
     // A floor plan cuts the building like a drawing: 1.2 m above that floor of the west block (`plan` 1 = ground floor).
     // A prototype shows in its own dwelling, with the building cut at `cut` metres and its furniture in place.
     const prototype = selected?.find(name => name.startsWith("prototipo_"));
-    const plan = mode() === "free" ? Number(planPick?.value || 0) : 0;
-    const height = prototype ? sections.find(s => s.focus === prototype).cut : plan ? planFloors[plan - 1] + 1.2 : undefined;
+    const spot = current.spot;
+    const plan = spot ? spot.level : mode() === "free" ? Number(planPick?.value || 0) : 0;
+    const height = prototype ? sections.find(s => s.focus === prototype).cut : spot ? floorOf(spot) + 1.5 : plan ? planFloors[plan - 1] + 1.2 : undefined;
+    for (const [item, { group }] of spots) group.visible = item === spot;
     if (height !== undefined) cutPlane.constant = named.get("edificio").localToWorld(new THREE.Vector3(0, height, 0)).y;
     wash.visible = Boolean(prototype);
     showFurniture(prototype ?? (plan && !filter ? String(plan) : undefined));
@@ -1705,7 +1720,7 @@ export async function start(sections) {
     // A carousel item reframes its section on its own node (highlighted, rest ghosted, unless the item sets isolate/show) and camera.
     const item = section.carousel?.[picked.get(section.id) ?? 0];
     if (item) section = { ...section, focus: item.node ?? section.focus, isolate: item.isolate ?? (item.node ? [item.node] : section.isolate),
-      show: item.show ?? (item.node ? [] : section.show), camera: item.camera ?? section.camera, target: item.target ?? section.target };
+      show: item.show ?? (item.node ? [] : section.show), camera: item.camera ?? section.camera, target: item.target ?? section.target, spot: item.area && item };
     if (controls.enabled) aim.copy(controls.target);
     controls.enabled = false;
     if (!first) dissolve();
@@ -1740,7 +1755,7 @@ export async function start(sections) {
     updateScrub();
 
     model.updateMatrixWorld(true);
-    const subject = section.focus ? bounds(section.focus) : null;
+    const subject = section.spot ? spots.get(section.spot).box : section.focus ? bounds(section.focus) : null;
     const center = subject && !subject.isEmpty() ? subject.getCenter(new THREE.Vector3()) : new THREE.Vector3();
     const position = new THREE.Vector3(...section.camera).add(center);
     const target = new THREE.Vector3(...(section.target ?? section.lookAt ?? [0, 0, 0])).add(center);
