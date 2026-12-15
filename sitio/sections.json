@@ -4616,9 +4616,22 @@
         ]
       },
       {
-        "label": "Recámara",
+        "label": "Vivienda doble: recámara",
         "src": "renders/recamara.webp",
         "alt": "Recámara doble con escritorios y balcón",
+        "place": "Nivel 4 · Edificio oriente, ala sur",
+        "level": 4,
+        "area": [
+          [17.3, -40],
+          [25.8, -40.8],
+          [25.7, -45.1],
+          [17.2, -44.6]
+        ]
+      },
+      {
+        "label": "Vivienda doble: estudio",
+        "src": "renders/recamara-estudio.webp",
+        "alt": "Escritorio junto al balcón, con repisas y cama en primer plano",
         "place": "Nivel 4 · Edificio oriente, ala sur",
         "level": 4,
         "area": [
