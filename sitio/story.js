@@ -1,10 +1,10 @@
-const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "IV": "SECCIÓN IV: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA", "V": "SECCIÓN V: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
+const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "IV": "SECCIÓN IV: VIVIENDAS Y EVALUACIÓN NORMATIVA", "V": "SECCIÓN V: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
 const $=s=>document.querySelector(s);
 function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;}
 function link(s,label){const a=el("a",label);a.href="#"+s.id;return a;}
 function disclosures(parent,label){const d=el("details");d.append(el("summary",label));parent.append(d);return d;}
 const menu=$("#menu"),drawer=$("#drawer");
-const tabs={"I":"Sitio","II":"Mercado","III":"Normativa","IV":"Prototipos","V":"Conjunto","free":"Explorar en 3D"};
+const tabs={"I":"Sitio","II":"Mercado","III":"Normativa","IV":"Viviendas","V":"Conjunto","free":"Explorar en 3D"};
 function toggle(open){drawer.hidden=!open;menu.setAttribute("aria-expanded",String(open));menu.setAttribute("aria-label",open?"Cerrar índice de secciones":"Abrir índice de secciones");}
 menu.onclick=()=>toggle(drawer.hidden);
 drawer.onclick=e=>{if(e.target.closest("a"))toggle(false);};

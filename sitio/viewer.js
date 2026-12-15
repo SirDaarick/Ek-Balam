@@ -1,6 +1,6 @@
 import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
-import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
+import { applyPose, flyTo, heightOver, poseOf, stepFlight } from "./camera.js";
 import { extendRim, riskLevel } from "./ground.js";
 import { greenTop, groundPlan, inRing, makeGrass, makeStreets, placeTables, streetLift, walkTop, within } from "./streets.js";
 import { parking, grass as lawns } from "./pavement.js";
@@ -19,7 +19,7 @@ const categories = {
   zona_vivienda_A: "Vivienda A", zona_vivienda_B: "Vivienda B", zona_vivienda_C: "Vivienda C",
   zona_talleres: "Talleres", zona_amenidades: "Amenidades", zona_comunes: "Espacios comunes",
   control_acceso: "Control de acceso",
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`prototipo_${i + 1}`, `Prototipo ${i + 1}`])),
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`prototipo_${i + 1}`, `Vivienda ${i + 1}`])),
 };
 const levels = ["nivel_1", "nivel_2", "nivel_3", "nivel_4", "azotea"];
 const spanningParts = ["nucleo_escaleras", "elevadores", "muros_RF60", "muros_RF120"];
@@ -340,6 +340,7 @@ export async function start(sections) {
     return box.isEmpty() && named.has(name) ? box.setFromObject(named.get(name)) : box;
   };
   const siteBounds = bounds("terreno");
+  const roofTop = bounds("edificio").max.y + 4;
   const modelSize = bounds().getSize(new THREE.Vector3()).length();
   const floorGap = bounds("edificio").getSize(new THREE.Vector3()).y * 0.58;
   const floors = levels.flatMap((name, step) => {
@@ -1396,6 +1397,7 @@ export async function start(sections) {
       // Slow screens still fly in real time; the first frame after a pause does not jump.
       const landed = !stepFlight(flight, inFlight ? Math.min(passed, 0.1) : 0.016);
       applyPose(flight.at, camera.position, aim, frame);
+      if (flight.reach) camera.position.y = Math.max(camera.position.y, heightOver(roofTop, wallGap(camera.position), flight.reach));
       if (inFlight) keepPace(passed);
       if (landed) enableControls();
     } else if (mode() === "orbit" && moving()) {
@@ -1697,20 +1699,32 @@ export async function start(sections) {
     aim.copy(target);
     enableControls();
   }
+  // Metres from a point to the building's outline in plan; 0 inside it.
+  function wallGap(point) {
+    const p = point.clone().applyMatrix4(toLocal), a = p.x - toParcel.x, b = p.z - toParcel.z;
+    if (footprint.some(ring => inRing(ring, a, b))) return 0;
+    return Math.min(...footprint.flatMap(ring => ring.map(([x, z], i) => {
+      const [u, v] = ring[(i + 1) % ring.length], dx = u - x, dz = v - z;
+      const t = THREE.MathUtils.clamp(((a - x) * dx + (b - z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      return Math.hypot(x + t * dx - a, z + t * dz - b);
+    })));
+  }
   function glide(position, target, lens, from = poseOf(camera.position, aim, frame)) {
     const goal = poseOf(position, target, lens);
     if (reduced.matches) { applyPose(goal, camera.position, aim, frame);return enableControls(); }
     flight = flyTo(goal, from, flight);
+    // The camera flies over the building, never through it; a view that starts or ends low near its walls narrows the slope.
+    flight.reach = Math.min(25, ...[position, camera.position].filter(p => p.y < roofTop).map(wallGap));
     controls.enabled = false;
     queueDraw();
   }
-  // S8: choosing a species flies the camera to its sample group (`focus`), seen from the street to the south.
+  // S8: choosing a species flies the camera to its sample group (`focus`), seen at an angle from the street: straight from the south the camera would stand inside the building.
   function frameSpecies(node) {
     const box = floraFrames.get(node)?.clone();
     if (!box || box.isEmpty()) return;
     box.expandByVector(new THREE.Vector3(3, 0, 3)).max.y += 9;
     if (controls.enabled) aim.copy(controls.target);
-    const target = box.getCenter(new THREE.Vector3()), from = at([7, 27]).sub(at([0, 0])).setY(9);
+    const target = box.getCenter(new THREE.Vector3()), from = at([14, 13]).sub(at([0, 0])).setY(9);
     moveCamera(target.clone().add(from), target, box, !reduced.matches);
   }
 

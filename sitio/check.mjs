@@ -3,7 +3,7 @@ import {readFile,stat} from "node:fs/promises";
 import {extendRim,riskLevel} from "./ground.js";
 import {street,parking,ramps,grass,tables} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
-import {applyPose,flyTo,poseOf,stepFlight} from "./camera.js";
+import {applyPose,flyTo,heightOver,poseOf,stepFlight} from "./camera.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
@@ -36,6 +36,8 @@ const names=new Set(model.nodes.flatMap(n=>[n.name,...(n.extras?.tags??[])]));
  flight=flyTo(goal,before,flight);let frames=0;while(stepFlight(flight,1/60))assert.ok(++frames<240,"the flight must land within four seconds");
  applyPose(flight.at,at,look,lens);assert.ok(gap(at,end)<.5&&gap(look,aim)<.5&&Math.abs(lens.zoom-.8)<.01);
 }
+// A flight clears the roof over the building and is free again at its reach.
+assert.equal(heightOver(18,0,10),18);assert.equal(heightOver(18,10,10),0);assert.equal(heightOver(18,40,10),0);assert.ok(heightOver(18,3,10)>heightOver(18,6,10));
 // At the terrain camera distance, the reserve and the parcel must not share a depth bin.
 const viewer=await readFile(here("viewer.js"),"utf8");
 const logarithmic=/new THREE\.WebGLRenderer\(\{[^}]*logarithmicDepthBuffer:\s*true/.test(viewer);
@@ -117,7 +119,7 @@ for(const [hex,level] of [["7daf69",0],["b9cd69",1],["b8c68f",1],["ffff69",2],["
 assert.deepEqual([riskLevel(0xff,0xd2,0xa0,.45),riskLevel(0xf5,0xc3,0x55,.45)],[-1,3],"a pale orange avenue is not a risk level on the strong maps");
 assert.match(viewer,/fromBufferAttribute\(parcelRisk,0\)\.getHex\(\)/,"each map needs its own plot color in the material cache");
 // Regulation zones: every one paints ground, model pieces or routes, or explains a piece drawn by its own name.
-assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["cos-cus","alturas","absorcion","instalaciones-azotea","accesibilidad","incendio","circulacion-vertical"]);
+assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["cos-cus","alturas","absorcion","instalaciones-azotea","incendio","circulacion-vertical"]);
 for(const s of sections.filter(s=>s.zones))for(const z of s.zones){
  assert.match(z.color,/^#[0-9a-f]{6}$/);assert.ok([undefined,"free","grass","plot"].includes(z.ground),z.label);
  for(const part of z.parts ?? [])assert.ok(names.has(part)&&!s.hide.includes(part),s.id+" zone needs a visible "+part);

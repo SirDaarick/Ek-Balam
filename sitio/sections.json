@@ -2009,22 +2009,13 @@
   },
   {
     "id": "accesibilidad",
-    "zones": [{"label":"Ruta accesible","color":"#e0701a","parts":["ruta_accesible"]}],
     "label": "Normatividad de Ordenamiento Territorial y Edificación",
     "title": "ESTACIONAMIENTOS Y ACCESIBILIDAD",
     "ref": "PRE-07-A",
     "text": "Debe contar con al menos una ruta accesible desde la vía pública hacia los accesos principales, áreas comunes y elevadores.",
     "side": "left",
-    "camera": [
-      40,
-      92,
-      84
-    ],
-    "target": [
-      0,
-      0,
-      0
-    ],
+    "camera": [25, 160, 98],
+    "target": [5, 0, -12],
     "hide": [
       "reticula",
       "trazos_reguladores",
@@ -2032,11 +2023,11 @@
       "envolvente_normativa",
       "plano_virtual",
       "sol",
-      "vientos"
+      "vientos",
+      "ruta_accesible"
     ],
     "show": [],
     "isolate": [
-      "ruta_accesible",
       "calles",
       "control_acceso",
       "arboles"
@@ -2048,7 +2039,7 @@
         "alt": "PRE-07-A · NORMAS DE ORDENAMIENTO TERRITORIAL"
       }
     ],
-    "focus": "ruta_accesible",
+    "focus": "nucleo_escaleras",
     "section": "I",
     "item": 10,
     "key": "PRE-07-A"
@@ -2829,11 +2820,7 @@
     "ref": "PRE-36",
     "text": "LA CONSTRUCCIÓN DE VIVIENDA DEPENDE EN GRAN MEDIDA DE LAS FUERZAS DEL MERCADO, Y DE LAS POLÍTICAS DE LOS GOBIERNOS FEDERAL Y LOCALES, ASÍ COMO DE LAS FUENTES DE FINANCIAMIENTO.",
     "side": "left",
-    "camera": [
-      -47,
-      44,
-      67
-    ],
+    "camera": [-62, 92, 88],
     "target": [
       0,
       0,
@@ -2850,10 +2837,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "nucleo_escaleras",
-      "elevadores"
-    ],
+    "isolate": ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C"],
     "images": [
       {
         "src": "laminas/page-54.jpg",
@@ -2861,7 +2845,7 @@
         "alt": "PRE-36 · CAPÍTULO 3 - TIPOLOGÍA DE VIVIENDA"
       }
     ],
-    "focus": "elevadores",
+    "focus": "edificio",
     "section": "III",
     "item": 1,
     "key": "PRE-36"
@@ -2873,11 +2857,7 @@
     "ref": "PRE-37",
     "text": "ESTE TIPO DE VIVIENDA PUEDE SER DEFINIDA COMO: UNIFAMILIAR O PLURIFAMILIAR COMO SE MUESTRA EN LA TABLA 301.4..",
     "side": "left",
-    "camera": [
-      -47,
-      44,
-      67
-    ],
+    "camera": [-62, 92, 88],
     "target": [
       0,
       0,
@@ -2894,10 +2874,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "nucleo_escaleras",
-      "elevadores"
-    ],
+    "isolate": ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C"],
     "images": [
       {
         "src": "laminas/page-55.jpg",
@@ -2905,7 +2882,7 @@
         "alt": "PRE-37 · VIVIENDA POR LOTE"
       }
     ],
-    "focus": "elevadores",
+    "focus": "edificio",
     "section": "III",
     "item": 2,
     "key": "PRE-37"
@@ -2917,11 +2894,7 @@
     "ref": "PRE-38",
     "text": "FORMA DE PROPIEDAD SOBRE UN GRUPO DE DEPARTAMENTOS, VIVIENDAS, CASAS, LOCALES O NAVES DE UN INMUEBLE, CONSTRUIDOS EN FORMA VERTICAL, HORIZONTAL O MIXTA, PARA USO HABITACIONAL, COMERCIAL O DE SERVICIOS, INDUSTRIAL O MIXTO, Y SUSCEPTIBLES DE APROVECHAMIENTO INDEPENDIENTE POR TENER SALIDA PROPIA A UN ELEMENTO COMÚN DE AQUÉL O A LA VÍA PÚBLICA Y QUE PERTENECEN A DISTINTOS PROPIETARIOS, LOS QUE TIENEN UN DERECHO SINGULAR Y EXCLUSIVO SOBRE SU PROPIEDAD Y, ADEMÁS, UN DERECHO DE COPROPIEDAD SOBRE LOS ELEMENTOS Y PARTES COMUNES DEL INMUEBLE, NECESARIOS PARA SU ADECUADO USO Y DISFRUTE.",
     "side": "left",
-    "camera": [
-      -47,
-      44,
-      67
-    ],
+    "camera": [-62, 92, 88],
     "target": [
       0,
       0,
@@ -2938,10 +2911,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "nucleo_escaleras",
-      "elevadores"
-    ],
+    "isolate": ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C"],
     "images": [
       {
         "src": "laminas/page-56.jpg",
@@ -2959,7 +2929,7 @@
         "alt": "PRE-40 · ORGANIZACIÓN Y REGLAMENTO DEL CONDOMINIO"
       }
     ],
-    "focus": "elevadores",
+    "focus": "edificio",
     "section": "III",
     "item": 3,
     "key": "PRE-38"
@@ -3021,11 +2991,7 @@
     "ref": "PRE-43",
     "text": "Espacios habitables · Espacios auxiliares · Iluminación y ventilación",
     "side": "left",
-    "camera": [
-      -47,
-      44,
-      67
-    ],
+    "camera": [-62, 92, 88],
     "target": [
       0,
       0,
@@ -3042,10 +3008,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "nucleo_escaleras",
-      "elevadores"
-    ],
+    "isolate": ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C"],
     "images": [
       {
         "src": "laminas/page-61.jpg",
@@ -3063,7 +3026,7 @@
         "alt": "PRE-45 · FUNCIONALIDAD DE LOS ESPACIOS"
       }
     ],
-    "focus": "elevadores",
+    "focus": "edificio",
     "section": "III",
     "item": 5,
     "key": "PRE-43"
@@ -3075,11 +3038,7 @@
     "ref": "PRE-46",
     "text": "Área libre mínima por espacio · Altura mínima · Superficies útiles en baños · Superficies útiles en cocinas",
     "side": "left",
-    "camera": [
-      -47,
-      44,
-      67
-    ],
+    "camera": [-62, 92, 88],
     "target": [
       0,
       0,
@@ -3096,10 +3055,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "nucleo_escaleras",
-      "elevadores"
-    ],
+    "isolate": ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C"],
     "images": [
       {
         "src": "laminas/page-64.jpg",
@@ -3127,7 +3083,7 @@
         "alt": "PRE-50 · INTERFONOS"
       }
     ],
-    "focus": "elevadores",
+    "focus": "edificio",
     "section": "III",
     "item": 6,
     "key": "PRE-46"
@@ -3139,11 +3095,7 @@
     "ref": "PRE-52",
     "text": "LOS ELEVADORES DE PASAJEROS DEBEN FACILITAR EL ACCESO Y TRANSPORTE DE PERSONAS CON ALGÚN TIPO DE DISCAPACIDAD POR LO CUAL DEBEN CUMPLIR CON LO INDICADO EN LA SECCIÓN 904.5.",
     "side": "left",
-    "camera": [
-      -47,
-      44,
-      67
-    ],
+    "camera": [-62, 92, 88],
     "target": [
       0,
       0,
@@ -3160,10 +3112,7 @@
       "ruta_accesible"
     ],
     "show": [],
-    "isolate": [
-      "nucleo_escaleras",
-      "elevadores"
-    ],
+    "isolate": ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C"],
     "images": [
       {
         "src": "laminas/page-70.jpg",
@@ -3206,15 +3155,15 @@
         "alt": "PRE-51 · ELEVADORES"
       }
     ],
-    "focus": "elevadores",
+    "focus": "edificio",
     "section": "III",
     "item": 7,
     "key": "PRE-52"
   },
   {
     "id": "seccion-iv",
-    "label": "SECCIÓN IV: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA",
-    "title": "PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA",
+    "label": "SECCIÓN IV: VIVIENDAS Y EVALUACIÓN NORMATIVA",
+    "title": "VIVIENDAS Y EVALUACIÓN NORMATIVA",
     "ref": "",
     "text": "",
     "side": "left",
@@ -3250,8 +3199,8 @@
   },
   {
     "id": "prototipo-1",
-    "label": "Prototipo 1 — Departamento Compartido",
-    "title": "PROTOTIPO 1",
+    "label": "Vivienda 1 — Departamento Compartido",
+    "title": "VIVIENDA 1",
     "subtitle": "Habitación simple · 4 personas",
     "ref": "PRE-58",
     "text": "Departamento en un solo nivel con 2 recámaras para dos personas cada una, estancia con sofás y televisión, cocina con barra y un baño completo.",
@@ -3284,12 +3233,12 @@
       {
         "src": "laminas/page-78.jpg",
         "key": "PRE-58",
-        "alt": "PRE-58 · PROTOTIPO 1"
+        "alt": "PRE-58 · VIVIENDA 1"
       },
       {
         "src": "laminas/page-79.jpg",
         "key": "PRE-59",
-        "alt": "PRE-59 · PROTOTIPO 1 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-59 · VIVIENDA 1 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_1",
@@ -3298,9 +3247,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -3384,8 +3333,8 @@
   },
   {
     "id": "prototipo-2",
-    "label": "Prototipo 2 — Casa Dúplex",
-    "title": "PROTOTIPO 2",
+    "label": "Vivienda 2 — Casa Dúplex",
+    "title": "VIVIENDA 2",
     "subtitle": "Habitación dúplex · 4 personas",
     "ref": "PRE-60",
     "text": "Departamento en dos niveles. Planta baja: sala, comedor, cocina con barra, una recámara y un baño. Planta alta: una recámara doble, una individual y un segundo baño.",
@@ -3418,12 +3367,12 @@
       {
         "src": "laminas/page-80.jpg",
         "key": "PRE-60",
-        "alt": "PRE-60 · PROTOTIPO 2"
+        "alt": "PRE-60 · VIVIENDA 2"
       },
       {
         "src": "laminas/page-81.jpg",
         "key": "PRE-61",
-        "alt": "PRE-61 · PROTOTIPO 2 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-61 · VIVIENDA 2 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_2",
@@ -3432,9 +3381,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -3518,8 +3467,8 @@
   },
   {
     "id": "prototipo-3",
-    "label": "Prototipo 3 — Casa Dúplex",
-    "title": "PROTOTIPO 3",
+    "label": "Vivienda 3 — Casa Dúplex",
+    "title": "VIVIENDA 3",
     "subtitle": "Habitación dúplex · 4 personas",
     "ref": "PRE-62",
     "text": "Departamento en dos niveles. Planta baja: sala, comedor, cocina con barra, una recámara y un baño. Planta alta: una recámara doble, una individual y un segundo baño.",
@@ -3552,12 +3501,12 @@
       {
         "src": "laminas/page-82.jpg",
         "key": "PRE-62",
-        "alt": "PRE-62 · PROTOTIPO 3"
+        "alt": "PRE-62 · VIVIENDA 3"
       },
       {
         "src": "laminas/page-83.jpg",
         "key": "PRE-63",
-        "alt": "PRE-63 · PROTOTIPO 3 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-63 · VIVIENDA 3 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_3",
@@ -3566,9 +3515,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -3652,8 +3601,8 @@
   },
   {
     "id": "prototipo-4",
-    "label": "Prototipo 4 — Departamento Compartido",
-    "title": "PROTOTIPO 4",
+    "label": "Vivienda 4 — Departamento Compartido",
+    "title": "VIVIENDA 4",
     "subtitle": "Habitación simple · 4 personas",
     "ref": "PRE-64",
     "text": "Departamento compartido en un solo nivel con 2 recámaras para dos personas cada una, cocina con barra para comer y un baño.",
@@ -3686,12 +3635,12 @@
       {
         "src": "laminas/page-84.jpg",
         "key": "PRE-64",
-        "alt": "PRE-64 · PROTOTIPO 4"
+        "alt": "PRE-64 · VIVIENDA 4"
       },
       {
         "src": "laminas/page-85.jpg",
         "key": "PRE-65",
-        "alt": "PRE-65 · PROTOTIPO 4 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-65 · VIVIENDA 4 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_4",
@@ -3700,9 +3649,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -3754,8 +3703,8 @@
   },
   {
     "id": "prototipo-5",
-    "label": "Prototipo 5-7 — Departamento Compartido",
-    "title": "PROTOTIPO 5",
+    "label": "Viviendas 5-7 — Departamento Compartido",
+    "title": "VIVIENDA 5",
     "subtitle": "Habitación simple · 4 personas",
     "ref": "PRE-66",
     "text": "Departamento compartido en un solo nivel con 2 recámaras para dos personas cada una, estancia con sofás y televisión, cocina con barra y un baño completo.",
@@ -3788,12 +3737,12 @@
       {
         "src": "laminas/page-86.jpg",
         "key": "PRE-66",
-        "alt": "PRE-66 · PROTOTIPO 5"
+        "alt": "PRE-66 · VIVIENDA 5"
       },
       {
         "src": "laminas/page-87.jpg",
         "key": "PRE-67",
-        "alt": "PRE-67 · PROTOTIPO 5 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-67 · VIVIENDA 5 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_5",
@@ -3802,9 +3751,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -3864,8 +3813,8 @@
   },
   {
     "id": "prototipo-6",
-    "label": "Prototipo 5-7 — Departamento Compartido",
-    "title": "PROTOTIPO 6",
+    "label": "Viviendas 5-7 — Departamento Compartido",
+    "title": "VIVIENDA 6",
     "subtitle": "Habitación simple · 1 persona",
     "ref": "PRE-68",
     "text": "Cuarto individual en un solo nivel con cama, escritorio, armario, repisas y baño propio con regadera. Se muestran dos cuartos contiguos.",
@@ -3898,12 +3847,12 @@
       {
         "src": "laminas/page-88.jpg",
         "key": "PRE-68",
-        "alt": "PRE-68 · PROTOTIPO 6"
+        "alt": "PRE-68 · VIVIENDA 6"
       },
       {
         "src": "laminas/page-89.jpg",
         "key": "PRE-69",
-        "alt": "PRE-69 · PROTOTIPO 6 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-69 · VIVIENDA 6 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_6",
@@ -3912,9 +3861,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -3950,8 +3899,8 @@
   },
   {
     "id": "prototipo-7",
-    "label": "Prototipo 5-7 — Departamento Compartido",
-    "title": "PROTOTIPO 7",
+    "label": "Viviendas 5-7 — Departamento Compartido",
+    "title": "VIVIENDA 7",
     "subtitle": "Habitación simple · 1 persona",
     "ref": "PRE-70",
     "text": "Cuarto individual en un solo nivel con cama, escritorio, armario, repisas y baño propio con regadera. Se muestran tres cuartos contiguos.",
@@ -3984,7 +3933,7 @@
       {
         "src": "laminas/page-90.jpg",
         "key": "PRE-70",
-        "alt": "PRE-70 · PROTOTIPO 7 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-70 · VIVIENDA 7 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_7",
@@ -3993,9 +3942,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -4031,8 +3980,8 @@
   },
   {
     "id": "prototipo-8",
-    "label": "Prototipo 8 — Adaptado Inclusivo",
-    "title": "PROTOTIPO 8",
+    "label": "Vivienda 8 — Adaptado Inclusivo",
+    "title": "VIVIENDA 8",
     "subtitle": "Habitación simple · 2 personas",
     "ref": "PRE-71",
     "text": "Cuarto adaptado en un solo nivel con 2 camas, 2 escritorios, armarios, repisas y un baño amplio accesible con regadera.",
@@ -4065,12 +4014,12 @@
       {
         "src": "laminas/page-91.jpg",
         "key": "PRE-71",
-        "alt": "PRE-71 · PROTOTIPO 8 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-71 · VIVIENDA 8 - EVALUACIÓN NORMATIVA"
       },
       {
         "src": "laminas/page-92.jpg",
         "key": "PRE-72",
-        "alt": "PRE-72 · PROTOTIPO 8 - EVALUACIÓN NORMATIVA"
+        "alt": "PRE-72 · VIVIENDA 8 - EVALUACIÓN NORMATIVA"
       }
     ],
     "focus": "prototipo_8",
@@ -4079,9 +4028,9 @@
       "headers": [
         "Espacio",
         "Área mínima (NORMA)",
-        "Área en Prototipo",
+        "Área en vivienda",
         "Lado Mínimo (NORMA)",
-        "Lado en Prototipo",
+        "Lado en vivienda",
         "Pasa / No pasa"
       ],
       "rows": [
@@ -4349,7 +4298,7 @@
   },
   {
     "id": "tipos-vivienda",
-    "label": "Prototipos de dormitorios y departamentos",
+    "label": "Dormitorios y departamentos",
     "title": "ZONIFICACIÓN",
     "ref": "",
     "text": "Viviendas tipo A · Viviendas tipo B · Viviendas tipo C · Cubículos en azotea",
