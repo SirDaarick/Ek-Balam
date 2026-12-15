@@ -427,7 +427,7 @@ for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.foc
 const renders=sections.find(s=>s.id==="renders").carousel;
 assert.equal(renders.length,20);assert.equal(new Set(renders.map(c=>c.src)).size,20,"no repeated render");
 for(const {label,place,level,area} of renders){
- assert.ok(place.startsWith("Nivel "+level)&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
+ assert.ok(place.startsWith(zoning[level-1].label+" · ")&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
  assert.ok(placed[level].some(([,...m])=>paved([[area]],m[3],m[7])),label+" marks an empty spot on level "+level);
 }
 assert.ok(sections.filter(s=>/^prototipo_/.test(s.focus)).every(s=>Number.isFinite(s.cut)),"each prototype has its cut height");
