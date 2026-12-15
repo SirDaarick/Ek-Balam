@@ -100,10 +100,14 @@ def lattice(path):
     out = []
     for group in planes.values():
         yaw = group[0][2]
-        y0, y1 = min(b[0][1] for b in group), max(b[1][1] for b in group)
-        cells = {(i, k) for lo, hi, _ in group
-                 for i in range(math.floor(lo[0] / CELL), math.ceil(hi[0] / CELL))
-                 for k in range(math.floor(lo[2] / CELL), math.ceil(hi[2] / CELL))}
+        # Each cell keeps how much of it the blocks really fill, so no panel grows through a floor or a wall.
+        cells = {}
+        for lo, hi, _ in group:
+            for i in range(math.floor(lo[0] / CELL), math.ceil(hi[0] / CELL)):
+                for k in range(math.floor(lo[2] / CELL), math.ceil(hi[2] / CELL)):
+                    a, b = cells.get((i, k), (np.full(3, np.inf), np.full(3, -np.inf)))
+                    low, high = np.array([i * CELL, -np.inf, k * CELL]), np.array([(i + 1) * CELL, np.inf, (k + 1) * CELL])
+                    cells[i, k] = np.minimum(a, np.maximum(lo, low)), np.maximum(b, np.minimum(hi, high))
         c, s = math.cos(yaw), math.sin(yaw)
         turn = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
         for k in sorted({k for _, k in cells}):
@@ -111,7 +115,8 @@ def lattice(path):
             start = row[0]
             for a, b in zip(row, row[1:] + [None]):
                 if b == a + 1: continue
-                x0, x1, z0, z1 = start * CELL, (a + 1) * CELL, k * CELL, (k + 1) * CELL
+                run = [cells[i, k] for i in range(start, a + 1)]
+                (x0, y0, z0), (x1, y1, z1) = np.min([q[0] for q in run], 0), np.max([q[1] for q in run], 0)
                 v = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]) @ turn.T
                 out.append(dict(id=-len(out) - 1, cls="IfcCovering", name="Celosia", mat=None, yaw=yaw, v=v, t=BOX8, kind="celosia"))
                 start = b
@@ -167,6 +172,10 @@ def lifted(ps):
     return ps
 
 
+# The round stairs: their rods reach two storeys up, so cut at the seam they lose steps. The ground copy has both west ones complete.
+ROUND = re.compile(r"Paso Param|Armaz|Modelos gen")
+
+
 def with_ground(parts, ground):
     """West block: ground floor and whole duplexes from the ground copy, everything above from the main one.
     East ground floor: the main copy plus what only the ground copy has."""
@@ -190,10 +199,11 @@ def with_ground(parts, ground):
         if not west(ps): out += ps; continue
         # Left over from the earlier design: slabs still at its floor heights, and the railings that stood on them.
         if ps[0]["cls"] == "IfcSlab" and min(abs(heights(ps)[1] - z) for z in (*FLOORS["west"], ROOFS["west"])) < .05: continue
-        if ps[0]["name"].startswith("Barandilla:Con paneles"): continue
+        if ps[0]["name"].startswith("Barandilla:Con paneles") or ROUND.match(ps[0]["name"]): continue
         ps = lifted([{**p, "v": p["v"] - [0, 0, DROP]} for p in ps])
         out += side_of(ps, top(ps), True)
     for ps in turned:
+        if ROUND.match(ps[0]["name"]): out += ps; continue
         lo, hi = heights(ps)
         if ps[0]["cls"] == "IfcSlab" and abs(hi - 3.5) < .1 and top(ps) == SEAM:
             out += [{**p, "v": p["v"] - [0, 0, .02]} for p in ps]      # closes the ground floor, just under the main slab
@@ -295,6 +305,38 @@ def courtyard(parts, roofs):
             if whole.area - kept.area > 5: p = {**p, **extruded(kept, p["v"][:, 2].min(), p["v"][:, 2].max())}
         out.append(p)
     return out
+
+
+def stairwells(parts):
+    """Revit leaves the west floors closed over the round stairs. They are the east stair turned, so its openings and railings are repeated there."""
+    treads = [p for p in parts if p["name"].startswith("Paso Param") and p["kind"] == "tela"]
+    first = lambda side, north: min((p for p in treads if (p["v"][:, 0].mean() < -.5) == side and (p["v"][:, 1].mean() > 0) == north), key=lambda p: p["v"][:, 2].max())
+    model = first(False, True)
+    origin, near = model["v"].mean(0), Point(model["v"].mean(0)[:2]).buffer(5)
+    wells = {p["level"]: Polygon(ring) for p in parts if p["cls"] == "IfcSlab" and p["level"] > 1 for g in getattr(shape_of(p), "geoms", [shape_of(p)])
+             for ring in g.interiors if near.contains(Polygon(ring).centroid) and Polygon(ring).area > 10}
+    assert sorted(wells) == [2, 3, 4], "east stair openings not found"
+    rails = [p for p in parts if p["cls"] == "IfcRailing" and near.contains(Point(p["v"].mean(0)[:2]))]
+    # The glazed coworking rooms of the top floor stand partly where the opening would be: it stops at their edge.
+    rooms = unary_union([shape_of(p) for p in parts if p["name"].startswith("Suelo:COWORKING") and p["level"] == 4 and p["v"][:, 0].mean() < -.5]).buffer(.15)
+    for north in (True, False):
+        stair = first(True, north)
+        a = stair["yaw"] - model["yaw"]
+        turn = np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
+        place = lambda q: (np.asarray(q)[:, :2] - origin[:2]) @ turn + stair["v"].mean(0)[:2]
+        holes, out = {k: Polygon(place(w.exterior.coords)) for k, w in wells.items()}, []
+        holes[4] = holes[4].difference(rooms)
+        for p in parts:
+            hole = holes.get(p["level"]) if p["cls"] == "IfcSlab" and p["v"][:, 0].mean() < -.5 else None
+            if hole and shape_of(p).intersection(hole).area > .1: p = {**p, **extruded(shape_of(p).difference(hole), p["v"][:, 2].min(), p["v"][:, 2].max())}
+            out.append(p)
+        rise = FLOORS["west"][0] - FLOORS["east"][0]
+        for p in rails:
+            v = np.c_[place(p["v"]), p["v"][:, 2] + rise]
+            t = p["t"] if p["level"] < 4 else np.array([q for q in p["t"] if not rooms.contains(Point(v[q].mean(0)[:2]))])
+            out.append({**p, "v": v, "t": t, "yaw": p["yaw"] + a})
+        parts = out
+    return parts
 
 
 CORNERS = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)])
@@ -410,7 +452,7 @@ def assemble(main_parts, ground_parts, main_furniture, ground_furniture, target)
     parts = [p for p in parts if over(p["v"][:, 2].min(), p) < -.2 or p["cls"] in ("IfcSlab", "IfcWall", "IfcCovering", "IfcBeam")]
     roofs = [dict(v=p["v"], t=p["t"]) for p in parts if top(p)]
     assert roofs, "no roof slab at ROOFS"
-    parts = courtyard([p for p in parts if not top(p)], roofs)
+    parts = stairwells(courtyard([p for p in parts if not top(p)], roofs))
     pickle.dump(dict(parts=[{k: p[k] for k in ("cls", "name", "kind", "mat", "yaw", "v", "t", "level", "tags")} for p in parts],
                      modules=modules, roofs=roofs, footing=footing(parts), sets=dict(sets),
                      types={("main", k): v for k, v in main_furniture[0].items()} | {("ground", k): v for k, v in ground_furniture[0].items()}), open(target, "wb"), protocol=4)

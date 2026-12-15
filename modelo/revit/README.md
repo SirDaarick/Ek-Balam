@@ -51,7 +51,10 @@ The `.ifc` files stay out of the repository (118 MB together): keep them locally
 | `lifted` | `classify.py` | West tables and beds sit 0.4 m below their floor in Revit; they are raised here. Remove it once Revit is fixed |
 | `footing`, `within_site` | `classify.py` | Plinth from the flat ground floors down to the sloping terrain, assumed since Revit has none; Revit's flat car park and booths are left out because the site draws them on the terrain |
 | `COURTYARD`, `courtyard` | `classify.py` | Ground slabs stop under the floors above, so none covers the garden; the two benches rise to the terrain and Revit's north oval deck is left out because the site draws it. Keyed by Revit number |
-| `SHAPED` | `build.py` | Families drawn with their real shape instead of a box, which stuck out through the walls |
+| `SHAPED` | `build.py` | Families drawn with their real shape instead of a box, with their triangle limit: sloped, turned or curved pieces become solid blocks otherwise |
+| `CANOPIES`, `CANOPY_WALLS` | `build.py` | Entrance canopies that Revit exports warped, drawn flat with straight side walls as in the team's view; heights read off that picture. Remove them once the export is right |
+| `ROUND` | `classify.py` | Round stairs: both west ones come whole from the ground copy |
+| `stairwells` | `classify.py` | Openings and railings of the west round stairs, repeated from the east one. Remove it once Revit has them |
 | `COLORS`, facade tone | `build.py` | Client palette: Revit brick walls are the facade, navy above the stone ground floor |
 | `DROP`, `SEAM`, `TURN`, `PIVOT`, `MOVE` | `classify.py` | Where both copies meet, and the 1.5 degree turn of the west block between them |
 | `SHIFT` | `build.py` | Revit origin to plot origin |
