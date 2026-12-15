@@ -10,5 +10,5 @@
 - **PRE-08.** Los encabezados del programa son extraíbles, pero las celdas del cuerpo no lo son de manera fiable. Consultar la tabla completa en la lámina.
 - **Sección V.** El índice agrupa los prototipos 5, 6 y 7 bajo el número 5 y salta al 8. Se conserva esa numeración.
 
-- **PRE-25 — unidades.** La fila del ingreso mensual suma 65 unidades. El equipo confirmó 98 viviendas provisionales para el proyecto; no se ha conciliado la pro forma con esa cifra.
+- **PRE-25 — unidades.** La fila del ingreso mensual suma 112 unidades. El equipo confirmó 98 viviendas provisionales para el proyecto; no se ha conciliado la pro forma con esa cifra.
 - **Claves y grupo.** Las páginas 15 y 16 imprimen «PRE-07», no claves independientes D y E. En algunos rótulos aparece «7AM2»; la portada usa «7AM02».
