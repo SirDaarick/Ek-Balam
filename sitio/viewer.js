@@ -4,6 +4,7 @@ import { applyPose, flyTo, heightOver, poseOf, stepFlight } from "./camera.js";
 import { extendRim, riskLevel } from "./ground.js";
 import { greenTop, groundPlan, inRing, makeGrass, makeStreets, placeTables, streetLift, walkTop, within } from "./streets.js";
 import { parking, grass as lawns } from "./pavement.js";
+import { floors as zoning, zoneColors } from "./zoning.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -31,12 +32,7 @@ const palette = {
   mark: [0x8291a3, 0x1760a0],
   ghost: [0x9ba7b4, 0x9ba7b4],
 };
-const zoneColors = {
-  zona_vivienda_A: 0x75b6e4, zona_vivienda_B: 0x2776bb, zona_vivienda_C: 0x153c82,
-  zona_talleres: 0x258fa9, zona_amenidades: 0x006e8f, zona_comunes: 0x4465aa,
-  control_acceso: 0x00295b, azotea: 0x91acc8,
-};
-const zoneNames = Object.keys(zoneColors);
+const zoneNames = ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C", "zona_talleres", "zona_amenidades", "zona_comunes", "control_acceso", "azotea"];
 const hasAny = (names, keys) => keys?.some(key => names.has(key));
 // S9: low-poly flora and fauna share three unit geometries, scaled per piece, and flat-shaded materials.
 const ball = new THREE.IcosahedronGeometry(1, 1), stick = new THREE.CylinderGeometry(1, 1, 1, 6), spike = new THREE.ConeGeometry(1, 1, 5);
@@ -331,7 +327,7 @@ export async function start(sections) {
     // A Revit piece can belong to several groups at once (a dwelling wall is also a fire wall), so those names travel as tags.
     for (let node = object; node; node = node.parent) for (const name of [...(node.userData.tags ?? []), node.name]) names.add(name);
     const role = hasAny(names, markNames) ? "mark" : hasAny(names, surfaceNames) ? "surface" : "solid";
-    renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry, zone: zoneNames.find(name => names.has(name)) });
+    renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry });
   });
 
   const bounds = name => {
@@ -692,14 +688,14 @@ export async function start(sections) {
     material.customProgramCacheKey = () => "district-edge";
     return material;
   }
-  function materialFor(object, role, highlighted, zone, district, sourceMaterial, ink) {
+  function materialFor(object, role, highlighted, district, sourceMaterial, ink) {
     const type = object.isMesh ? "mesh" : object.isLine ? "line" : "points";
     const leaf = /^(?:Site foliage|District (?:foliage|crown))$/.test(sourceMaterial?.name);
     const revit = sourceMaterial?.name.startsWith("Revit "), glass = sourceMaterial?.name === "Revit vidrio";
     // Revit finishes show as modeled, except when a section points at one group of pieces (stairs, fire walls, zones).
     const original = role !== "ghost" && (leaf || (revit ? !(highlighted && pointsAtGroup) : !highlighted && sourceMaterial?.name.startsWith("District ")));
-    const color = ink ?? (original ? sourceMaterial.color.getHex() : (zoneColors[zone] ?? palette[role][Number(highlighted)]));
-    const opacity = ink ? 1 : zone === "azotea" ? 0.34 : role === "ghost" ? (revit ? 0.035 : 0.13) : glass ? 0.38 : 1;
+    const color = ink ?? (original ? sourceMaterial.color.getHex() : palette[role][Number(highlighted)]);
+    const opacity = ink ? 1 : role === "ghost" ? (revit ? 0.035 : 0.13) : glass ? 0.38 : 1;
     const key = `${type}:${color}:${opacity}:${district}:${revit}`;
     if (!styles.has(key)) {
       const transparent = opacity < 1;
@@ -1050,6 +1046,19 @@ export async function start(sections) {
     // The label sits just north of the mark, so it does not hide a small room.
     zonePins.push({pin,anchor:box.getCenter(new THREE.Vector3()).setZ(box.min.z-1.5),group});spots.set(item,{group,box});
   }
+  // Zoning: the areas of each floor, painted over the floor plan of both blocks (the west one stands left of x = 4).
+  const zoningFloors=zoning.map(({areas},i)=>{
+    const group=new THREE.Group();group.rotation.x=-Math.PI/2;group.visible=false;named.get("edificio").add(group);
+    for(const [name,places] of Object.entries(areas))for(const rings of places){
+      const [shape,...holes]=rings.map(ring=>new THREE.Shape(ring.map(p=>new THREE.Vector2(...p))));shape.holes=holes;
+      // Floors have raised parts (the east ground floor steps from -3.9 to -0.8 m), so the paint shows through them.
+      const floor=(rings[0][0][0]<4 ? planFloors : eastFloors)[i];
+      const paint=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:zoneColors[name],transparent:true,opacity:.62,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));
+      const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(shape.getPoints()),new THREE.LineBasicMaterial({color:0x26303c,transparent:true,depthTest:false}));
+      paint.position.z=edge.position.z=floor+.3;group.add(paint,edge);
+    }
+    return group;
+  });
   // S8: PRE-05 photos as round bubbles at their spot (plot metres from the sheet); off-screen ones become an arrow on the view edge.
   const photoSection=sections.find(s=>s.photos), photoPins=[];
   const gallery=photoSection?.photos.map(p=>({src:p.src,alt:p.label+" · "+p.alt})) ?? [];
@@ -1589,13 +1598,15 @@ export async function start(sections) {
     // A prototype shows in its own dwelling, with the building cut at `cut` metres and its furniture in place.
     const prototype = selected?.find(name => name.startsWith("prototipo_"));
     const spot = current.spot;
-    const plan = spot ? spot.level : mode() === "free" ? Number(planPick?.value || 0) : 0;
+    const zoned = current.id === "zonificacion" && !filter ? Number(choice) : 0;
+    const plan = spot ? spot.level : zoned || (mode() === "free" ? Number(planPick?.value || 0) : 0);
+    zoningFloors.forEach((group, i) => { group.visible = i + 1 === zoned; });
     const height = prototype ? sections.find(s => s.focus === prototype).cut : spot ? floorOf(spot) + 1.5 : plan ? planFloors[plan - 1] + 1.2 : undefined;
     for (const [item, { group }] of spots) group.visible = item === spot;
     if (height !== undefined) cutPlane.constant = named.get("edificio").localToWorld(new THREE.Vector3(0, height, 0)).y;
     wash.visible = Boolean(prototype);
     showFurniture(prototype ?? (plan && !filter ? String(plan) : undefined));
-    for (const { object, names, role, zone, sourceMaterial, sourceGeometry, draped, risk } of renderables) {
+    for (const { object, names, role, sourceMaterial, sourceGeometry, draped, risk } of renderables) {
       object.geometry=draped ?? sourceGeometry;
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
@@ -1621,7 +1632,7 @@ export async function start(sections) {
         const side=reliefPart==="base_del_relieve";
         object.visible=true;
         object.material=current.profiles ? reliefMats[reliefPart]
-          : materialFor(object,"surface",false,null,false,sourceMaterial,side ? 0x7797b1 : plotInk);
+          : materialFor(object,"surface",false,false,sourceMaterial,side ? 0x7797b1 : plotInk);
         continue;
       }
       const centroidStudy=current.id==="centroide";
@@ -1631,7 +1642,6 @@ export async function start(sections) {
         sourceMaterial?.name==="Revit vidrio" ? null : current.zones?.find(z=>hasAny(names,z.parts))?.color;
       object.material = materialFor(
         object, selected?.length && !highlighted && !(prototype && names.has("edificio")) ? "ghost" : role, highlighted,
-        current.id === "zonificacion" && highlighted ? zone : undefined,
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
       if (height !== undefined && names.has("edificio")) object.material = clipped(object.material);

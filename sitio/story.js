@@ -96,6 +96,18 @@ function studyChoices(panel,s){
  }
  select(0);
 }
+// Zoning: one button per floor; the viewer cuts the building there and paints the same areas the legend lists.
+function zoningChoices(panel,s,{floors,zoneColors}){
+ const group=el("div"),legend=el("ul");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label","Seleccionar nivel");
+ legend.className="risk-legend zone-legend";legend.setAttribute("aria-live","polite");
+ const buttons=floors.map((f,i)=>{const b=el("button",f.label);b.type="button";b.onclick=()=>select(i);group.append(b);return b;});
+ function select(i){
+  group.dataset.selected=i+1;buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));legend.setAttribute("aria-label","Zonas: "+floors[i].label);
+  legend.replaceChildren(...Object.keys(floors[i].areas).map(name=>{const li=el("li",name);li.style.setProperty("--level-color",zoneColors[name]);return li;}));
+  document.dispatchEvent(new CustomEvent("study:choice",{detail:{id:s.id}}));
+ }
+ panel.append(group,legend);select(0);
+}
 // PRE-06 flora: one button per species (also chosen by touching a tree in the viewer); the card shows its sheet row.
 function floraCard(panel,s){
  const group=el("div");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label","Seleccionar especie de árbol");
@@ -199,7 +211,7 @@ function createSheetViewer(){
 }
 
 async function init(){
- const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json();
+ const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json(),zoning=await import("./zoning.js");
  const addSheets=createSheetViewer();
  const parts=[],links=[],chapterLinks=new Map(),groups=new Map(),carousels=new Map();
  for(const [i,s] of sections.entries()){
@@ -239,6 +251,7 @@ async function init(){
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
+  if(s.id==="zonificacion")zoningChoices(panel,s,zoning);
   if(s.flora)floraCard(panel,s);
   if(s.carousel?.[0].area)renderView(panel,s);
   if(s.carousel){carousels.set(s.id,carousel(s));part.classList.add("has-carousel");}

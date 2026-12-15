@@ -3,6 +3,7 @@ import {readFile,stat} from "node:fs/promises";
 import {extendRim,riskLevel} from "./ground.js";
 import {street,parking,ramps,grass,tables} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
+import {floors as zoning,zoneColors} from "./zoning.js";
 import {applyPose,flyTo,heightOver,poseOf,stepFlight} from "./camera.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
@@ -432,4 +433,16 @@ for(const {label,place,level,area} of renders){
 assert.ok(sections.filter(s=>/^prototipo_/.test(s.focus)).every(s=>Number.isFinite(s.cut)),"each prototype has its cut height");
 assert.deepEqual(courses[0],[0,0]);
 for(const [x,y] of courses)if(y)assert.equal(courses.filter(([u,v])=>v===y-block.height&&Math.abs(u-x)===block.length/2).length,2,"each block sits across two below");
+// Client, 2026-12-15: both blocks have laundry and cleaning room on every floor, and a kitchen on the first one; the model furnishes them too.
+{
+ const halves=places=>new Set(places?.map(rings=>rings[0][0][0]<4)).size;
+ assert.equal(zoning.length,4);
+ for(const [i,{label,areas}] of zoning.entries()){
+  for(const [name,places] of Object.entries(areas)){assert.ok(zoneColors[name],name+" has no color");for(const ring of places.flat())assert.ok(ring.length>2 && ring.flat().every(Number.isFinite),label+" "+name);}
+  for(const name of ["Lavandería","Cuarto de aseo","Dormitorio","Escaleras",...(i===1?["Cocina"]:[])])assert.equal(halves(areas[name]),2,label+" lacks "+name+" in one block");
+  const inside=(x0,x1,y0,y1)=>placed[i+1].filter(m=>m[4]>x0&&m[4]<x1&&m[8]>y0&&m[8]<y1).length;
+  assert.ok(inside(-11,-2,-19.5,-10)>15 && inside(9,18,-20,-12)>15,label+" lacks laundry furniture in one block");
+  if(i===1)assert.ok(inside(-22,-17,-9,7)>3 && inside(26,31,-12,3)>3,"first floor lacks a kitchen in one block");
+ }
+}
 console.log(`Verified ${sections.length} states, five sections, camera targets, GLB references and sheet assets.`);

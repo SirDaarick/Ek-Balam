@@ -4164,13 +4164,9 @@
     "label": "Zonificación",
     "title": "ZONIFICACIÓN",
     "ref": "",
-    "text": "Trazo de retícula y jardín",
+    "text": "Elige un nivel para ver el uso de cada espacio en ambos edificios.",
     "side": "right",
-    "camera": [
-      108,
-      144,
-      129
-    ],
+    "camera": [3, 86, 21],
     "target": [
       0,
       0,
@@ -4186,17 +4182,8 @@
       "vientos",
       "ruta_accesible"
     ],
-    "show": [],
-    "isolate": [
-      "zona_vivienda_A",
-      "zona_vivienda_B",
-      "zona_vivienda_C",
-      "zona_talleres",
-      "zona_amenidades",
-      "zona_comunes",
-      "control_acceso",
-      "azotea"
-    ],
+    "show": ["edificio"],
+    "isolate": [],
     "images": [
       {
         "src": "laminas/page-97.jpg",
