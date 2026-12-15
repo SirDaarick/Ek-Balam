@@ -54,6 +54,43 @@ assert booth, "no booth around the round table"
 data["sets"]["1"] += [(food, moved(at, [x - FOOD_TABLE[0], y - FOOD_TABLE[1], 0])) for x, y in FOOD_COURT] + [(round_table, moved(stand_at, BOOTH_MOVE))]
 data["parts"] += [{**p, "v": p["v"] + BOOTH_MOVE} for p in booth]
 
+# Entrance canopies by Revit number. Revit exports two of them warped and two side walls cut in half, so they are drawn as in the team's
+# Revit view: a flat roof (its outline and top) on straight side walls (outline, top and height).
+CANOPIES = {"466246": ([(39.83, -10.35), (42.72, -11.50), (44.32, 8.62), (41.17, 7.75)], .25),
+            "1345525": ([(20.20, -5.20), (23.00, -6.09), (23.87, 6.00), (21.00, 6.68)], 1.70)}
+CANOPY_WALLS = {"465867": ([(39.83, -10.35), (42.72, -11.50), (42.82, -11.20), (39.93, -10.05)], -.05, 4.75),
+                "465949": ([(41.17, 7.45), (44.30, 8.32), (44.32, 8.62), (41.17, 7.75)], -.05, 4.75),
+                "1345650": ([(20.31, -6.06), (23.14, -5.34), (23.07, -5.04), (20.23, -5.77)], 1.4, 4.75)}
+
+
+def layered(parts):
+    """Revit walls come as up to six loose layers. All but the inner plaster take the colour of the brick, or the ends and tops show stripes."""
+    walls = collections.defaultdict(list)
+    for p in parts:
+        if p["cls"] == "IfcWall": walls[p["name"], p.get("level"), p["v"][:, 2].min().round(1)].append(p)
+    for layers in walls.values():
+        if len(layers) < 3 or "ladrillo" not in {p["kind"] for p in layers}: continue
+        across = np.array([-math.sin(layers[0]["yaw"]), math.cos(layers[0]["yaw"]), 0])
+        layers.sort(key=lambda p: (p["v"] @ across).mean())
+        for p in layers[1:-1]: p["kind"] = "ladrillo"
+
+
+seen = set()
+def first(p):
+    """Some pieces were modelled twice in the same place, which flickers."""
+    key = p["kind"], p["v"].round(2).tobytes()
+    return not (key in seen or seen.add(key))
+
+
+data["parts"] = [p for p in data["parts"] if first(p)]
+for parts in (data["parts"], *(m["parts"] for m in data["modules"].values())): layered(parts)
+# The rods of a round stair reach two storeys up: each step shows whole, on the level its flight starts from (same heights as FLOORS in classify.py).
+treads = {p["name"]: 1 + sum(p["v"][:, 2].max() >= z for z in ((3.5, 7, 10.5) if p["v"][:, 0].mean() < -.5 else (1.7, 5.2, 8.7))) for p in data["parts"] if p["name"].startswith("Paso Param") and p["kind"] == "tela"}
+for p in data["parts"]:
+    p["level"] = treads.get(p["name"], p["level"])
+    # Nothing of a round stair comes out through the roof.
+    if re.match("Paso Param|Armaz|Modelos gen", p["name"]): p["v"] = np.c_[p["v"][:, :2], np.minimum(p["v"][:, 2], 13.8 if p["v"][:, 0].mean() < -.5 else 12.0)]
+
 
 def components(t, count):
     parent = list(range(count))
@@ -127,6 +164,18 @@ def emit(name, parent, finish, pieces, tags=(), tone=None):
     return sum(map(len, ts))
 
 
+# Sloped, turned or curved pieces keep their shape, up to this many triangles: the box around them is a solid block (the stair
+# strings looked like televisions) or sticks out through the walls and over the garden.
+SHAPED = {r"Escalinata|Esenario|Landscap|ARROW": 8000, r"Armaz|Modelos gen": 2500, r"Paso Param": 240, r"Stringer|Montante circular": 100}
+def light(p, v, t):
+    """The piece as the site draws it."""
+    limit = next((n for names, n in SHAPED.items() if re.search(names, p["name"])), None)
+    if limit: return decimated(v, t, 40 if limit == 240 and np.ptp(v[:, 2]) < .2 else limit)
+    if p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcMember") and p["kind"] != "vidrio" and len(t) > 12:
+        return boxed(v, t, p["yaw"], p["cls"] != "IfcDoor" or "Abatible" in p["name"])
+    return v, t
+
+
 def plate(ring, top, thick):
     n = len(ring)
     v = np.array([[x, y, z] for z in (top, top - thick) for x, y in ring])
@@ -137,16 +186,15 @@ def plate(ring, top, thick):
     return v, np.array(t)
 
 
-# Turned or curved pieces: the box around them would stick out through the walls and over the garden.
-SHAPED = re.compile(r"Escalinata|Esenario|Landscap|ARROW", re.I)
 building = empty("edificio")
 levels = {k: empty(f"nivel_{k}", building) for k in range(1, 5)}
 groups = collections.defaultdict(list)
 for p in data["parts"]:
-    v, t = p["v"] + SHIFT, p["t"]
-    if SHAPED.search(p["name"]): v, t = decimated(v, t, 8000)
-    elif p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcMember") and p["kind"] != "vidrio" and len(t) > 12:
-        v, t = boxed(v, t, p["yaw"], p["cls"] in ("IfcBuildingElementProxy", "IfcMember") or "Abatible" in p["name"])
+    number = p["name"].split(":")[-1]
+    if number in CANOPIES: v, t = plate(*CANOPIES[number], .3)
+    elif number in CANOPY_WALLS: v, t = plate(*CANOPY_WALLS[number])
+    else: v, t = light(p, p["v"], p["t"])
+    v = v + SHIFT
     groups[int(p["level"]), tuple(p["tags"]), p["kind"]].append((v, t))
 total = collections.Counter()
 for (level, tags, finish), pieces in sorted(groups.items()):
@@ -182,7 +230,7 @@ for name, m in data["modules"].items():
             if not cut: continue
             v, t = cut
             if k: v = np.c_[v[:, :2], np.maximum(v[:, 2], base - .15)]
-            if p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcMember") and p["kind"] != "vidrio" and len(t) > 12: v, t = boxed(v, t, p["yaw"], True)
+            if p["cls"] in ("IfcDoor", "IfcBuildingElementProxy", "IfcMember") and "Stringer" not in p["name"] and p["kind"] != "vidrio" and len(t) > 12: v, t = boxed(v, t, p["yaw"], True)
             groups["fachada" if p["kind"] == "ladrillo" else p["kind"]].append((v + SHIFT + off, t))
         groups["losa"].append(plate([c + (SHIFT + off)[:2] for c in m["corners"]], base + off[2] + .015, .2))
     for finish, pieces in sorted(groups.items()):
