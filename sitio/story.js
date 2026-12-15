@@ -1,10 +1,10 @@
-const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "IV": "SECCIÓN IV: PROPUESTAS DE PROTOTIPOS ARQUITECTÓNICOS Y EVALUACIÓN NORMATIVA", "V": "SECCIÓN V: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
+const titles={"cover": "Portada", "I": "SECCIÓN I: METODOLOGÍA Y ANÁLISIS DE SITIO", "II": "SECCIÓN II: ESTUDIO DE MERCADO", "III": "SECCIÓN III: NORMATIVIDAD DE EDIFICACIÓN Y VIVIENDA (CEV)", "IV": "SECCIÓN IV: VIVIENDAS Y EVALUACIÓN NORMATIVA", "V": "SECCIÓN V: PROPUESTA DE ZONIFICACIÓN DE CONJUNTO", "free": "Recorrido libre"};
 const $=s=>document.querySelector(s);
 function el(tag,text){const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;}
 function link(s,label){const a=el("a",label);a.href="#"+s.id;return a;}
 function disclosures(parent,label){const d=el("details");d.append(el("summary",label));parent.append(d);return d;}
 const menu=$("#menu"),drawer=$("#drawer");
-const tabs={"I":"Sitio","II":"Mercado","III":"Normativa","IV":"Prototipos","V":"Conjunto","free":"Explorar en 3D"};
+const tabs={"I":"Sitio","II":"Mercado","III":"Normativa","IV":"Viviendas","V":"Conjunto","free":"Explorar en 3D"};
 function toggle(open){drawer.hidden=!open;menu.setAttribute("aria-expanded",String(open));menu.setAttribute("aria-label",open?"Cerrar índice de secciones":"Abrir índice de secciones");}
 menu.onclick=()=>toggle(drawer.hidden);
 drawer.onclick=e=>{if(e.target.closest("a"))toggle(false);};
@@ -95,6 +95,18 @@ function studyChoices(panel,s){
   panel.append(legend,notes);
  }
  select(0);
+}
+// Zoning: one button per floor; the viewer cuts the building there and paints the same areas the legend lists.
+function zoningChoices(panel,s,{floors,zoneColors}){
+ const group=el("div"),legend=el("ul");group.className="study-choices";group.setAttribute("role","group");group.setAttribute("aria-label","Seleccionar nivel");
+ legend.className="risk-legend zone-legend";legend.setAttribute("aria-live","polite");
+ const buttons=floors.map((f,i)=>{const b=el("button",f.label);b.type="button";b.onclick=()=>select(i);group.append(b);return b;});
+ function select(i){
+  group.dataset.selected=i+1;buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));legend.setAttribute("aria-label","Zonas: "+floors[i].label);
+  legend.replaceChildren(...Object.keys(floors[i].areas).map(name=>{const li=el("li",name);li.style.setProperty("--level-color",zoneColors[name]);return li;}));
+  document.dispatchEvent(new CustomEvent("study:choice",{detail:{id:s.id}}));
+ }
+ panel.append(group,legend);select(0);
 }
 // PRE-06 flora: one button per species (also chosen by touching a tree in the viewer); the card shows its sheet row.
 function floraCard(panel,s){
@@ -199,7 +211,7 @@ function createSheetViewer(){
 }
 
 async function init(){
- const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json();
+ const res=await fetch("sections.json");if(!res.ok)throw Error(res.status);const sections=await res.json(),zoning=await import("./zoning.js");
  const addSheets=createSheetViewer();
  const parts=[],links=[],chapterLinks=new Map(),groups=new Map(),carousels=new Map();
  for(const [i,s] of sections.entries()){
@@ -229,6 +241,7 @@ async function init(){
    if(words.length<=70)panel.append(el("p",t));
    else{panel.append(el("p",words.slice(0,70).join(" ")));disclosures(panel,"Ver más").append(el("p",words.slice(70).join(" ")));}
   }
+  if(s.list){const list=el("ul");list.className="contents";list.append(...s.list.map(v=>el("li",v)));panel.append(list);}
   if(s.concept)conceptBubble(panel,s);
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
@@ -238,6 +251,7 @@ async function init(){
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
   }
   if(s.profiles || s.layers)studyChoices(panel,s);
+  if(s.id==="zonificacion")zoningChoices(panel,s,zoning);
   if(s.flora)floraCard(panel,s);
   if(s.carousel?.[0].area)renderView(panel,s);
   if(s.carousel){carousels.set(s.id,carousel(s));part.classList.add("has-carousel");}

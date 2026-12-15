@@ -266,14 +266,17 @@ footer{font-size:.62rem;gap:.8rem}footer span{min-width:0}#folio{font-weight:600
 .blokey-modes{position:absolute;top:24px;left:50%;transform:translateX(-50%);display:flex;padding:4px;border-radius:999px;background:#ffffff26}
 .blokey-modes button{min-height:40px;padding:0 20px;border:0;border-radius:999px;background:none;color:#fff;font-size:.82rem;font-weight:600;white-space:nowrap}.blokey-modes button[aria-pressed=true]{background:#fff;color:var(--primary)}
 .blokey-hint{position:absolute;inset:auto 12px 20px;text-align:center;color:#ffffffd9;font-size:.74rem;pointer-events:none}
-.blokey-copy{display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,1.9svh,16px);min-height:0;overflow:auto;padding:32px clamp(24px,3.2vw,46px)}.blokey-copy>*{flex:none;margin:0}
+.blokey-copy{display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,1.9svh,16px);min-height:0;overflow:auto;padding:32px 76px 32px clamp(24px,3.2vw,46px)}.blokey-copy>*{flex:none;margin:0}
 .blokey-kicker{color:var(--accent);font-size:.8rem;font-weight:600}.blokey h2{color:var(--deep);font-size:clamp(2rem,3.6vw,3.1rem);line-height:1;letter-spacing:-.02em}
 .blokey ul{display:grid;gap:clamp(8px,1.7svh,15px);padding:0;list-style:none}.blokey li{display:grid;grid-template-columns:54px minmax(0,1fr);gap:14px;align-items:center}
 .blokey li b{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#e6f0fa;color:var(--primary);font-size:1.02rem}.blokey li svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .blokey li strong,.blokey li span{display:block}.blokey li strong{color:var(--primary);font-size:.98rem}.blokey li span{font-size:.84rem;line-height:1.4}
 .blokey dl{display:flex;flex-wrap:wrap;gap:10px 24px;padding-top:clamp(8px,1.7svh,15px);border-top:1px solid var(--line)}.blokey dl div{display:flex;flex-direction:column-reverse}.blokey dt{font-size:.72rem}.blokey dd{margin:0;color:var(--deep);font-size:.95rem;font-weight:700;white-space:nowrap}.blokey-copy a{font-size:.78rem;font-weight:600}
+.blokey-lca{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(20px,3vw,44px);align-items:center;padding:56px 80px;background:#fff}.blokey-lca[hidden]{display:none}.blokey-lca img{width:100%;height:100%;min-height:0;object-fit:contain}
+@media(prefers-reduced-motion:no-preference){.blokey-lca{animation:blokey-turn .35s ease-out}@keyframes blokey-turn{from{transform:translateX(100%)}}}
+.blokey-turn{position:absolute;top:calc(50% - 24px);right:16px;width:48px;height:48px;padding:0 0 4px;border:0;border-radius:50%;background:var(--primary);color:#fff;font-size:1.8rem;line-height:1}.blokey-lca:not([hidden])+.blokey-turn{right:auto;left:16px}
 .blokey-close{position:absolute;top:18px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#e6f0fa;color:var(--primary);font-size:1.5rem;line-height:1}
-@media(max-width:760px){.blokey{height:92svh;border-radius:28px}.blokey[open]{grid-template:minmax(0,38fr) minmax(0,62fr)/minmax(0,1fr)}.blokey-copy{justify-content:flex-start;padding:20px 20px 24px}.blokey-modes{top:14px;left:14px;transform:none}.blokey-close{top:12px;right:12px}.blokey-hint{bottom:10px}.blokey li{grid-template-columns:44px minmax(0,1fr)}.blokey li b{width:44px;height:44px;font-size:.85rem}}
+@media(max-width:760px){.blokey{height:92svh;border-radius:28px}.blokey[open]{grid-template:minmax(0,38fr) minmax(0,62fr)/minmax(0,1fr)}.blokey-copy{justify-content:flex-start;padding:20px 20px 24px}.blokey-modes{top:14px;left:14px;transform:none}.blokey-close{top:12px;right:12px}.blokey-hint{bottom:10px}.blokey-turn{top:66px;right:10px;background:#e6f0fa;color:var(--primary)}.blokey-lca{grid-template:minmax(0,1fr) minmax(0,3fr)/minmax(0,1fr);padding:72px 20px 24px}.blokey-lca:not([hidden])+.blokey-turn{top:10px;left:10px}.blokey li{grid-template-columns:44px minmax(0,1fr)}.blokey li b{width:44px;height:44px;font-size:.85rem}}
 /* Scroll-driven states (S1): the panel stays while the drawing follows the scroll. */
 section.scrub{min-height:240svh;align-items:flex-start}section.scrub .panel{position:sticky;top:30vh}@media(min-width:761px){section.scrub .panel{top:90px}}@media(max-width:760px){section.scrub:not(#localizacion){height:auto;min-height:240svh;padding-top:46svh}section.scrub .panel{top:46svh}}
 
@@ -318,3 +321,5 @@ body:has(canvas[data-ready=true]) #scene-caption{display:none}
 #guide dt{font-weight:700;color:var(--primary)}#guide dd{margin:0;font-size:.9rem;line-height:1.5}
 #guide button{min-height:44px;padding:0 1.4rem;border:0;background:var(--primary);color:#fff;font-weight:600}
 @media(prefers-reduced-motion:reduce){#story .panel,.divider-heading,#chapters a::after{transition:none}.cut-pin,.centroid-pin,.zone-pin,.photo-pin,.contour-label,.carousel{animation:none}}
+.contents{margin:0 0 .65em;padding-left:1.2em;font-size:.82rem;line-height:1.45}.contents li::marker{color:var(--accent)}
+.stats:has(>:only-child){grid-template-columns:1fr;margin:.5rem 0}

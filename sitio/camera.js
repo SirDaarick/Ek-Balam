@@ -23,6 +23,12 @@ export function flyTo(goal, from, flight) {
   return flight;
 }
 
+// Lowest height for a camera `gap` metres from the walls of a building `top` metres high: over the roof at 0, free again at `reach`.
+export function heightOver(top, gap, reach) {
+  const away = Math.min(1, gap / reach);
+  return top * (1 - away * away * (3 - 2 * away));
+}
+
 // Exact critically damped step, stable at any frame rate. Returns false once the camera has settled.
 export function stepFlight({ at, lead, speed, goal }, dt) {
   const away = Math.hypot(goal[0] - at[0], goal[1] - at[1], goal[2] - at[2]) / Math.exp(goal[3]);

@@ -1,9 +1,10 @@
 import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
-import { applyPose, flyTo, poseOf, stepFlight } from "./camera.js";
+import { applyPose, flyTo, heightOver, poseOf, stepFlight } from "./camera.js";
 import { extendRim, riskLevel } from "./ground.js";
 import { greenTop, groundPlan, inRing, makeGrass, makeStreets, placeTables, streetLift, walkTop, within } from "./streets.js";
 import { parking, grass as lawns } from "./pavement.js";
+import { floors as zoning, zoneColors } from "./zoning.js";
 import * as THREE from "three";
 import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -13,13 +14,13 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const categories = {
   terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
   arboles: "Árboles", jardin: "Jardín", estacionamiento: "Estacionamiento", ruta_accesible: "Ruta accesible",
-  edificio: "Edificio", nivel_1: "Nivel 1", nivel_2: "Nivel 2", nivel_3: "Nivel 3",
-  nivel_4: "Nivel 4", azotea: "Azotea", nucleo_escaleras: "Escaleras", elevadores: "Elevadores",
+  edificio: "Edificio", nivel_1: "Planta baja", nivel_2: "Nivel 1", nivel_3: "Nivel 2",
+  nivel_4: "Nivel 3", azotea: "Azotea", nucleo_escaleras: "Escaleras", elevadores: "Elevadores",
   muros_RF60: "Muros RF60", muros_RF120: "Muros RF120",
   zona_vivienda_A: "Vivienda A", zona_vivienda_B: "Vivienda B", zona_vivienda_C: "Vivienda C",
   zona_talleres: "Talleres", zona_amenidades: "Amenidades", zona_comunes: "Espacios comunes",
   control_acceso: "Control de acceso",
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`prototipo_${i + 1}`, `Prototipo ${i + 1}`])),
+  ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`prototipo_${i + 1}`, `Vivienda ${i + 1}`])),
 };
 const levels = ["nivel_1", "nivel_2", "nivel_3", "nivel_4", "azotea"];
 const spanningParts = ["nucleo_escaleras", "elevadores", "muros_RF60", "muros_RF120"];
@@ -31,12 +32,7 @@ const palette = {
   mark: [0x8291a3, 0x1760a0],
   ghost: [0x9ba7b4, 0x9ba7b4],
 };
-const zoneColors = {
-  zona_vivienda_A: 0x75b6e4, zona_vivienda_B: 0x2776bb, zona_vivienda_C: 0x153c82,
-  zona_talleres: 0x258fa9, zona_amenidades: 0x006e8f, zona_comunes: 0x4465aa,
-  control_acceso: 0x00295b, azotea: 0x91acc8,
-};
-const zoneNames = Object.keys(zoneColors);
+const zoneNames = ["zona_vivienda_A", "zona_vivienda_B", "zona_vivienda_C", "zona_talleres", "zona_amenidades", "zona_comunes", "control_acceso", "azotea"];
 const hasAny = (names, keys) => keys?.some(key => names.has(key));
 // S9: low-poly flora and fauna share three unit geometries, scaled per piece, and flat-shaded materials.
 const ball = new THREE.IcosahedronGeometry(1, 1), stick = new THREE.CylinderGeometry(1, 1, 1, 6), spike = new THREE.ConeGeometry(1, 1, 5);
@@ -331,7 +327,7 @@ export async function start(sections) {
     // A Revit piece can belong to several groups at once (a dwelling wall is also a fire wall), so those names travel as tags.
     for (let node = object; node; node = node.parent) for (const name of [...(node.userData.tags ?? []), node.name]) names.add(name);
     const role = hasAny(names, markNames) ? "mark" : hasAny(names, surfaceNames) ? "surface" : "solid";
-    renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry, zone: zoneNames.find(name => names.has(name)) });
+    renderables.push({ object, names, role, sourceMaterial: object.material, sourceGeometry: object.geometry });
   });
 
   const bounds = name => {
@@ -340,6 +336,7 @@ export async function start(sections) {
     return box.isEmpty() && named.has(name) ? box.setFromObject(named.get(name)) : box;
   };
   const siteBounds = bounds("terreno");
+  const roofTop = bounds("edificio").max.y + 4;
   const modelSize = bounds().getSize(new THREE.Vector3()).length();
   const floorGap = bounds("edificio").getSize(new THREE.Vector3()).y * 0.58;
   const floors = levels.flatMap((name, step) => {
@@ -691,14 +688,14 @@ export async function start(sections) {
     material.customProgramCacheKey = () => "district-edge";
     return material;
   }
-  function materialFor(object, role, highlighted, zone, district, sourceMaterial, ink) {
+  function materialFor(object, role, highlighted, district, sourceMaterial, ink) {
     const type = object.isMesh ? "mesh" : object.isLine ? "line" : "points";
     const leaf = /^(?:Site foliage|District (?:foliage|crown))$/.test(sourceMaterial?.name);
     const revit = sourceMaterial?.name.startsWith("Revit "), glass = sourceMaterial?.name === "Revit vidrio";
     // Revit finishes show as modeled, except when a section points at one group of pieces (stairs, fire walls, zones).
     const original = role !== "ghost" && (leaf || (revit ? !(highlighted && pointsAtGroup) : !highlighted && sourceMaterial?.name.startsWith("District ")));
-    const color = ink ?? (original ? sourceMaterial.color.getHex() : (zoneColors[zone] ?? palette[role][Number(highlighted)]));
-    const opacity = ink ? 1 : zone === "azotea" ? 0.34 : role === "ghost" ? (revit ? 0.035 : 0.13) : glass ? 0.38 : 1;
+    const color = ink ?? (original ? sourceMaterial.color.getHex() : palette[role][Number(highlighted)]);
+    const opacity = ink ? 1 : role === "ghost" ? (revit ? 0.035 : 0.13) : glass ? 0.38 : 1;
     const key = `${type}:${color}:${opacity}:${district}:${revit}`;
     if (!styles.has(key)) {
       const transparent = opacity < 1;
@@ -1036,7 +1033,7 @@ export async function start(sections) {
       pin.style.setProperty("--zone-color",zone.color);document.body.append(pin);zonePins.push({pin,anchor:at(zone.pin),group});
     }
   }
-  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` is for other heights. Without a `level` it is an exterior and the building stays whole.
+  // Renders: each carousel item marks its `area` (metres, the building's own plan axes) on its floor of the east block; `floor` gives the height where level 1 is raised, or in the west block. Without a `level` it is an exterior and the building stays whole.
   const eastFloors=[-3.9,1.7,5.2,8.7], floorOf=item=>item.floor ?? eastFloors[item.level-1], spots=new Map();
   for(const {carousel} of sections)for(const item of carousel?.filter(c=>c.area) ?? []){
     const shape=new THREE.Shape(item.area.map(p=>new THREE.Vector2(...p))), lift=floorOf(item)+.3;
@@ -1049,6 +1046,19 @@ export async function start(sections) {
     // The label sits just north of the mark, so it does not hide a small room.
     zonePins.push({pin,anchor:box.getCenter(new THREE.Vector3()).setZ(box.min.z-1.5),group});spots.set(item,{group,box});
   }
+  // Zoning: the areas of each floor, painted over the floor plan of both blocks (the west one stands left of x = 4).
+  const zoningFloors=zoning.map(({areas},i)=>{
+    const group=new THREE.Group();group.rotation.x=-Math.PI/2;group.visible=false;named.get("edificio").add(group);
+    for(const [name,places] of Object.entries(areas))for(const rings of places){
+      const [shape,...holes]=rings.map(ring=>new THREE.Shape(ring.map(p=>new THREE.Vector2(...p))));shape.holes=holes;
+      // Floors have raised parts (the east ground floor steps from -3.9 to -0.8 m), so the paint shows through them.
+      const floor=(rings[0][0][0]<4 ? planFloors : eastFloors)[i];
+      const paint=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:zoneColors[name],transparent:true,opacity:.62,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));
+      const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(shape.getPoints()),new THREE.LineBasicMaterial({color:0x26303c,transparent:true,depthTest:false}));
+      paint.position.z=edge.position.z=floor+.3;group.add(paint,edge);
+    }
+    return group;
+  });
   // S8: PRE-05 photos as round bubbles at their spot (plot metres from the sheet); off-screen ones become an arrow on the view edge.
   const photoSection=sections.find(s=>s.photos), photoPins=[];
   const gallery=photoSection?.photos.map(p=>({src:p.src,alt:p.label+" · "+p.alt})) ?? [];
@@ -1396,6 +1406,7 @@ export async function start(sections) {
       // Slow screens still fly in real time; the first frame after a pause does not jump.
       const landed = !stepFlight(flight, inFlight ? Math.min(passed, 0.1) : 0.016);
       applyPose(flight.at, camera.position, aim, frame);
+      if (flight.reach) camera.position.y = Math.max(camera.position.y, heightOver(roofTop, wallGap(camera.position), flight.reach));
       if (inFlight) keepPace(passed);
       if (landed) enableControls();
     } else if (mode() === "orbit" && moving()) {
@@ -1587,13 +1598,15 @@ export async function start(sections) {
     // A prototype shows in its own dwelling, with the building cut at `cut` metres and its furniture in place.
     const prototype = selected?.find(name => name.startsWith("prototipo_"));
     const spot = current.spot;
-    const plan = spot ? spot.level : mode() === "free" ? Number(planPick?.value || 0) : 0;
+    const zoned = current.id === "zonificacion" && !filter ? Number(choice) : 0;
+    const plan = spot ? spot.level : zoned || (mode() === "free" ? Number(planPick?.value || 0) : 0);
+    zoningFloors.forEach((group, i) => { group.visible = i + 1 === zoned; });
     const height = prototype ? sections.find(s => s.focus === prototype).cut : spot?.level ? floorOf(spot) + 1.5 : plan ? planFloors[plan - 1] + 1.2 : undefined;
     for (const [item, { group }] of spots) group.visible = item === spot;
     if (height !== undefined) cutPlane.constant = named.get("edificio").localToWorld(new THREE.Vector3(0, height, 0)).y;
     wash.visible = Boolean(prototype);
     showFurniture(prototype ?? (plan && !filter ? String(plan) : undefined));
-    for (const { object, names, role, zone, sourceMaterial, sourceGeometry, draped, risk } of renderables) {
+    for (const { object, names, role, sourceMaterial, sourceGeometry, draped, risk } of renderables) {
       object.geometry=draped ?? sourceGeometry;
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
@@ -1619,7 +1632,7 @@ export async function start(sections) {
         const side=reliefPart==="base_del_relieve";
         object.visible=true;
         object.material=current.profiles ? reliefMats[reliefPart]
-          : materialFor(object,"surface",false,null,false,sourceMaterial,side ? 0x7797b1 : plotInk);
+          : materialFor(object,"surface",false,false,sourceMaterial,side ? 0x7797b1 : plotInk);
         continue;
       }
       const centroidStudy=current.id==="centroide";
@@ -1629,7 +1642,6 @@ export async function start(sections) {
         sourceMaterial?.name==="Revit vidrio" ? null : current.zones?.find(z=>hasAny(names,z.parts))?.color;
       object.material = materialFor(
         object, selected?.length && !highlighted && !(prototype && names.has("edificio")) ? "ghost" : role, highlighted,
-        current.id === "zonificacion" && highlighted ? zone : undefined,
         hasAny(names, ["contexto", "calles", "arbolado_barrio"]), sourceMaterial, ink,
       );
       if (height !== undefined && names.has("edificio")) object.material = clipped(object.material);
@@ -1697,20 +1709,32 @@ export async function start(sections) {
     aim.copy(target);
     enableControls();
   }
+  // Metres from a point to the building's outline in plan; 0 inside it.
+  function wallGap(point) {
+    const p = point.clone().applyMatrix4(toLocal), a = p.x - toParcel.x, b = p.z - toParcel.z;
+    if (footprint.some(ring => inRing(ring, a, b))) return 0;
+    return Math.min(...footprint.flatMap(ring => ring.map(([x, z], i) => {
+      const [u, v] = ring[(i + 1) % ring.length], dx = u - x, dz = v - z;
+      const t = THREE.MathUtils.clamp(((a - x) * dx + (b - z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      return Math.hypot(x + t * dx - a, z + t * dz - b);
+    })));
+  }
   function glide(position, target, lens, from = poseOf(camera.position, aim, frame)) {
     const goal = poseOf(position, target, lens);
     if (reduced.matches) { applyPose(goal, camera.position, aim, frame);return enableControls(); }
     flight = flyTo(goal, from, flight);
+    // The camera flies over the building, never through it; a view that starts or ends low near its walls narrows the slope.
+    flight.reach = Math.min(25, ...[position, camera.position].filter(p => p.y < roofTop).map(wallGap));
     controls.enabled = false;
     queueDraw();
   }
-  // S8: choosing a species flies the camera to its sample group (`focus`), seen from the street to the south.
+  // S8: choosing a species flies the camera to its sample group (`focus`), seen at an angle from the street: straight from the south the camera would stand inside the building.
   function frameSpecies(node) {
     const box = floraFrames.get(node)?.clone();
     if (!box || box.isEmpty()) return;
     box.expandByVector(new THREE.Vector3(3, 0, 3)).max.y += 9;
     if (controls.enabled) aim.copy(controls.target);
-    const target = box.getCenter(new THREE.Vector3()), from = at([7, 27]).sub(at([0, 0])).setY(9);
+    const target = box.getCenter(new THREE.Vector3()), from = at([14, 13]).sub(at([0, 0])).setY(9);
     moveCamera(target.clone().add(from), target, box, !reduced.matches);
   }
 

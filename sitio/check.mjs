@@ -3,7 +3,8 @@ import {readFile,stat} from "node:fs/promises";
 import {extendRim,riskLevel} from "./ground.js";
 import {street,parking,ramps,grass,tables} from "./pavement.js";
 import {isWall,courses,block} from "./blokey.js";
-import {applyPose,flyTo,poseOf,stepFlight} from "./camera.js";
+import {floors as zoning,zoneColors} from "./zoning.js";
+import {applyPose,flyTo,heightOver,poseOf,stepFlight} from "./camera.js";
 const here=file=>new URL(file,import.meta.url);
 const sections=JSON.parse((await readFile(here("sections.json"),"utf8")).replace(/^\uFEFF/,""));
 const glb=await readFile(here("../modelo/maqueta.glb"));
@@ -36,6 +37,8 @@ const names=new Set(model.nodes.flatMap(n=>[n.name,...(n.extras?.tags??[])]));
  flight=flyTo(goal,before,flight);let frames=0;while(stepFlight(flight,1/60))assert.ok(++frames<240,"the flight must land within four seconds");
  applyPose(flight.at,at,look,lens);assert.ok(gap(at,end)<.5&&gap(look,aim)<.5&&Math.abs(lens.zoom-.8)<.01);
 }
+// A flight clears the roof over the building and is free again at its reach.
+assert.equal(heightOver(18,0,10),18);assert.equal(heightOver(18,10,10),0);assert.equal(heightOver(18,40,10),0);assert.ok(heightOver(18,3,10)>heightOver(18,6,10));
 // At the terrain camera distance, the reserve and the parcel must not share a depth bin.
 const viewer=await readFile(here("viewer.js"),"utf8");
 const logarithmic=/new THREE\.WebGLRenderer\(\{[^}]*logarithmicDepthBuffer:\s*true/.test(viewer);
@@ -117,7 +120,7 @@ for(const [hex,level] of [["7daf69",0],["b9cd69",1],["b8c68f",1],["ffff69",2],["
 assert.deepEqual([riskLevel(0xff,0xd2,0xa0,.45),riskLevel(0xf5,0xc3,0x55,.45)],[-1,3],"a pale orange avenue is not a risk level on the strong maps");
 assert.match(viewer,/fromBufferAttribute\(parcelRisk,0\)\.getHex\(\)/,"each map needs its own plot color in the material cache");
 // Regulation zones: every one paints ground, model pieces or routes, or explains a piece drawn by its own name.
-assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["cos-cus","alturas","absorcion","instalaciones-azotea","accesibilidad","incendio","circulacion-vertical"]);
+assert.deepEqual(sections.filter(s=>s.zones).map(s=>s.id),["cos-cus","alturas","absorcion","instalaciones-azotea","incendio","circulacion-vertical"]);
 for(const s of sections.filter(s=>s.zones))for(const z of s.zones){
  assert.match(z.color,/^#[0-9a-f]{6}$/);assert.ok([undefined,"free","grass","plot"].includes(z.ground),z.label);
  for(const part of z.parts ?? [])assert.ok(names.has(part)&&!s.hide.includes(part),s.id+" zone needs a visible "+part);
@@ -353,7 +356,18 @@ for(const s of sections){
 }
 assert.equal(used.size,pageKeys.size,"missing sheet");
 assert.doesNotMatch(JSON.stringify(sections),/409|requiere revisión|por verificar|parece calculado|no sustituye|no acredita|no representa|aproximad|por confirmar/i);
-assert.ok(sections.some(s=>s.text.includes("98 viviendas (provisional)")));
+// PRE-25: units times rent give each total, and the shares are of the monthly income.
+{
+ const rows=sections.find(s=>s.id==="pro-forma").table.rows, n=v=>Number(v.replace(/[$,%]/g,"")), sum=rows.at(-1);
+ for(const k of [1,6])assert.equal(rows.slice(0,-1).reduce((t,r)=>t+n(r[k]),0),n(sum[k]));
+ for(const r of rows.slice(0,-1)){assert.equal(n(r[1])*n(r[5]),n(r[6]),r[0]);assert.equal(r[7],(100*n(r[6])/n(sum[6])).toFixed(2)+"%",r[0]);}
+}
+// Each dwelling shows the monthly rent of its type in the PRE-25 table.
+{
+ const rents=sections.find(s=>s.id==="pro-forma").table.rows.map(r=>r[5]);
+ for(const s of sections.filter(s=>/^prototipo-/.test(s.id)))assert.ok(s.list.length&&rents.includes(s.stats[0][0]),s.id+" needs its contents and its PRE-25 rent");
+}
+assert.ok(sections.some(s=>s.text.includes("112 viviendas")));assert.doesNotMatch(JSON.stringify(sections),/98 viviendas|provisional/i);
 // Client round 2: Section I cover carries the project title; the three market sheets share one state.
 // S1 concept sequence: logo trace, scroll-driven morph into the two-block footprint, garden over its guides, built massing.
 const step=id=>sections.find(s=>s.id===id);
@@ -411,13 +425,25 @@ const placed=JSON.parse(furnitureNodes.find(n=>n.extras?.sets).extras.sets), sha
 for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.focus)).map(s=>s.focus)])assert.ok(placed[set]?.length && placed[set].every(([id,...m])=>shapes.has(id) && m.length===12 && m.every(Number.isFinite)),"furniture of "+set);
 // Renders: each one marks a part of its level that holds furniture, so a moved plan cannot leave a mark over empty floor.
 const renders=sections.find(s=>s.id==="renders").carousel;
-assert.equal(renders.length,21);assert.equal(new Set(renders.map(c=>c.src)).size,21,"no repeated render");
+assert.equal(renders.length,24);assert.equal(new Set(renders.map(c=>c.src)).size,24,"no repeated render");
 for(const {label,place,level,floor,area} of renders){
- assert.ok(place.startsWith(level?"Nivel "+level:"Exterior")&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
+ assert.ok(place.startsWith(level?zoning[level-1].label+" · ":"Exterior · ")&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
  if(!level){assert.ok(Number.isFinite(floor),label+" height");continue;}
  assert.ok(placed[level].some(([,...m])=>paved([[area]],m[3],m[7])),label+" marks an empty spot on level "+level);
 }
 assert.ok(sections.filter(s=>/^prototipo_/.test(s.focus)).every(s=>Number.isFinite(s.cut)),"each prototype has its cut height");
 assert.deepEqual(courses[0],[0,0]);
 for(const [x,y] of courses)if(y)assert.equal(courses.filter(([u,v])=>v===y-block.height&&Math.abs(u-x)===block.length/2).length,2,"each block sits across two below");
+// Client, 2026-12-15: both blocks have laundry and cleaning room on every floor, and a kitchen on the first one; the model furnishes them too.
+{
+ const halves=places=>new Set(places?.map(rings=>rings[0][0][0]<4)).size;
+ assert.equal(zoning.length,4);
+ for(const [i,{label,areas}] of zoning.entries()){
+  for(const [name,places] of Object.entries(areas)){assert.ok(zoneColors[name],name+" has no color");for(const ring of places.flat())assert.ok(ring.length>2 && ring.flat().every(Number.isFinite),label+" "+name);}
+  for(const name of ["Lavandería","Cuarto de aseo","Dormitorio","Escaleras",...(i===1?["Cocina"]:[])])assert.equal(halves(areas[name]),2,label+" lacks "+name+" in one block");
+  const inside=(x0,x1,y0,y1)=>placed[i+1].filter(m=>m[4]>x0&&m[4]<x1&&m[8]>y0&&m[8]<y1).length;
+  assert.ok(inside(-11,-2,-19.5,-10)>15 && inside(9,18,-20,-12)>15,label+" lacks laundry furniture in one block");
+  if(i===1)assert.ok(inside(-22,-17,-9,7)>3 && inside(26,31,-12,3)>3,"first floor lacks a kitchen in one block");
+ }
+}
 console.log(`Verified ${sections.length} states, five sections, camera targets, GLB references and sheet assets.`);

@@ -59,6 +59,7 @@ The `.ifc` files stay out of the repository (118 MB together): keep them locally
 | `DROP`, `SEAM`, `TURN`, `PIVOT`, `MOVE` | `classify.py` | Where both copies meet, and the 1.5 degree turn of the west block between them |
 | `SHIFT` | `build.py` | Revit origin to plot origin |
 | `WORKSHOPS` | `build.py` | Workshops outline from sheet PRE-96 |
+| `MIRROR`, `LAUNDRY`, `KITCHEN`, `closet` | `build.py` | Client corrections missing in Revit: the east laundry and cleaning room repeated on levels 2 to 4 of the west block, the east level 2 kitchen mirrored to the west one, and the wall and door of the cleaning room on the upper east levels. Remove each one once Revit has it. The zones the site paints over them are in `sitio/zoning.js` |
 | `FOOD_COURT`, `BOOTH_MOVE` | `build.py` | Client corrections missing in Revit: the 45 extra fast food tables of the CAD plan and the round booth repeated in the west block. Remove each one once Revit has it, or it will be drawn twice |
 
 ## Dwelling types: provisional

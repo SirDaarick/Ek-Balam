@@ -33,11 +33,24 @@ function build() {
     <ul>${reasons.map(([mark, title, text]) => `<li><b aria-hidden="true">${mark}</b><div><strong>${title}</strong><span>${text}</span></div></li>`).join("")}</ul>
     <dl>${facts.map(([value, label]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>
     <a href="https://www.arkinovsystems.com/blokey" target="_blank" rel="noopener">Datos del fabricante: Arkinov Systems</a></div>
+    <div class="blokey-lca" role="group" aria-label="One Click LCA" hidden><img src="blokey/one-click-lca.webp" width="877" height="408" alt="One Click LCA">
+    <img src="blokey/ahorro-carbono.webp" width="800" height="600" alt="Gráfica de One Click LCA: el potencial de ahorro de carbono baja en cada etapa del proyecto, del diseño conceptual al diseño técnico, la especificación y la construcción"></div>
+    <button type="button" class="blokey-turn"></button>
     <button type="button" class="blokey-close" aria-label="Cerrar" autofocus>×</button>`;
   document.body.append(dialog);
   dialog.querySelector(".blokey-close").onclick = () => dialog.close();
+  dialog.querySelector(".blokey-turn").onclick = () => turn(dialog.querySelector(".blokey-lca").hidden);
   dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
   dialog.onclose = () => scene?.stop();
+}
+
+// Second page: One Click LCA covers the block; the same arrow goes there and back.
+function turn(on) {
+  const arrow = dialog.querySelector(".blokey-turn");
+  dialog.querySelector(".blokey-lca").hidden = !on;
+  for (const part of dialog.querySelectorAll(".blokey-stage,.blokey-copy")) part.inert = on;
+  arrow.textContent = on ? "‹" : "›";
+  arrow.setAttribute("aria-label", on ? "Volver a Blokey" : "Siguiente: One Click LCA");
 }
 
 async function buildScene(canvas) {
@@ -191,6 +204,7 @@ async function buildScene(canvas) {
 export async function openBlokey(x, y) {
   if (!dialog) build();
   if (dialog.open) return;
+  turn(false);
   dialog.showModal();
   const box = dialog.getBoundingClientRect();
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {

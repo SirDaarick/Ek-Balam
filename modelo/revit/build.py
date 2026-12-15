@@ -20,7 +20,7 @@ WORKSHOPS = [(88.6, 16), (123, 7.2), (121.9, 24), (102.4, 29), (87.6, 28)]
 COLORS = {
     "muro": (.76, .70, .58), "fachada": (.024, .042, .107), "ladrillo": (.43, .16, .048), "losa": (.62, .60, .55),
     "vidrio": (.45, .66, .78), "madera": (.43, .16, .048), "metal": (.048, .052, .058), "oscuro": (.03, .032, .036),
-    "blanco": (.95, .95, .94), "celosia": (.70, .64, .52), "verde": (.30, .45, .26), "tela": (.52, .58, .66),
+    "blanco": (.95, .95, .94), "celosia": (.70, .64, .52), "verde": (.30, .45, .26), "tela": (.52, .58, .66), "techo": (.14, .135, .138),
 }
 
 # Client corrections (2026-12-15) to the ground floor that Revit does not have yet, in Revit plan axes.
@@ -53,6 +53,47 @@ booth = [p for p in data["parts"] if p["level"] == 1 and re.search(r":[35] cm:",
 assert booth, "no booth around the round table"
 data["sets"]["1"] += [(food, moved(at, [x - FOOD_TABLE[0], y - FOOD_TABLE[1], 0])) for x, y in FOOD_COURT] + [(round_table, moved(stand_at, BOOTH_MOVE))]
 data["parts"] += [{**p, "v": p["v"] + BOOTH_MOVE} for p in booth]
+
+# Laundry, cleaning room and kitchen (client, 2026-12-15): both blocks have the same ones, but Revit drew them in the east block only (and the
+# laundry on the west ground floor). The blocks mirror each other: MIRROR was fitted on the two ground floor laundries, within 15 cm.
+MIRROR = np.array([[-.99238, .12324, 0], [.12324, .99238, 0], [0, 0, 1]])
+LAUNDRY_MOVE, KITCHEN_MOVE = np.array([1.08, -.09, 0]), np.array([.92, -.13, 0])
+EAST, WEST = {2: 1.7, 3: 5.2, 4: 8.7}, {2: 3.5, 3: 7.0, 4: 10.5}
+LAUNDRY = (5.3, 17.1, -15.2, -8.0)     # x from, x to, y from, y to in the east block
+KITCHEN = (21.3, 29.9, -11.0, 14.2)    # with its tables, games and the sofas at both ends
+
+
+def inside(area, x, y): return area[0] <= x <= area[1] and area[2] <= y <= area[3]
+
+
+def mirrored(m, move):
+    turn = np.eye(4); turn[:3, :3] = MIRROR
+    return (turn @ np.vstack([m[:3], [0, 0, 0, 1]]))[:3] + np.c_[np.zeros((3, 3)), move]
+
+
+def twin(p, move, level):
+    return {**p, "level": level, "v": p["v"] @ MIRROR.T + move, "t": p["t"][:, ::-1], "yaw": math.atan2(MIRROR[1, 0], MIRROR[0, 0]) - p["yaw"]}
+
+
+# Above the ground floor Revit leaves the east cleaning room open: the ground floor wall and door close it on every level.
+closet = [p for p in data["parts"] if p["level"] == 1 and p["v"][:, 0].mean() > 10 and (p["name"].endswith(":1390341") or ("Puerta Abatible" in p["name"] and inside((15.4, 17, -12.5, -11.5), *p["v"][:, :2].mean(0))))]
+assert len(closet) >= 2, "no wall and door of the east ground floor cleaning room"
+sill = min(p["v"][:, 2].min() for p in closet if p["cls"] != "IfcWall")
+for level, floor in EAST.items():
+    for p in closet:
+        v = p["v"].copy()
+        v[:, 2] = np.where(v[:, 2] > v[:, 2].mean(), floor + 3.5, floor) if p["cls"] == "IfcWall" else v[:, 2] - sill + floor
+        data["parts"].append({**p, "level": level, "v": v})
+room = [p for p in data["parts"] if p["level"] == 3 and re.search(r"MURO 15 CM|Acristalado|Puerta Abatible", p["name"]) and inside(LAUNDRY, *((p["v"].min(0) + p["v"].max(0)) / 2)[:2])]
+goods = [(piece, m) for piece, m in data["sets"]["3"] if inside(LAUNDRY, *m[:2, 3])]
+kitchen = [(piece, m) for piece, m in data["sets"]["2"] if inside(KITCHEN, *m[:2, 3])]
+assert len(room) > 10 and len(goods) > 40 and len(kitchen) > 15, "the east laundry or kitchen moved"
+for level, floor in WEST.items():
+    up = np.array([0, 0, floor - EAST[3]])
+    data["parts"] += [twin(p, LAUNDRY_MOVE + up, level) for p in room]
+    data["sets"][str(level)] += [(piece, mirrored(m, LAUNDRY_MOVE + up)) for piece, m in goods]
+data["sets"]["2"] += [(piece, mirrored(m, KITCHEN_MOVE + [0, 0, WEST[2] - EAST[2]])) for piece, m in kitchen]
+print("TWINS", len(room), len(goods), len(kitchen))
 
 # Entrance canopies by Revit number. Revit exports two of them warped and two side walls cut in half, so they are drawn as in the team's
 # Revit view: a flat roof (its outline and top) on straight side walls (outline, top and height).
@@ -210,7 +251,7 @@ for ring, top, low in rims:
     skirts.append((np.vstack([np.c_[at, np.full(n, top)], np.c_[at, np.full(n, low)]]), np.array([q for i in range(n) for j in [(i + 1) % n] for q in ((i, j, n + j), (i, n + j, n + i))])))
 emit("basamento", levels[1], "muro", skirts)
 building["outline"] = json.dumps([[[[round(x + SHIFT[0], 2), round(-y - SHIFT[1], 2)] for x, y in ring] for ring in poly] for poly in outline])
-emit("azotea", building, "losa", [(r["v"] + SHIFT + [0, 0, np.ptp(r["v"][:, 2]) + .01], r["t"]) for r in data["roofs"]])   # rests on the walls
+emit("azotea", building, "losa", [(r["v"] + SHIFT + [0, 0, np.ptp(r["v"][:, 2]) + .01], r["t"]) for r in data["roofs"]], tone="techo")   # rests on the walls
 
 def capped(p, z):
     """A floor plan cut: what stands higher is pressed down to the cut."""
