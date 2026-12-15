@@ -367,7 +367,7 @@ assert.doesNotMatch(JSON.stringify(sections),/409|requiere revisión|por verific
  const rents=sections.find(s=>s.id==="pro-forma").table.rows.map(r=>r[5]);
  for(const s of sections.filter(s=>/^prototipo-/.test(s.id)))assert.ok(s.list.length&&rents.includes(s.stats[0][0]),s.id+" needs its contents and its PRE-25 rent");
 }
-assert.ok(sections.some(s=>s.text.includes("98 viviendas (provisional)")));
+assert.ok(sections.some(s=>s.text.includes("112 viviendas")));assert.doesNotMatch(JSON.stringify(sections),/98 viviendas|provisional/i);
 // Client round 2: Section I cover carries the project title; the three market sheets share one state.
 // S1 concept sequence: logo trace, scroll-driven morph into the two-block footprint, garden over its guides, built massing.
 const step=id=>sections.find(s=>s.id===id);

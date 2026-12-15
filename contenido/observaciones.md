@@ -1,6 +1,6 @@
 # Observaciones para el equipo
 
-- **Número de viviendas.** La cifra del proyecto confirmada por el equipo es **98 viviendas (provisional)**. No equivale al máximo permitido ni a las 136 viviendas factibles del cálculo de PRE-07-A. El rótulo «409 VIVIENDAS» aparece en 86 páginas del PDF, incluidas las páginas 28 y 29 que se deben exportar. También es visible en el JPG existente de PRE-01. Se autorizó ocultar la línea completa del máximo en las copias web, incluida la ampliación. El PDF permanece intacto. No sustituir un máximo normativo por la cantidad proyectada bajo la misma etiqueta.
+- **Número de viviendas.** La cifra del proyecto confirmada por el equipo es **112 viviendas** (2026-12-15; antes, 98 provisionales). No equivale al máximo permitido ni a las 136 viviendas factibles del cálculo de PRE-07-A. El rótulo «409 VIVIENDAS» aparece en 86 páginas del PDF, incluidas las páginas 28 y 29 que se deben exportar. También es visible en el JPG existente de PRE-01. Se autorizó ocultar la línea completa del máximo en las copias web, incluida la ampliación. El PDF permanece intacto. No sustituir un máximo normativo por la cantidad proyectada bajo la misma etiqueta.
 - **PRE-02B — lindero.** Se registran 24.04 m y 24.40 m para el mismo lado.
 - **PRE-25 — costo de construcción.** La estimación usa la huella de 6,812.52 m², no los 27,250.06 m² de construcción.
 - **Prototipo 5 — cocina.** Se indican 11.20 m² y 14.60 m².
@@ -10,6 +10,6 @@
 - **PRE-08.** Los encabezados del programa son extraíbles, pero las celdas del cuerpo no lo son de manera fiable. Consultar la tabla completa en la lámina.
 - **Sección V.** El índice agrupa los prototipos 5, 6 y 7 bajo el número 5 y salta al 8. Se conserva esa numeración.
 
-- **PRE-25 — unidades.** La fila del ingreso mensual suma 112 unidades. El equipo confirmó 98 viviendas provisionales para el proyecto; no se ha conciliado la pro forma con esa cifra.
+- **PRE-25 — unidades.** La fila del ingreso mensual suma 112 unidades. Coincide con las 112 viviendas confirmadas por el equipo para el proyecto.
 - **PRE-25 — porcentajes.** La columna % de la lámina no corresponde a los totales. La tabla del sitio muestra la participación de cada área en el ingreso mensual; falta corregir la lámina.
 - **Claves y grupo.** Las páginas 15 y 16 imprimen «PRE-07», no claves independientes D y E. En algunos rótulos aparece «7AM2»; la portada usa «7AM02».
