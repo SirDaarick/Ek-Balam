@@ -58,7 +58,7 @@ console.log(log.split("\n").filter(l => /^(SCALE|HIDDEN|LEVELS|DOORS|UNWRAP|DONE
 // The site changes only now, with everything made.
 for (const folder of ["engine", "modelo"]) mkdirSync(join(site, folder), { recursive: true });
 for (const name of readdirSync(result)) copyFileSync(join(result, name), join(site, "modelo", name));
-for (const name of ["site.js", "site.css", "finish.js", "tour.js", "tour.css", "collision.js"]) copyFileSync(join(here, "web", name), join(site, "engine", name));
+for (const name of ["site.js", "site.css", "finish.js", "tour.js", "tour.css", "montserrat.woff2", "collision.js"]) copyFileSync(join(here, "web", name), join(site, "engine", name));
 cpSync(join(here, "web/three"), join(site, "engine/three"), { recursive: true });
 copyFileSync(join(here, "web/index.html"), join(site, "index.html"));
 const texts = join(site, "proyecto.json"), facts = JSON.parse(readFileSync(join(site, "modelo/modelo.json"), "utf8"));

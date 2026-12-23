@@ -96,7 +96,7 @@ Revit's own exports carry no usable textures and no light, and thousands of sepa
 | A door does not open | Its object must be called *door* or *puerta*. In OBJ, STL and flat plans doors often do not exist as objects |
 | No button for the interior | No open place was found. Write `tour.spots` by hand |
 | Stains or blur on walls | Raise `--light` to 4096 |
-| Texts but no model, "La vista 3D no está disponible" | the site folder is missing `engine/three/` (run `new.mjs` again) or the page was opened as a file: it needs a server, `node engine/serve.mjs <site-folder>`. It does not need internet; only the Montserrat font does, and the system font replaces it |
+| Texts but no model, "La vista 3D no está disponible" | the site folder is missing `engine/three/` (run `new.mjs` again) or the page was opened as a file: it needs a server, `node engine/serve.mjs <site-folder>`. It does not need internet |
 | Slow on phones | The converter keeps about 350,000 triangles. Lower `BUDGET` in `blender/convert.py` |
 | A flat plan comes out empty | Put the walls on a layer with *muro* or *wall* in its name, drawn as closed outlines or double lines up to 0.6 m apart |
 

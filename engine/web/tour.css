@@ -1,3 +1,5 @@
+/* Montserrat, Copyright 2011 The Montserrat Project Authors, SIL Open Font License 1.1 (https://openfontlicense.org). Western European letters only. */
+@font-face{font-family:Montserrat;font-weight:400 700;font-display:swap;src:url(montserrat.woff2) format("woff2")}
 /* The interior tour, over whatever page it opens on. Colours come from the page: --primary, --deep, --accent, --line. */
 html.touring{overflow:hidden}
 html.touring body>:not(canvas,.tour,dialog,script,.blokey){visibility:hidden!important;pointer-events:none!important}

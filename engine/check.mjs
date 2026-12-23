@@ -40,9 +40,11 @@ assert.ok(spot && spot.x > .4 && spot.x < 4.6, "a place to stand, clear of the w
 let lines = 0; solid.plan(1.2, () => { lines++; });
 assert.ok(lines > 20, "the plan cuts the walls");
 
-// The 3D view must open without internet: every library file is in the repository.
+// The page must open without internet: every library file and the font are in the repository.
 for (const page of ["web/index.html", "../sitio/index.html"]) {
-  const { imports } = JSON.parse(readFileSync(new URL(page, import.meta.url), "utf8").match(/<script type="importmap">(.*?)<\/script>/s)[1]);
+  const html = readFileSync(new URL(page, import.meta.url), "utf8");
+  assert.doesNotMatch(html, /<(script|link)[^>]*(src|href)="https?:/, `${page} loads something from the internet`);
+  const { imports } = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/s)[1]);
   for (const target of Object.values(imports)) assert.ok(target.startsWith("./engine/") && existsSync(new URL(target.replace("./engine/", "./web/"), import.meta.url)), `${page}: ${target} is not a local file`);
 }
 for (const script of ["web/site.js", "../sitio/viewer.js", "../sitio/access.js", "../sitio/blokey.js", "../sitio/streets.js"]) {
@@ -50,4 +52,5 @@ for (const script of ["web/site.js", "../sitio/viewer.js", "../sitio/access.js",
   for (const [, name] of code.matchAll(/"three\/addons\/([^"]+)"/g)) assert.ok(existsSync(new URL("web/three/" + name, import.meta.url)), `${script}: ${name} is not a local file`);
   assert.doesNotMatch(code, /cdn\.jsdelivr/, script);
 }
-console.log("Walking rules hold and the 3D library is local.");
+assert.ok(existsSync(new URL("web/montserrat.woff2", import.meta.url)));
+console.log("Walking rules hold and the page needs no internet.");
