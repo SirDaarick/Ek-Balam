@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proyecto</title><meta name="theme-color" content="#ffffff">
+<link rel="stylesheet" href="engine/site.css"><link rel="stylesheet" href="engine/tour.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="preload" href="modelo/modelo.glb" as="fetch" crossorigin></head>
+<body><canvas aria-label="Maqueta interactiva del proyecto"></canvas>
+<header class="mast"><a id="home" href="#"></a><nav id="chapters" aria-label="Capítulos"></nav><button id="help" type="button" aria-label="Cómo usar la maqueta">?</button></header>
+<main id="story"></main>
+<div id="tools" role="group" aria-label="Controles de la maqueta"><button id="in" type="button" aria-label="Acercar">+</button><button id="out" type="button" aria-label="Alejar">−</button><button id="reset" type="button" aria-label="Restablecer la vista">↺</button>
+<svg id="compass" viewBox="-50 -50 100 100" role="img" aria-label="Brújula: la aguja roja indica el norte"><g><path d="M0-26 8 0H-8Z" fill="#c23c31"/><path d="M0 26 8 0H-8Z" fill="#183e67"/><text y="-31" text-anchor="middle" font-size="17" font-weight="700" fill="#b53228">N</text></g></svg></div>
+<footer><button id="prev" type="button" aria-label="Apartado anterior">‹</button><output id="count"></output><button id="next" type="button" aria-label="Apartado siguiente">›</button><span id="state" role="status"></span><span id="credit"></span></footer>
+<dialog id="guide" aria-labelledby="guide-title"><form method="dialog"><h2 id="guide-title">Cómo usar la maqueta</h2><dl>
+<div><dt>Avanza</dt><dd>Desplázate con la rueda, el dedo o las flechas ← →.</dd></div>
+<div><dt>Gira</dt><dd>Arrastra la maqueta. El botón ↺ regresa a la vista del apartado.</dd></div>
+<div><dt>Recorre</dt><dd>«Recorrer el interior» te pone dentro del edificio: camina con W A S D y mira con el ratón, o usa los dedos en el teléfono.</dd></div>
+<div><dt>Expón</dt><dd>F activa la pantalla completa. H oculta los textos y deja solo la maqueta.</dd></div>
+</dl><button autofocus>Entendido</button></form></dialog>
+<script type="module" src="engine/site.js"></script></body></html>
