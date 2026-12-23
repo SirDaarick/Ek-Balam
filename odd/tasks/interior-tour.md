@@ -1,0 +1,34 @@
+# Interior tour, materials and reusable site
+
+Branch `feat/interior-tour`. Local commits only; push and publishing stay with the user. Checks: `node sitio/check.mjs`, plus a browser pass.
+
+## Specs
+
+- **S1** "mejora al maximo el modelo y todo para que se vea muy bien, añade texturas, materiales y todo eso para mejorar muchisimo el resultado"
+- **S2** "de ser posible añade un recorrido interno como si fuera un videojuego, pero manten el buen rendimiento"
+- **S3** "Evalua cual es la mejor manera de mejorarlo, si solo exportandolo de revit o pasandolo por blender, si es mejor pasarlo por blender antes, hazlo"
+- **S4** "mejora la ui ux para que se vea profesional como para presentarlo en un congreso de arquitectos"
+- **S5** "hacer super reutilizable la pagina, para que en el futuro sea lo mas sencillo del mundo hacer una pagina como esta para cualquier proyecto arquitectonico hecho en revit o autocad"
+- **S6** "haz como una guia para que cualquier agente futuro pueda hacerlo mas sencillo por que ya sepa el camino"
+
+Standing constraints: keep what the model represents; keep the sheet content; never save the `.rvt`.
+
+## Tasks
+
+- [x] T1 (S1, S3) Blender step: floor/ceiling finishes, normals, baked light, doors and collision for the tour. Inline.
+- [x] T2 (S1) Tileable textures generated in code and the shared material module. Inline.
+- [x] T3 (S2) First-person tour: collision, doors, furniture, minimap, destinations, touch. Inline.
+- [x] T4 (S4) Interface for presentation. Inline.
+- [x] T5 (S5) Project data out of the code, generic viewer and one-command converter for IFC, DWG/DXF and GLB. Inline.
+- [x] T6 (S6) Guide for agents. Inline.
+- [x] T7 (all) Performance, phone and desktop pass. Inline.
+
+## Log
+
+- **L1** (2026-12-23, user, verbatim) "por favor, mejora al maximo el modelo y todo para que se vea muy bien, añade texturas, materiales y todo eso para mejorar muchisimo el resultado, de ser posible añade un recorrido interno como si fuera un videojuego, pero manten el buen rendimiento. Evalua cual es la mejor manera de mejorarlo, si solo exportandolo de revit o pasandolo por blender, si es mejor pasarlo por blender antes, hazlo para que se vea bien, ahi tengo el mcp de blender pero igual puedes usar mi computadora para utilizar blender o revit para lo que sea necesario, tienes todos los permisos. Ademas mejora la ui ux para que se vea profesional como para presentarlo en un congreso de arquitectos. Finalmente, quiero que hagas lo necesario para hacer super reutilizable la pagina, para que en el futuro sea lo mas sencillo del mundo hacer una pagina como esta para cualquier proyecto arquitectonico hecho en revit o autocad, ademas haz como una guia para que cualquier agente futuro pueda hacerlo mas sencillo por que ya sepa el camino"
+- **L2** Route (S3): Revit → IFC → Blender → web. A direct Revit export has no usable material maps and no light. Blender adds both and bakes indirect light once, so the browser only pays for texture reads. Direct sun stays live because the sun study moves it.
+- **L3** Textures are drawn by code on the visitor's graphics card instead of downloaded: no licences to credit and nothing to load.
+- **L4** Engine committed: `fa06a41` (finishes, light, tour), `7af95a1` (one-command converter, generic page, guide), `cb54d70` (tour menu). Tests observed: `engine/check.mjs`, `names.py` pass. The converter was run on a real Revit IFC (10,716 pieces), an OBJ house, a DXF plan and the same plan as DWG; each page was opened in the browser except the DWG one, whose model has the same counts as the DXF. FBX, STL, GLB and .blend inputs use Blender's own importers and were not run.
+- **L5** Browser pass of `sitio/` before the last bake: desktop and 375 px wide, no page errors; walking, wall collision, doors and room names work. Solar study, risk, fire and zoning views unchanged.
+- **L6** Chairs showed spikes: Blender's collapse threw vertices away. `decimated` in `engine/blender/light.py` dissolves flat faces first and rejects results that leave the piece; the project is baked again with it.
+- **L7** Final bake installed; `sitio/check.mjs` passes and `sitio/build.mjs` writes `dist/` (44.3 MB). Cost per frame inside, RTX 2060 SUPER at about 1080x607: 7-10 ms on the card, 8-13 ms of code. The steady frame rate could not be observed: the browser pane throttles the page. Phones and integrated graphics were not measured.
