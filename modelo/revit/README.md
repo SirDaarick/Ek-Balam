@@ -27,18 +27,20 @@ Run again whenever the Revit model changes. Everything runs from the repository 
    ```powershell
    & "$env:USERPROFILE\ifcenv\Scripts\python.exe" modelo\revit\clean.py "$env:TEMP\parts.pkl" "$env:TEMP\clean.pkl"
    ```
-5. Build both models. `muebles.glb` holds every piece of furniture once plus where its copies stand, per level and per prototype; the site downloads it only when a floor plan or a prototype is opened:
+5. Build the models and bake their light in Blender (about 30 minutes with an NVIDIA card). It writes four kinds of file: the building; `muebles.glb`, every piece of furniture once plus where its copies stand; `recorrido.glb`, the doors and the invisible walls of the interior walk; and `luz*.webp`, the baked light. The site downloads furniture and walk only when they are needed:
    ```powershell
-   E:\blender\blender.exe -b --factory-startup --python modelo\revit\build.py -- "$env:TEMP\clean.pkl" "$env:TEMP\edificio.glb" modelo\muebles.glb
+   E:\blender\blender.exe -b --factory-startup --python-exit-code 3 --python modelo\revit\build.py -- "$env:TEMP\clean.pkl" modelo\maqueta-provisional.glb "$env:TEMP\edificio.glb" modelo
    ```
-6. Put it in the site model and check:
+6. Put the building in the site model and check:
    ```powershell
    node modelo\revit\graft.mjs modelo\maqueta-provisional.glb "$env:TEMP\edificio.glb" modelo\maqueta.glb
    ```
    ```powershell
    node sitio\check.mjs
    ```
+   Always replace all of these files together: the light belongs to the exact shape of the building.
 
+Finishes, light and the walk come from the shared engine; how it works is in `engine/GUIDE.md`.
 `maqueta-provisional.glb` is the site with the old placeholder building. Always graft onto it: it never changes.
 
 The `.ifc` files stay out of the repository (118 MB together): keep them locally or export them again.
