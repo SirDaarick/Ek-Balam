@@ -177,12 +177,14 @@ async function scene() {
             const indoors = x > model.low[0] && x < model.high[0] && -z > model.low[1] && -z < model.high[1];
             return indoors ? { name: (page.tour?.spots ?? model.spots).find(inside)?.label ?? model.levels[level].name, level: model.levels[level].name } : {};
           },
-          leave() { melt.value = 1; sky.visible = false; stage.fog = fog; controls.enabled = true; for (const m of glass) m.opacity = .34; last = 0; resize(); follow(); } });
+          leave() { stage.matrixWorldAutoUpdate = true; melt.value = 1; sky.visible = false; stage.fog = fog; controls.enabled = true; for (const m of glass) m.opacity = .34; last = 0; resize(); follow(); } });
         if (!tour.spots.length) throw Error("There is nowhere to stand in this model");
         const fog = stage.fog; stage.fog = null; melt.value = 0; sky.visible = true; controls.enabled = false; flight = undefined; cut.constant = 1e6; light.lift.value = .85;
         for (const m of glass) m.opacity = .13;
         gl.shadowMap.needsUpdate = true;
-        tour.lens(width / height); tour.start(tour.spots.find(s => s.label === (label ?? page.tour?.start ?? model.start))); draw();
+        tour.lens(width / height); tour.start(tour.spots.find(s => s.label === (label ?? page.tour?.start ?? model.start)));
+        stage.updateMatrixWorld(true); stage.matrixWorldAutoUpdate = false;   // only the doors move, and they place themselves
+        draw();
       } catch (error) { console.warn("Tour not opened", error); }
       if (from) from.textContent = text;
     }, 30);

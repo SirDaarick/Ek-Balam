@@ -132,6 +132,7 @@ export function makeFinisher(gl, { size = 1024, environment, custom = {}, hole }
     const image = Boolean(all[finish]?.image), glass = material.transparent;
     material.envMap = environment ?? null;
     material.envMapIntensity = glass ? 1 : .55;
+    if (glass) material.forceSinglePass = true;   // two passes would prepare the material again on every frame
     material.metalness = shine[finish] ?? 0;
     if (lit === "vertex") material.vertexColors = true;
     if (image) material.color.set(0xffffff);

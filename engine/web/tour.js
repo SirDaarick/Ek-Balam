@@ -159,12 +159,15 @@ export function makeTour({ camera, canvas, solid: meshes, doors = [], spots, gro
     if (doors.length) doors[0].pivot.parent.worldToLocal(beside.set(at.x, at.y, at.z));
     for (const door of doors) {
       const dx = beside.x - door.middle.x, dz = beside.z - door.middle.z, close = Math.abs(beside.y - door.at.y) < 1.4 && Math.hypot(dx, dz) < door.width / 2 + 1.35, goal = close ? 1 : 0;
+      // Each door is a drawing order of its own; far away nobody can tell it from its frame.
+      door.pivot.visible = Math.hypot(dx, dz) < (glow > 1.4 ? 40 : 90);
       if (door.open === goal) continue;
       if (!door.open) door.turn = dx * door.side.x + dz * door.side.z > 0 ? 1 : -1;
       door.open = goal ? Math.min(1, door.open + dt * 2.2) : Math.max(0, door.open - dt * 1.4);
       const k = smooth(door.open, 0, 1);
       if (door.slides) door.pivot.position.copy(door.at).addScaledVector(door.axis, k * door.width * (door.half ? .47 : .92));
       else door.pivot.rotation.y = door.turn * k * 1.5;
+      door.pivot.updateWorldMatrix(false, true);   // the page keeps the rest of the scene still
       busy = true;
     }
 

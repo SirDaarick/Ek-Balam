@@ -1466,7 +1466,7 @@ export async function start(sections) {
     if (tour?.active) {
       if (inFlight) keepPace(passed);
       inFlight = tour.advance(dt);
-      skyDome.position.copy(camera.position);
+      skyDome.position.copy(camera.position);skyDome.updateMatrixWorld();
       light.sky.value.copy(sky.color).multiplyScalar(sky.intensity);
       gl.render(scene, camera);
       if (inFlight) queueDraw();
@@ -2044,7 +2044,7 @@ export async function start(sections) {
           tourLevel = level;tourSpot.copy(p);tourFurniture();
         },
         leave() {
-          touring.value = 0;for (const { object } of glassParts) object.material.opacity = .38;
+          scene.matrixWorldAutoUpdate = true;touring.value = 0;for (const { object } of glassParts) object.material.opacity = .38;
           skyDome.visible = file.visible = false;tourLevel = undefined;tourSpot.set(1e9, 0, 0);
           for (const group of furnitureSets.values()) for (const batch of group.children) {
             if (batch.userData.cut) batch.material = batch.userData.cut;
@@ -2070,6 +2070,8 @@ export async function start(sections) {
       tour.scene.visible = skyDome.visible = true;
       tour.lens(viewport.width / viewport.height);
       tour.start(tourSpots(label));
+      // Only the visitor, the sky and the doors move: placing thousands of still pieces on every frame is what slows phones down.
+      scene.updateMatrixWorld(true);scene.matrixWorldAutoUpdate = false;
       state?.("ready");queueDraw();
     } catch (error) { console.warn("Tour not loaded", error);state?.("failed"); }
     opening = false;
@@ -2080,7 +2082,7 @@ export async function start(sections) {
     groundLid.visible = false;
     for (const { object, names } of renderables) if (names.has("edificio") && /_puerta_/.test(object.name)) object.visible = false;
     for (const { pin } of zonePins) pin.hidden = true;
-    light.lift.value = .85;
+    light.lift.value = .85;scene.traverse(o => { if (o.material?.transparent) o.material.forceSinglePass = true; });
     // Seen from inside, glass is there for its reflections.
     for (const { object } of glassParts) object.material.opacity = .13;
   }
