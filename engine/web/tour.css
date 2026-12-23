@@ -1,0 +1,40 @@
+/* The interior tour, over whatever page it opens on. Colours come from the page: --primary, --deep, --accent, --line. */
+html.touring{overflow:hidden}
+html.touring body>:not(canvas,.tour,dialog,script,.blokey){visibility:hidden!important;pointer-events:none!important}
+html.touring body>canvas:first-of-type{cursor:crosshair!important;touch-action:none!important}
+.tour{position:fixed;inset:0;z-index:20;pointer-events:none;color:var(--ink,#152540);font-size:.85rem}
+.tour :is(button,.tour-places,.tour-pad,.tour-help){pointer-events:auto}
+.tour button{font:600 .82rem/1.2 inherit;font-family:inherit;color:var(--primary,#003778);min-height:44px;padding:0 1.05rem;border:0;border-radius:10px;background:#fffffff2;box-shadow:0 6px 24px #00152e2e;cursor:pointer;transition:background .2s,transform .2s}
+.tour button:hover{background:#fff;transform:translateY(-1px)}
+.tour button:focus-visible{outline:3px solid var(--accent,#2776bb);outline-offset:2px}
+.tour-top{position:absolute;top:18px;left:18px;right:18px;display:flex;align-items:flex-start;gap:18px}
+.tour-leave::before{content:"←";margin-right:.55em}
+.tour-where{position:absolute;left:50%;transform:translateX(-50%);display:grid;gap:2px;min-width:12rem;text-align:center;color:#fff;text-shadow:0 1px 10px #00152ecc,0 0 2px #00152e99}
+.tour-where strong{font-size:1.18rem;font-weight:700;letter-spacing:.01em}.tour-where span{font-size:.78rem;font-weight:500}
+.tour-aim{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #00152e66;opacity:0;transition:opacity .3s}
+.tour.is-locked .tour-aim{opacity:.9}
+.tour .tour-map{position:absolute;inset:auto auto 18px 18px;width:180px;height:180px;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 24px #00152e40;background:#fff}
+.tour-go{position:absolute;top:18px;right:18px}
+.tour-places{position:absolute;top:74px;right:18px;width:min(320px,calc(100vw - 36px));max-height:calc(100svh - 110px);overflow:auto;padding:14px;border-radius:14px;background:#fffffff7;box-shadow:0 16px 50px #00152e4d;scrollbar-width:thin}
+.tour-places h3{margin:14px 6px 6px;font-size:.72rem;font-weight:700;color:var(--accent,#2776bb)}.tour-places h3:first-child{margin-top:2px}
+.tour .tour-places button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:6px;box-shadow:none;background:none;text-align:left;transform:none}
+.tour .tour-places button:hover{background:#eaf2fa}
+.tour-places button:not(:has(img)){grid-template-columns:1fr;padding:6px 10px}
+.tour-places img{width:64px;height:46px;object-fit:cover;border-radius:7px;background:#dfe7ef}
+.tour-places small{display:block;margin-top:2px;font-size:.7rem;font-weight:500;color:#546678}
+.tour-help{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);max-width:calc(100vw - 440px);padding:14px 20px;border-radius:14px;background:#00152ed9;color:#fff;pointer-events:none!important}
+.tour-help p{margin:0;text-align:center;font-weight:600}
+.tour-help dl{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin:12px 0 0}.tour-help dl div{display:flex;align-items:center;gap:8px}
+.tour-help dt{padding:3px 8px;border:1px solid #ffffff66;border-radius:6px;font-size:.72rem;font-weight:700}.tour-help dd{margin:0;font-size:.78rem}
+.tour-pad{position:absolute;right:26px;bottom:34px;width:124px;height:124px;border-radius:50%;border:2px solid #ffffffb3;background:#00152e40;touch-action:none}
+.tour-pad i{position:absolute;inset:34px;border-radius:50%;background:#ffffffd9;box-shadow:0 3px 14px #00152e59}
+.tour-veil{position:absolute;inset:0;background:#fff;opacity:0}
+.tour [hidden]{display:none!important}.tour[hidden]{display:none!important}
+@media(max-width:760px){
+ .tour-top,.tour-go{top:10px}.tour-top{left:10px}.tour-go{right:10px}.tour-places{right:10px;top:62px}
+ .tour-where{top:58px;width:calc(100vw - 24px)}.tour-where strong{font-size:1rem}
+ .tour .tour-map{width:112px;height:112px;left:12px;bottom:22px;border-radius:12px}
+ .tour-pad{right:20px;bottom:26px;width:112px;height:112px}
+ .tour-help{bottom:160px;width:calc(100vw - 32px);max-width:none}
+}
+@media(prefers-reduced-motion:reduce){.tour button{transition:none}}
