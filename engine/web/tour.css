@@ -15,7 +15,7 @@ html.touring body>canvas:first-of-type{cursor:crosshair!important;touch-action:n
 .tour.is-locked .tour-aim{opacity:.9}
 .tour .tour-map{position:absolute;inset:auto auto 18px 18px;width:180px;height:180px;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 24px #00152e40;background:#fff}
 .tour-go{position:absolute;top:18px;right:18px}
-.tour-places{position:absolute;top:74px;right:18px;width:min(320px,calc(100vw - 36px));max-height:calc(100svh - 110px);overflow:auto;padding:14px;border-radius:14px;background:#fffffff7;box-shadow:0 16px 50px #00152e4d;scrollbar-width:thin}
+.tour-places{position:absolute;z-index:1;top:74px;right:18px;width:min(320px,calc(100vw - 36px));max-height:calc(100svh - 110px);overflow:auto;padding:14px;border-radius:14px;background:#fffffff7;box-shadow:0 16px 50px #00152e4d;scrollbar-width:thin}
 .tour-places h3{margin:14px 6px 6px;font-size:.72rem;font-weight:700;color:var(--accent,#2776bb)}.tour-places h3:first-child{margin-top:2px}
 .tour .tour-places button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:6px;box-shadow:none;background:none;text-align:left;transform:none}
 .tour .tour-places button:hover{background:#eaf2fa}
