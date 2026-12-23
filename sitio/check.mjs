@@ -418,11 +418,15 @@ for(const name of ["prototipo_3_muro","nivel_2_muro","nivel_4_ladrillo"])assert.
 // The building and its eight dwelling prototypes each bring geometry.
 const revit=model.nodes.filter(n=>/^(edificio|prototipo_\d)$/.test(n.name));
 assert.equal(revit.length,9);assert.ok(revit.every(n=>n.children?.length));
-// Furniture loads apart: every floor and prototype has its set, and each entry points at a modelled shape with a 3x4 placement.
+// Furniture loads apart: every floor and prototype has its set, and each entry points at a modelled shape with a 3x4 placement and the colour of the light there.
 const furniture=await readFile(new URL("../modelo/muebles.glb",import.meta.url));
 const furnitureNodes=JSON.parse(furniture.subarray(20,20+furniture.readUInt32LE(12)).toString()).nodes;
 const placed=JSON.parse(furnitureNodes.find(n=>n.extras?.sets).extras.sets), shapes=new Set(furnitureNodes.map(n=>Number(/^mueble_(\d+)_/.exec(n.name)?.[1])));
-for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.focus)).map(s=>s.focus)])assert.ok(placed[set]?.length && placed[set].every(([id,...m])=>shapes.has(id) && m.length===12 && m.every(Number.isFinite)),"furniture of "+set);
+for(const set of ["1","2","3","4",...sections.filter(s=>/^prototipo_/.test(s.focus)).map(s=>s.focus)])assert.ok(placed[set]?.length && placed[set].every(([id,...m])=>shapes.has(id) && m.length===15 && m.every(Number.isFinite)),"furniture of "+set);
+// Interior tour and baked light: every file exists and stays light enough for a phone (megabytes).
+for(const [name,limit] of [["maqueta.glb",10],["muebles.glb",7],["recorrido.glb",3],["luz.webp",3],["luz-viviendas.webp",1],["luz-suelo.webp",1]]){
+ const {size}=await stat(here("../modelo/"+name));assert.ok(size>1000 && size<limit*1e6,name+" weighs "+size);
+}
 // Renders: each one marks a part of its level that holds furniture, so a moved plan cannot leave a mark over empty floor.
 const renders=sections.find(s=>s.id==="renders").carousel;
 assert.equal(renders.length,24);assert.equal(new Set(renders.map(c=>c.src)).size,24,"no repeated render");

@@ -10,6 +10,8 @@ import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { derive, light, loadLight, makeFinisher, makeSky, skyReflection } from "./engine/finish.js";
+import { makeTour, readDoors } from "./engine/tour.js";
 
 const categories = {
   terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
@@ -227,11 +229,9 @@ export async function start(sections) {
   const clipped = (material, wall = false) => {
     const made = wall ? wallCuts : clips;
     if (!made.has(material)) {
-      const cut = Object.assign(material.clone(), { clippingPlanes: [cutPlane], side: THREE.DoubleSide });
-      if (wall) cut.onBeforeCompile = shader => {
-        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>");
-      };
-      made.set(material, cut);
+      made.set(material, derive(material, { clippingPlanes: [cutPlane], clipShadows: true, side: THREE.DoubleSide }, wall ? (shader => {
+        shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", "if (!gl_FrontFacing) outgoingLight = vec3(.035, .06, .12);\n#include <opaque_fragment>");
+      }) : undefined, wall ? "cut wall" : ""));
     }
     return made.get(material);
   };
@@ -239,7 +239,7 @@ export async function start(sections) {
   const fronts = new Map();
   const inFront = object => {
     const material = object.material;
-    if (!fronts.has(material)) fronts.set(material, Object.assign(material.clone(), { transparent: true, forceSinglePass: true }));
+    if (!fronts.has(material)) fronts.set(material, derive(material, { transparent: true, forceSinglePass: true }));
     object.material = fronts.get(material);
     object.renderOrder = material.transparent ? 12 : 11;
   };
@@ -266,23 +266,43 @@ export async function start(sections) {
       // glTF is Y up and Revit Z up: turn each placement the same way the shapes were.
       const turn = new THREE.Matrix4().makeRotationX(-Math.PI / 2), back = turn.clone().invert();
       for (const [name, places] of Object.entries(sets)) {
-        const group = new THREE.Group(), byShape = new Map();
-        for (const [id, ...m] of places) byShape.set(id, [...(byShape.get(id) ?? []), new THREE.Matrix4().set(...m, 0, 0, 0, 1).premultiply(turn).multiply(back)]);
-        for (const [id, spots] of byShape) for (const { geometry, material } of shapes.get(id)) {
-          material.flatShading = true;
-          if (material.name === "Revit vidrio") Object.assign(material, { transparent: true, opacity: 0.38, depthWrite: false });
-          const copies = new THREE.InstancedMesh(geometry, material, spots.length);
-          spots.forEach((m, i) => copies.setMatrixAt(i, m));
+        const group = new THREE.Group(), byFinish = new Map(), color = new THREE.Color();
+        // The last three numbers of each place are the light that reaches it.
+        for (const [id, ...m] of places) for (const { geometry, material } of shapes.get(id)) {
+          const finish = material.name.replace("Revit ", "");
+          if (!byFinish.has(finish)) byFinish.set(finish, { material, items: [] });
+          byFinish.get(finish).items.push([geometry, m]);
+        }
+        for (const [finish, { material, items }] of byFinish) {
+          if (!material.userData.finish) {
+            if (finish === "vidrio") Object.assign(material, { transparent: true, opacity: 0.38, depthWrite: false });
+            dress(material, finish, { lit: "copy", box: true });
+            material.userData.finish = finish;
+          }
+          const once = [...new Set(items.map(([geometry]) => geometry))], total = count => once.reduce((sum, geometry) => sum + count(geometry), 0);
+          const copies = new THREE.BatchedMesh(items.length, total(g => g.attributes.position.count), total(g => g.index.count), material);
+          const ids = new Map(once.map(geometry => [geometry, copies.addGeometry(geometry)])), spots = [];
+          for (const [geometry, m] of items) {
+            const i = copies.addInstance(ids.get(geometry)), place = new THREE.Matrix4().set(...m.slice(0, 12), 0, 0, 0, 1).premultiply(turn).multiply(back);
+            copies.setMatrixAt(i, place);
+            copies.setColorAt(i, color.setRGB(...m.slice(12)));
+            geometry.boundingSphere ?? geometry.computeBoundingSphere();
+            spots.push(geometry.boundingSphere.center.clone().applyMatrix4(place), geometry.boundingSphere.radius);
+          }
+          copies.sortObjects = false;copies.receiveShadow = true;
+          copies.userData = { whole: material, spots };
           // Floor plans cut the furniture together with the walls, so nothing stands above them.
           if (name.startsWith("prototipo_")) inFront(copies);
-          else { copies.material = clipped(material); if (name === "1") copies.renderOrder = -4; }   // before the ground lid
+          else { copies.userData.cut = copies.material = clipped(material); if (name === "1") copies.renderOrder = -4; }   // before the ground lid
           group.add(copies);
         }
         group.visible = false;
         named.get("edificio").add(group);
         furnitureSets.set(name, group);
       }
-      showFurniture(furnished);
+      for (const [name, group] of furnitureSets) group.visible = name === furnished;
+      if (touring.value) tourFurniture();
+      queueDraw();
     } catch (error) {
       console.warn("Furniture not loaded", error);
       furniture = undefined;      // the next visit tries again
@@ -291,6 +311,7 @@ export async function start(sections) {
     }
   }
   function showFurniture(set) {
+    if (set === furnished && furniture) return;
     furnished = set;
     if (set) furniture ??= loadFurniture();
     for (const [name, group] of furnitureSets) group.visible = name === set;
@@ -314,10 +335,13 @@ export async function start(sections) {
   key.position.set(-100, 200, 115);
   scene.add(key);
 
+  // Light baked in Blender: rooms, dwellings and the ground around the building (modelo/revit/build.py).
+  const baked = Promise.all(["luz", "luz-viviendas", "luz-suelo"].map(name => loadLight(new URL("../modelo/" + name + ".webp", import.meta.url).href)));
   const decoder = new DRACOLoader().setDecoderPath(decoderPath);
   let model;
   try {
     ({ scene: model } = await new GLTFLoader().setDRACOLoader(decoder).loadAsync(new URL("../modelo/maqueta.glb", import.meta.url).href,event=>{
+      if (event.total) document.documentElement.style.setProperty("--load", .9 * event.loaded / event.total);
       if(caption)caption.textContent=event.lengthComputable && event.total
         ? "Cargando maqueta · "+Math.round(100*event.loaded/event.total)+"%"
         : "Cargando maqueta · "+Math.round(event.loaded/1024)+" KB";
@@ -327,6 +351,21 @@ export async function start(sections) {
   }
   scene.add(model);
   model.updateMatrixWorld(true);
+  const [roomLight, dwellingLight, groundLight] = await baked, groundReach = 88;
+  // The tour opens the terrain over the building's footprint, so the rooms below it are free.
+  const touring = { value: 0 }, footprintMap = document.createElement("canvas");
+  footprintMap.width = footprintMap.height = 2048;
+  {
+    const ink = footprintMap.getContext("2d"), place = v => (v / (2 * groundReach) + .5) * 2048;
+    ink.fillStyle = "#fff";
+    for (const rings of JSON.parse(model.getObjectByName("edificio").userData.outline)) {
+      ink.beginPath();
+      for (const ring of rings) { ring.forEach(([x, z], i) => ink[i ? "lineTo" : "moveTo"](place(x), place(z))); ink.closePath(); }
+      ink.fill("evenodd");
+    }
+  }
+  const dress = makeFinisher(gl, { environment: skyReflection(gl, key.position), hole: Object.assign(new THREE.CanvasTexture(footprintMap), { flipY: false }), size: innerWidth < 760 ? 512 : 1024 });
+  const onGround = { lit: "ground", map: groundLight, reach: groundReach, open: touring };
 
   const named = new Map();
   const renderables = [];
@@ -418,6 +457,15 @@ export async function start(sections) {
     result.computeVertexNormals();
     return result;
   }
+  // Lawns, asphalt and walks take their finish from the colour they are drawn with.
+  const paving = new Map([[0x6fa653, "pasto"], [0x86ad66, "pasto"], [0x3b4045, "asfalto"], [0xa9afb4, "concreto"], [0xbfc3c5, "concreto"], [0x427aa8, "asfalto"]]);
+  function pave(o, options) {
+    const finish = o.isMesh && !o.isInstancedMesh && o.material.isMeshStandardMaterial && !o.material.vertexColors && paving.get(o.material.color.getHex());
+    if (!finish) return;
+    dress(o.material, finish, options);
+    o.receiveShadow = true;
+  }
+  const yard = dress(new THREE.MeshStandardMaterial({ color: 0xc9c4b8, side: THREE.DoubleSide }), "concreto", onGround);
   const siteMarks=["poligono","reticula","trazos_reguladores","centroide","ruta_accesible"];
   // Line sets that a section can draw stroke by stroke: one ribbon (two triangles) after another, each from end to end.
   const sketchMarks=["reticula","trazos_reguladores"];
@@ -516,6 +564,7 @@ export async function start(sections) {
   relief.parent.add(access.group);
   const grass=makeGrass(drape);
   relief.parent.add(grass);
+  for (const [root, options] of [[grass, onGround], [access.group, onGround]]) root.traverse(o => pave(o, options));
   // The terrain rises above some ground floors. The ground storey is drawn first, then this invisible lid over its footprint keeps the terrain out.
   const storeyShapes=JSON.parse(named.get("edificio").userData.outline).map(rings=>{
     const [shape,...holes]=rings.map(ring=>new THREE.Shape(ring.map(p=>new THREE.Vector2(...p))));
@@ -706,14 +755,18 @@ export async function start(sections) {
     const original = role !== "ghost" && (leaf || (revit ? !(highlighted && pointsAtGroup) : !highlighted && sourceMaterial?.name.startsWith("District ")));
     const color = ink ?? (original ? sourceMaterial.color.getHex() : palette[role][Number(highlighted)]);
     const opacity = ink ? 1 : role === "ghost" ? (revit ? 0.035 : 0.13) : glass ? 0.38 : 1;
-    const key = `${type}:${color}:${opacity}:${district}:${revit}`;
+    // Revit finishes carry baked light: in the light map (they have texture coordinates) or in their vertices.
+    const finish = revit && original && type === "mesh" && ink == null && sourceMaterial.name.replace("Revit ", ""), has = object.geometry.attributes;
+    const lit = !finish || glass ? undefined : has.uv ? (object.name.startsWith("prototipo_") ? "dwelling" : "map") : has.color ? "vertex" : undefined;
+    const key = `${type}:${color}:${opacity}:${district}:${revit}:${finish}:${lit}`;
     if (!styles.has(key)) {
       const transparent = opacity < 1;
       const props = { color, transparent, opacity, depthWrite: !transparent };
       const material = type === "mesh"
-        ? new THREE.MeshStandardMaterial({ ...props, side: THREE.DoubleSide, roughness: glass ? 0.2 : 0.95, flatShading: Boolean(revit), forceSinglePass: transparent })
+        ? new THREE.MeshStandardMaterial({ ...props, side: THREE.DoubleSide, roughness: glass ? 0.06 : 0.95, flatShading: Boolean(revit) && !finish, forceSinglePass: transparent })
         : type === "line" ? new THREE.LineBasicMaterial(props) : new THREE.PointsMaterial(props);
       if (district) haze(material);
+      if (finish) dress(material, finish, { lit: lit === "dwelling" ? "map" : lit, map: lit === "dwelling" ? dwellingLight : roomLight });
       styles.set(key, material);
     }
     return styles.get(key);
@@ -725,7 +778,7 @@ export async function start(sections) {
   const span = Math.max(siteBounds.max.x-siteBounds.min.x, siteBounds.max.z-siteBounds.min.z);
   const solar = new THREE.Group(); scene.add(solar);
   const streets = makeStreets(geometry=>drape(geometry,districtFacets),haze);
-  streets.traverse(o=>{o.receiveShadow=true;});relief.parent.add(streets);
+  streets.traverse(o=>{o.receiveShadow=true;pave(o,{glow:1});});relief.parent.add(streets);
   const sunDirection = hour => {
     const h = (hour-12)*Math.PI/12;
     return new THREE.Vector3(-Math.sin(h), Math.cos(latitude)*Math.cos(h), Math.sin(latitude)*Math.cos(h));
@@ -1132,7 +1185,7 @@ export async function start(sections) {
       pose.position.copy(at);pose.rotation.set(...turn);pose.scale.set(width,height,width);pose.updateMatrix();spots.push(pose.matrix.clone());
     };
     const batch=(geometry,material,spots)=>{
-      const mesh=new THREE.InstancedMesh(geometry,material,spots.length);spots.forEach((m,i)=>mesh.setMatrixAt(i,m));treeGroup.add(mesh);return mesh;
+      const mesh=new THREE.InstancedMesh(geometry,material,spots.length);spots.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=mesh.receiveShadow=true;treeGroup.add(mesh);return mesh;
     };
     for(const [n,species] of floraSection.flora.entries()){
       const leaf=painted();leaf.emissive.set(species.color);leaf.emissiveIntensity=0;floraTints.set(species.node,leaf);
@@ -1248,8 +1301,8 @@ export async function start(sections) {
       }
     };
   }
-  gl.shadowMap.type=THREE.PCFSoftShadowMap;
-  key.shadow.mapSize.set(2048,2048);
+  gl.shadowMap.enabled=true;gl.shadowMap.autoUpdate=false;gl.shadowMap.type=THREE.PCFSoftShadowMap;key.castShadow=true;
+  key.shadow.mapSize.setScalar(Math.min(innerWidth<760?2048:4096,gl.capabilities.maxTextureSize));
   Object.assign(key.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:1,far:span*5});
   key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=.13;key.shadow.bias=-.00015;
   scene.add(key.target);let manualHour=null;
@@ -1410,6 +1463,15 @@ export async function start(sections) {
     const passed = (time - lastTime) / 1000, dt = lastTime ? Math.min(passed, 0.1) : 0;
     lastTime = time;
     elapsed += dt;
+    if (tour?.active) {
+      if (inFlight) keepPace(passed);
+      inFlight = tour.advance(dt);
+      skyDome.position.copy(camera.position);
+      light.sky.value.copy(sky.color).multiplyScalar(sky.intensity);
+      gl.render(scene, camera);
+      if (inFlight) queueDraw();
+      return;
+    }
     if (!flight || elapsed > 0.4) sketch += dt;
     if(access.group.visible)access.update(gateTime += dt,reduced.matches);
     if (flight) {
@@ -1424,6 +1486,7 @@ export async function start(sections) {
       orbit.copy(camera.position).sub(aim).applyAxisAngle(up, dt * 0.105 * spin);
       camera.position.copy(aim).add(orbit);
     }
+    if (solar.visible || motion?.isActive()) gl.shadowMap.needsUpdate = true;
     if (solar.visible) {
       // From before dawn (5:00) to night (20:00): the sun rises at 6 and sets at 18 on the equinox; light and sky follow it. After 20:00 the day restarts at 5:00 (24 s per day).
       const hour=manualHour??(reduced.matches?12:5+(elapsed/hourSeconds)%15);
@@ -1532,6 +1595,7 @@ export async function start(sections) {
     compass.style.setProperty("--upright", `${bearing}deg`);
     // 3% of the screen height per metre: a picket is then about two pixels wide.
     if (access.group.visible) access.detail(metre(fenceBox.distanceToPoint(camera.position)) > 0.03);
+    light.sky.value.copy(sky.color).multiplyScalar(sky.intensity);
     gl.render(scene, camera);
     for(const cut of cuts)placePin(cut.button,cut.anchor,Boolean(current.profiles),verticalScale);
     placePin(heightPin,inspected,Boolean(current.profiles && inspected),verticalScale);
@@ -1642,7 +1706,7 @@ export async function start(sections) {
         const side=reliefPart==="base_del_relieve";
         object.visible=true;
         object.material=current.profiles ? reliefMats[reliefPart]
-          : materialFor(object,"surface",false,false,sourceMaterial,side ? 0x7797b1 : plotInk);
+          : !side && showSite && !parcelRisk ? yard : materialFor(object,"surface",false,false,sourceMaterial,side ? 0x7797b1 : plotInk);
         continue;
       }
       const centroidStudy=current.id==="centroide";
@@ -1686,12 +1750,16 @@ export async function start(sections) {
     for(const [node,leaf] of floraTints)leaf.emissiveIntensity=current.flora && node===choice ? .35 : 0;
     const wasSun=solar.visible;
     solar.visible=nightLights.visible=mode()==="sun";if(wasSun && !solar.visible)lightUp(0);if(!solar.visible){scene.background.copy(daySky);sky.color.copy(daySky);sky.groundColor.copy(dayGround);sky.intensity=1.5;key.color.set(0xffffff);key.intensity=2;}trace.visible=["trace","morph","garden","planted","built"].includes(mode());
-    gl.shadowMap.enabled=key.castShadow=solar.visible;
+    // Risk maps and the contour study are read by their colour, so nothing shades them.
+    const shaded=!current.mapRadius && !current.profiles;
+    key.castShadow=shaded;gl.shadowMap.needsUpdate=true;
     for(const {object,names,role} of renderables){
       if(solar.visible && (names.has("sol")||names.has("vientos")))object.visible=false;
-      object.castShadow=solar.visible&&role!=="mark"&&!names.has("terreno");
-      object.receiveShadow=solar.visible&&role!=="mark";
+      object.castShadow=shaded&&role!=="mark"&&!names.has("terreno")&&!object.material.transparent;
+      object.receiveShadow=shaded&&role!=="mark";
     }
+    // Plans and dwellings are seen from above, without their ceiling: their shade is lifted so the rooms read.
+    light.lift.value=height===undefined ? 1 : .2;
     sky.intensity=solar.visible?.68:1.5;
     play.hidden=reduced.matches;clock.hidden=!solar.visible;
     if(!solar.visible){key.position.set(-100,200,115);key.target.position.set(0,0,0);key.color.set(0xffffff);key.intensity=2;}
@@ -1822,6 +1890,7 @@ export async function start(sections) {
     if (!rect.width || !rect.height) return;
     viewport = { width: rect.width, height: rect.height };
     gl.setSize(rect.width, rect.height, false);
+    if (tour?.active) { tour.lens(rect.width / rect.height);return queueDraw(); }
     const lens = setFrame();
     Object.assign(frame, lens);
     if (flight) for (const pose of [flight.at, flight.lead, flight.goal]) pose.splice(6, 3, lens.x, lens.y, lens.zoom);
@@ -1912,6 +1981,109 @@ export async function start(sections) {
     styleScene();
     if(current.flora)frameSpecies(e.detail.node);
   });
+  // The interior tour: the same scene seen by someone who walks through it.
+  let tour, opening;
+  const edificio = named.get("edificio"), rendersList = sections.flatMap(s => s.carousel ?? []).filter(c => c.area && c.level);
+  const planPoint = new THREE.Vector3(), outside = JSON.parse(edificio.userData.outline);
+  const insideBuilding = (x, z) => outside.some(([outline, ...holes]) => inRing(outline, x, z) && !holes.some(hole => inRing(hole, x, z)));
+  // Level (1 to 4) of a point of the building's own axes; the west block stands left of x = 4.
+  const levelAt = p => { const list = p.x < 4 ? planFloors : eastFloors; return Math.max(1, list.filter(y => y < p.y + 1).length); };
+  let tourLevel, tourSpot = new THREE.Vector3(1e9, 0, 0);
+  function tourFurniture() {
+    for (const [name, group] of furnitureSets) {
+      group.visible = name === String(tourLevel);
+      if (!group.visible) continue;
+      for (const batch of group.children) {
+        batch.material = batch.userData.whole;
+        // Small pieces disappear in the distance, where nobody could tell them.
+        const { spots } = batch.userData;
+        for (let i = 0; i < spots.length; i += 2) batch.setVisibleAt(i / 2, spots[i].distanceTo(tourSpot) < 9 + spots[i + 1] * 34);
+      }
+    }
+  }
+  const skyDome = makeSky(key.position, Math.min(900, camera.far * .8));
+  skyDome.visible = false;scene.add(skyDome);
+  async function openTour() {
+    const draco = new DRACOLoader().setDecoderPath(decoderPath);
+    try {
+      const { scene: file } = await new GLTFLoader().setDRACOLoader(draco).loadAsync(new URL("../modelo/recorrido.glb", import.meta.url).href);
+      let rows;file.traverse(o => { if (o.userData.doors) rows = JSON.parse(o.userData.doors); });
+      const solid = file.getObjectByName("colision");
+      file.visible = false;edificio.add(file);file.updateMatrixWorld(true);
+      const doors = readDoors(file, rows);solid.removeFromParent();
+      const leaves = new Map();
+      for (const { object } of doors) object.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry.computeVertexNormals();
+        const name = o.material.name;
+        if (!leaves.has(name)) leaves.set(name, dress(new THREE.MeshStandardMaterial({ color: o.material.color, side: THREE.DoubleSide, flatShading: true, ...(name === "Revit vidrio" && { transparent: true, opacity: .3, depthWrite: false, roughness: .06 }) }), name.replace("Revit ", ""), { box: true, glow: .42 }));
+        o.material = leaves.get(name);o.receiveShadow = true;
+      });
+      const spots = rendersList.map(item => {
+        const ring = item.area.map(([x, y]) => edificio.localToWorld(new THREE.Vector3(x, floorOf(item), -y))), xs = ring.map(p => p.x), zs = ring.map(p => p.z), flat = ring.map(p => [p.x, p.z]);
+        return { label: item.label, note: item.place, group: zoning[item.level - 1].label, image: item.src, y: ring[0].y, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], inside: (x, z) => inRing(flat, x, z) };
+      });
+      const first = spots.findIndex(s => s.label === "Recepción");
+      if (first > 0) spots.unshift(...spots.splice(first, 1));
+      tour = makeTour({ camera, canvas, solid: [solid], doors, spots, draw: queueDraw,
+        ground(x, z) {
+          planPoint.set(x, 0, z).applyMatrix4(toLocal);
+          if (insideBuilding(planPoint.x, planPoint.z)) return -Infinity;
+          const on = districtFacets.length && x > siteBounds.min.x + 1 && x < siteBounds.max.x - 1 && z > siteBounds.min.z + 1 && z < siteBounds.max.z - 1;
+          return on ? relief.parent.localToWorld(new THREE.Vector3(planPoint.x, groundHeight(planPoint) + streetLift(planPoint), planPoint.z)).y : -Infinity;
+        },
+        room(x, y, z) {
+          const p = edificio.worldToLocal(planPoint.set(x, y, z)), level = levelAt(p), at = [p.x, -p.z];
+          if (!insideBuilding(p.x, p.z)) return {};
+          const known = rendersList.find(c => c.level === level && inRing(c.area, ...at))?.label ?? Object.entries(zoning[level - 1].areas).find(([, places]) => within(places, ...at))?.[0];
+          return { name: known ?? "Circulación", level: zoning[level - 1].label + " · Edificio " + (p.x < 4 ? "poniente" : "oriente") };
+        },
+        near(x, y, z) {
+          const p = edificio.worldToLocal(planPoint.set(x, y, z)), level = levelAt(p);
+          if (level === tourLevel && p.distanceTo(tourSpot) < 2) return;
+          tourLevel = level;tourSpot.copy(p);tourFurniture();
+        },
+        leave() {
+          touring.value = 0;for (const { object } of glassParts) object.material.opacity = .38;
+          skyDome.visible = file.visible = false;tourLevel = undefined;tourSpot.set(1e9, 0, 0);
+          for (const group of furnitureSets.values()) for (const batch of group.children) {
+            if (batch.userData.cut) batch.material = batch.userData.cut;
+            for (let i = 0; i < batch.userData.spots.length; i += 2) batch.setVisibleAt(i / 2, true);
+          }
+          furnished = null;aim.copy(planned.target);
+          apply(sections.find(s => s.id === (document.documentElement.dataset.section ?? sections[0].id)), true);resize();
+        } });
+      tour.scene = file;
+    } finally { draco.dispose(); }
+  }
+  document.addEventListener("tour:start", async event => {
+    if (opening || tour?.active || canvas.dataset.ready !== "true") return;
+    const { label, state } = event.detail ?? {};
+    opening = true;state?.("loading");
+    try {
+      furniture ??= loadFurniture();
+      if (!tour) await openTour();
+      await furniture;
+      dissolve();motion?.kill();flight = null;controls.enabled = false;
+      apply({ ...sections.at(-1), effect: "tour", id: current.id }, true);
+      controls.enabled = false;touring.value = 1;styleTour();
+      tour.scene.visible = skyDome.visible = true;
+      tour.lens(viewport.width / viewport.height);
+      tour.start(tourSpots(label));
+      state?.("ready");queueDraw();
+    } catch (error) { console.warn("Tour not loaded", error);state?.("failed"); }
+    opening = false;
+  });
+  const tourSpots = label => label ? tour.spots.find(s => s.label === label) : undefined;
+  // Everything at its place, except what only helps from the outside.
+  function styleTour() {
+    groundLid.visible = false;
+    for (const { object, names } of renderables) if (names.has("edificio") && /_puerta_/.test(object.name)) object.visible = false;
+    for (const { pin } of zonePins) pin.hidden = true;
+    light.lift.value = .85;
+    // Seen from inside, glass is there for its reflections.
+    for (const { object } of glassParts) object.material.opacity = .13;
+  }
   let progress, arrival;
   document.addEventListener("study:progress", e => {
     progress = e.detail;
@@ -1923,7 +2095,7 @@ export async function start(sections) {
     const section = event.detail.section;
     // Fast scrolling skips the sections in between, so the camera heads straight for where the reader stops.
     clearTimeout(arrival);
-    arrival = setTimeout(() => { if (section.id !== current?.id) apply(section); }, 110);
+    arrival = setTimeout(() => { if (section.id !== current?.id && !tour?.active) apply(section); }, 110);
   });
   document.addEventListener("study:item", e => {
     picked.set(e.detail.id, e.detail.index);
@@ -1944,7 +2116,7 @@ export async function start(sections) {
   const studies = sections.filter(section => section.effect === "sun" || section.profiles);
   for (const section of studies) { apply(section, true);await gl.compileAsync(scene, camera); }
   // One small render each also covers what compileAsync skips: shadow passes and texture uploads.
-  for (const section of studies) { apply(section, true);gl.render(scene, camera); }
+  for (const section of studies) { apply(section, true);gl.shadowMap.needsUpdate = true;gl.render(scene, camera); }
   apply(sections.find(section => section.id === document.documentElement.dataset.section) ?? sections[0], true);
   viewTools.hidden = false;
   resize();

@@ -13,9 +13,11 @@ const files = new Set([
   ...sections.flatMap(section => (section.photos ?? []).map(photo => photo.src)),
   ...sections.flatMap(section => (section.carousel ?? []).map(item => item.src)),
 ]);
-for (const file of [...files, "modelo/maqueta.glb", "modelo/muebles.glb"]) {
+const model = ["maqueta.glb", "muebles.glb", "recorrido.glb", "luz.webp", "luz-viviendas.webp", "luz-suelo.webp"].map(name => "modelo/" + name);
+const engine = ["finish.js", "collision.js", "tour.js", "tour.css"].map(name => "engine/" + name);
+for (const file of [...files, ...model, ...engine]) {
   const target = new URL(file, out);
   await mkdir(new URL(".", target), { recursive: true });
-  await copyFile(new URL(file.startsWith("modelo/") ? "../" + file : file, site), target);
+  await copyFile(new URL(file.startsWith("modelo/") ? "../" + file : file.replace(/^engine\//, "../engine/web/"), site), target);
 }
 console.log("Static site ready in dist, including the 3D model.");

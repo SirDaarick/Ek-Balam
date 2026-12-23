@@ -2,7 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vivienda Colectiva Estudiantil</title>
 <meta name="description" content="Vivienda colectiva para estudiantes en Culhuacán. Explora el jardín, los espacios compartidos y ocho viviendas en una maqueta interactiva.">
-<meta name="theme-color" content="#ffffff"><link rel="stylesheet" href="study.css">
+<meta name="theme-color" content="#ffffff"><link rel="stylesheet" href="study.css"><link rel="stylesheet" href="engine/tour.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -25,7 +25,7 @@
   </g>
 </svg>
 </div>
-<div id="free-tools" hidden><label>Ver <select id="isolate"></select></label><label>Planta <select id="plan"><option value="0">Edificio completo</option><option value="1">Planta baja</option><option value="2">Nivel 1</option><option value="3">Nivel 2</option><option value="4">Nivel 3</option></select></label><button id="back-story">Volver al recorrido</button></div>
+<div id="free-tools" hidden><button id="walk" type="button" class="walk">Recorrer el interior</button><label>Ver <select id="isolate"></select></label><label>Planta <select id="plan"><option value="0">Edificio completo</option><option value="1">Planta baja</option><option value="2">Nivel 1</option><option value="3">Nivel 2</option><option value="4">Nivel 3</option></select></label><button id="back-story">Volver al recorrido</button></div>
 <dialog id="sheet-dialog" aria-labelledby="sheet-caption">
 <div class="sheet-bar"><strong id="sheet-caption"></strong><button type="button" id="sheet-close" autofocus>Cerrar</button></div>
 <button class="sheet-stage" type="button" aria-label="Ampliar imagen al doble" aria-pressed="false"><img alt="" draggable="false"></button>
@@ -38,8 +38,9 @@
 <div><dt>Gira</dt><dd>Arrastra la maqueta en cualquier momento. El botón ↺ regresa a la vista del apartado.</dd></div>
 <div><dt>Acerca</dt><dd>Usa + y −. En «Explorar en 3D» también funciona la rueda.</dd></div>
 <div><dt>Toca</dt><dd>Los botones, fotos, árboles y muros de la maqueta muestran más información.</dd></div>
+<div><dt>Recorre</dt><dd>«Recorrer el interior» te pone dentro del edificio: camina con W A S D y mira con el ratón, o usa los dedos en el teléfono.</dd></div>
 <div><dt>Consulta</dt><dd>Cada lámina se amplía al tocarla. El menú abre el índice completo.</dd></div>
-<div><dt>Expón</dt><dd>La tecla F activa la pantalla completa.</dd></div>
+<div><dt>Expón</dt><dd>La tecla F activa la pantalla completa. La tecla H oculta los textos y deja solo la maqueta.</dd></div>
 </dl><button autofocus>Entendido</button></form></dialog>
 <footer><span class="steps"><button id="step-prev" type="button" aria-label="Apartado anterior">‹</button><output id="step-count"></output><button id="step-next" type="button" aria-label="Apartado siguiente">›</button></span><span id="folio"></span><span class="team-credit">Equipo 1 · 7AM02 · Composición Arquitectónica VII</span><span class="study-note">Volumetría de estudio · entorno aproximado</span><span id="scene-caption" role="status">Cargando maqueta…</span></footer>
 <script async src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script><script type="module" src="story.js"></script></body></html>

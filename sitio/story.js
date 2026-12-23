@@ -137,15 +137,22 @@ function conceptBubble(panel,s){
   panel.append(block);
  }
 }
+// Opens the interior tour, at the place with that name if one is given.
+function walkButton(place,label="Recorrer el interior",b=el("button",label)){
+ b.type="button";b.classList.add("walk");
+ b.onclick=()=>document.dispatchEvent(new CustomEvent("tour:start",{detail:{label:place?.(),state:s=>{b.disabled=s==="loading";b.textContent=s==="loading"?"Abriendo las puertas…":s==="failed"?"No se pudo abrir":label;}}}));
+ return b;
+}
 // Renders: the chosen carousel image, large, next to its place in the building.
 function renderView(panel,s){
  const figure=el("figure"),open=el("button"),img=new Image(),caption=el("figcaption"),gallery=s.carousel.map(c=>({src:c.src,alt:c.label+" · "+c.place}));
- let index=0;figure.className="render-view";open.type="button";open.setAttribute("aria-haspopup","dialog");open.append(img);caption.setAttribute("aria-live","polite");figure.append(open,caption);panel.append(figure);
+ let index=0;figure.className="render-view";open.type="button";open.setAttribute("aria-haspopup","dialog");open.append(img);caption.setAttribute("aria-live","polite");figure.append(open,caption);
+ const enter=walkButton(()=>s.carousel[index].label,"Entrar a este espacio");panel.append(figure,enter);
  img.loading="lazy";
  open.onclick=()=>document.dispatchEvent(new CustomEvent("photo-open",{detail:{items:gallery,index,trigger:open}}));
  document.addEventListener("study:item",e=>{
   if(e.detail.id!==s.id)return;
-  const c=e.detail.item;index=e.detail.index;img.src=c.src;img.alt=c.alt;open.setAttribute("aria-label","Ampliar render: "+c.label);
+  const c=e.detail.item;index=e.detail.index;img.src=c.src;img.alt=c.alt;open.setAttribute("aria-label","Ampliar render: "+c.label);enter.hidden=!c.level;
   caption.replaceChildren(el("strong",c.label),el("span",c.place));
  });
 }
@@ -245,7 +252,7 @@ async function init(){
   if(s.concept)conceptBubble(panel,s);
   if(!i){
    const paths=el("nav");paths.className="project-paths";paths.setAttribute("aria-label","Explorar la propuesta");
-   for(const [id,label] of [["seccion-i","Iniciar recorrido"],["recorrido-libre","Explorar en 3D"]])paths.append(link({id},label));
+   paths.append(link({id:"seccion-i"},"Ver el proyecto"),walkButton(),link({id:"recorrido-libre"},"Explorar en 3D"));
    const help=el("button","¿Cómo usar la maqueta?");help.type="button";help.className="guide-open";paths.append(help);
    panel.append(paths);
    const cue=link({id:"seccion-i"},"↓");cue.className="scroll-cue";cue.setAttribute("aria-label","Ir a la primera sección");part.append(cue);
@@ -324,16 +331,19 @@ async function init(){
  const layoutObserver=new ResizeObserver(queue);layoutObserver.observe($("#story"));layoutObserver.observe(toolbar);
  document.addEventListener("keydown",e=>{
   if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!drawer.hidden||document.querySelector("dialog[open]"))return;
+  if(document.documentElement.classList.contains("touring"))return;
   if(e.target.closest?.("input,textarea,select,button,summary,[contenteditable=true],[role=slider]"))return;
   if(e.key.toLowerCase()==="f"){
    if(!e.repeat && document.fullscreenEnabled){e.preventDefault();(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});}
    return;
   }
+  if(e.key.toLowerCase()==="h"){document.documentElement.classList.toggle("clean");return;}
   if(e.key===" " && e.target.closest?.("a[href]"))return;
   const next={ArrowRight:active+1,PageDown:active+1," ":active+1,ArrowLeft:active-1,PageUp:active-1,Home:0,End:parts.length-1}[e.key];
   if(next===undefined)return;e.preventDefault();
   go(next);
  });
+ walkButton(null,undefined,$("#walk"));
  $("#back-story").onclick=()=>parts[Math.max(0,active-1)].scrollIntoView();
  if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();update();
  try{await (await import("./viewer.js")).start(sections);}
