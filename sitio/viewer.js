@@ -212,7 +212,7 @@ function settleHouses(geometries, groundHeight) {
   for (const geometry of geometries) { geometry.computeBoundingBox(); geometry.computeBoundingSphere(); }
 }
 
-const decoderPath = "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/";
+const decoderPath = "engine/three/draco/";
 
 export async function start(sections) {
   const canvas = document.querySelector("canvas");

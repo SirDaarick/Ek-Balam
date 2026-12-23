@@ -1,5 +1,6 @@
 // node engine/check.mjs · The walking rules, on a small house: two rooms, a doorway, a stair and a balcony.
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { makeSolid, trianglesOf, radius } from "./web/collision.js";
 
 const parts = [], identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -38,4 +39,15 @@ const spot = solid.stand([0, 0, 5, 6], .3);
 assert.ok(spot && spot.x > .4 && spot.x < 4.6, "a place to stand, clear of the walls");
 let lines = 0; solid.plan(1.2, () => { lines++; });
 assert.ok(lines > 20, "the plan cuts the walls");
-console.log("Walking rules hold.");
+
+// The 3D view must open without internet: every library file is in the repository.
+for (const page of ["web/index.html", "../sitio/index.html"]) {
+  const { imports } = JSON.parse(readFileSync(new URL(page, import.meta.url), "utf8").match(/<script type="importmap">(.*?)<\/script>/s)[1]);
+  for (const target of Object.values(imports)) assert.ok(target.startsWith("./engine/") && existsSync(new URL(target.replace("./engine/", "./web/"), import.meta.url)), `${page}: ${target} is not a local file`);
+}
+for (const script of ["web/site.js", "../sitio/viewer.js", "../sitio/access.js", "../sitio/blokey.js", "../sitio/streets.js"]) {
+  const code = readFileSync(new URL(script, import.meta.url), "utf8");
+  for (const [, name] of code.matchAll(/"three\/addons\/([^"]+)"/g)) assert.ok(existsSync(new URL("web/three/" + name, import.meta.url)), `${script}: ${name} is not a local file`);
+  assert.doesNotMatch(code, /cdn\.jsdelivr/, script);
+}
+console.log("Walking rules hold and the 3D library is local.");

@@ -76,7 +76,7 @@ async function scene() {
   sun.shadow.normalBias = .1; sun.shadow.bias = -.00015; stage.add(sun, sun.target);
   const sky = makeSky(toSun, span * 6); sky.visible = false; stage.add(sky);
 
-  const draco = new DRACOLoader().setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/");
+  const draco = new DRACOLoader().setDecoderPath("engine/three/draco/");
   const [{ scene: house }, walls, soil] = await Promise.all([
     new GLTFLoader().setDRACOLoader(draco).loadAsync("modelo/modelo.glb", e => { if (e.total) root.style.setProperty("--load", .9 * e.loaded / e.total); }), loadLight("modelo/luz.webp"), loadLight("modelo/luz-suelo.webp")]);
   draco.dispose();

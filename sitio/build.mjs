@@ -1,5 +1,5 @@
 import "./check.mjs";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile } from "node:fs/promises";
 
 // Keep the same public URLs as the local preview, without deploying a server.
 const site = new URL("./", import.meta.url);
@@ -20,4 +20,5 @@ for (const file of [...files, ...model, ...engine]) {
   await mkdir(new URL(".", target), { recursive: true });
   await copyFile(new URL(file.startsWith("modelo/") ? "../" + file : file.replace(/^engine\//, "../engine/web/"), site), target);
 }
+await cp(new URL("../engine/web/three/", site), new URL("engine/three/", out), { recursive: true });
 console.log("Static site ready in dist, including the 3D model.");

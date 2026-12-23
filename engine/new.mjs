@@ -1,7 +1,7 @@
 // From a CAD model to a finished page:  node engine/new.mjs <model> <site-folder> [--title "..."] [--author "..."] [--light 4096] [--scale 1] [--height 2.7]
 // Run it again after every new export: the model and the page code are replaced, proyecto.json (the texts) is never touched.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -59,6 +59,7 @@ console.log(log.split("\n").filter(l => /^(SCALE|HIDDEN|LEVELS|DOORS|UNWRAP|DONE
 for (const folder of ["engine", "modelo"]) mkdirSync(join(site, folder), { recursive: true });
 for (const name of readdirSync(result)) copyFileSync(join(result, name), join(site, "modelo", name));
 for (const name of ["site.js", "site.css", "finish.js", "tour.js", "tour.css", "collision.js"]) copyFileSync(join(here, "web", name), join(site, "engine", name));
+cpSync(join(here, "web/three"), join(site, "engine/three"), { recursive: true });
 copyFileSync(join(here, "web/index.html"), join(site, "index.html"));
 const texts = join(site, "proyecto.json"), facts = JSON.parse(readFileSync(join(site, "modelo/modelo.json"), "utf8"));
 if (!existsSync(texts)) writeFileSync(texts, JSON.stringify(draft(facts), null, 2) + "\n");

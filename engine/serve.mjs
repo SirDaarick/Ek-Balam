@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
 
 const root = resolve(process.argv[2] ?? "."), port = Number(process.env.PORT || 4180);
-const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".glb": "model/gltf-binary", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
+const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".glb": "model/gltf-binary", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".wasm": "application/wasm" };
 http.createServer(async (request, response) => {
   try {
     const file = resolve(root, "." + decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/\/$/, "/index.html"));
