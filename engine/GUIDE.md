@@ -11,7 +11,7 @@ node engine\serve.mjs path\to\new-site
 
 Open http://localhost:4180. Then edit one file, `proyecto.json`, to write the story. The folder is a plain static site: upload it anywhere.
 
-Run the first command again after every change in the CAD model. It replaces the model and the page code and never touches `proyecto.json`.
+Run the first command again after every change in the CAD model. It replaces the model and the page code and never touches `proyecto.json`. The site changes only once the whole conversion has worked, and a folder with other files in it is refused.
 
 ## What to export
 
@@ -91,11 +91,12 @@ Revit's own exports carry no usable textures and no light, and thousands of sepa
 | You see | Do this |
 | --- | --- |
 | Wrong material | Read its name in the CAD file and add the word to `RULES` in `blender/names.py`, or use `swap` |
-| Building tiny or huge | `--scale 0.001` for millimetres, `0.0254` for inches |
+| Building tiny or huge, or "no closed outline" in a flat plan | `--scale 0.001` for millimetres, `0.0254` for inches |
 | A floor is missing, or there are too many | A floor counts with at least 12% of the largest one's area, a fifth of it roofed and 2.2 m from the next. Look at the `LEVELS` line of the output |
 | A door does not open | Its object must be called *door* or *puerta*. In OBJ, STL and flat plans doors often do not exist as objects |
 | No button for the interior | No open place was found. Write `tour.spots` by hand |
 | Stains or blur on walls | Raise `--light` to 4096 |
+| Texts but no model, "La vista 3D no está disponible" | three.js comes from cdn.jsdelivr.net: the page needs internet for the 3D view, even when served from the same computer |
 | Slow on phones | The converter keeps about 350,000 triangles. Lower `BUDGET` in `blender/convert.py` |
 | A flat plan comes out empty | Put the walls on a layer with *muro* or *wall* in its name, drawn as closed outlines or double lines up to 0.6 m apart |
 

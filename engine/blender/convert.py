@@ -133,7 +133,8 @@ lit.use_gpu()
 # Scale: a building measures metres, whatever the file says.
 corners = np.vstack([p["v"][np.unique(p["t"])] for p in parts])
 extent = np.ptp(np.percentile(corners, [2, 98], axis=0), axis=0).max()
-scale = args.scale or (.001 if extent > 15000 else .01 if extent > 1500 else 1)
+# read.py already writes metres.
+scale = args.scale or (1 if args.source.endswith(".pkl") else .001 if extent > 5000 else .01 if extent > 500 else 1)
 if scale != 1: print("SCALE", scale, "metres per unit (change it with --scale)")
 seen = {}
 for p in parts:      # pieces of one element share their vertices

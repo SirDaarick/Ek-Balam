@@ -2068,7 +2068,6 @@ export async function start(sections) {
       apply({ ...sections.at(-1), effect: "tour", id: current.id }, true);
       controls.enabled = false;touring.value = 1;styleTour();
       tour.scene.visible = skyDome.visible = true;
-      tour.lens(viewport.width / viewport.height);
       tour.start(tourSpots(label));
       // Only the visitor, the sky and the doors move: placing thousands of still pieces on every frame is what slows phones down.
       scene.updateMatrixWorld(true);scene.matrixWorldAutoUpdate = false;

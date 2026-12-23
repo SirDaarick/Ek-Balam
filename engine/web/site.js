@@ -1,11 +1,4 @@
 // The generic page: everything it says and shows comes from proyecto.json (written by hand) and modelo/ (written by engine/new.mjs).
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-import { derive, light, loadLight, makeFinisher, makeSky, skyReflection } from "./finish.js";
-import { makeTour, readDoors } from "./tour.js";
-
 const $ = s => document.querySelector(s), root = document.documentElement;
 const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text != null) node.textContent = text; return node; };
 const read = async url => { const r = await fetch(url); if (!r.ok) throw Error(url + " " + r.status); return r.json(); };
@@ -59,11 +52,15 @@ function follow() {
   show(page.sections[i]);
 }
 addEventListener("scroll", follow, { passive: true });
+if (location.hash) document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ behavior: "instant" });   // the browser looked for it before it existed
 follow();
 
 try { await scene(); } catch (error) { console.warn("3D unavailable", error); $("#state").textContent = say.failed; root.classList.add("ready"); }
 
 async function scene() {
+  // Loaded here, not at the top: when three.js cannot be downloaded the texts still show.
+  const [THREE, { OrbitControls }, { GLTFLoader }, { DRACOLoader }, { derive, light, loadLight, makeFinisher, makeSky, skyReflection }, { makeTour, readDoors }] = await Promise.all([
+    import("three"), import("three/addons/controls/OrbitControls.js"), import("three/addons/loaders/GLTFLoader.js"), import("three/addons/loaders/DRACOLoader.js"), import("./finish.js"), import("./tour.js")]);
   const canvas = $("canvas"), phone = innerWidth < 760, reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   gl.localClippingEnabled = true; gl.shadowMap.enabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -71,6 +68,7 @@ async function scene() {
   stage.background = new THREE.Color(0xffffff); stage.fog = new THREE.Fog(0xffffff, 1, 2);
   const camera = new THREE.PerspectiveCamera(38, 1, span / 200, span * 14), controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { enableDamping: true, enableZoom: false, enablePan: false, maxPolarAngle: 1.5 });
+  canvas.style.touchAction = "";   // OrbitControls takes every gesture; the style sheet leaves the vertical one to the page
   // `north` turns the sun with the plan: degrees from the top of the drawing to true north, clockwise.
   const sun = new THREE.DirectionalLight(0xffffff, 2), toSun = new THREE.Vector3(-100, 200, 115).normalize(), middle = new THREE.Vector3(0, model.levels[0].z + tall / 2, 0);
   sun.position.copy(middle).addScaledVector(toSun, span * 2); sun.target.position.copy(middle); sun.castShadow = true;
@@ -121,7 +119,7 @@ async function scene() {
   const place = () => camera.setViewOffset(width, height, aside * width, width > 760 ? 0 : height * .2, width, height);
   show = s => {
     view = s;
-    const goal = pose(s), from = { position: camera.position.clone(), target: controls.target.clone(), side: aside }, top = s.level != null ? model.levels[s.level].z + (page.cut ?? 1.5) : model.high[2] + 5;
+    const goal = pose(s), from = { position: camera.position.clone(), target: controls.target.clone(), side: aside }, top = s.level != null ? (model.levels[s.level] ?? model.levels.at(-1)).z + (page.cut ?? 1.5) : model.high[2] + 5;
     const start = performance.now(), length = reduced.matches || !last ? 0 : 1500, low = Math.min(cut.constant, model.high[2] + 5);
     light.lift.value = s.level != null ? .3 : 1;
     flight = now => {
@@ -182,7 +180,7 @@ async function scene() {
         const fog = stage.fog; stage.fog = null; melt.value = 0; sky.visible = true; controls.enabled = false; flight = undefined; cut.constant = 1e6; light.lift.value = .85;
         for (const m of glass) m.opacity = .13;
         gl.shadowMap.needsUpdate = true;
-        tour.lens(width / height); tour.start(tour.spots.find(s => s.label === (label ?? page.tour?.start ?? model.start)));
+        tour.start(tour.spots.find(s => s.label === (label ?? page.tour?.start ?? model.start)));
         stage.updateMatrixWorld(true); stage.matrixWorldAutoUpdate = false;   // only the doors move, and they place themselves
         draw();
       } catch (error) { console.warn("Tour not opened", error); }
@@ -190,6 +188,6 @@ async function scene() {
     }, 30);
   };
   resize(); await gl.compileAsync(stage, camera);
-  for (const b of walks) b.hidden = !model.spots.length;
+  for (const b of walks) b.hidden = !(page.tour?.spots ?? model.spots).length;
   root.classList.add("ready");
 }

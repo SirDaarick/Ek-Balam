@@ -128,13 +128,18 @@ export function makeTour({ camera, canvas, solid: meshes, doors = [], spots, gro
     pen.fillStyle = "#003778"; pen.strokeStyle = "#fff"; pen.lineWidth = 4; pen.beginPath(); pen.arc(0, 0, 10, 0, 7); pen.stroke(); pen.fill();
   }
 
+  /** Closed, in its frame and in sight. */
+  function shut(door) {
+    door.open = 0; door.pivot.visible = true; door.pivot.position.copy(door.at); door.pivot.rotation.y = 0;
+    door.pivot.updateWorldMatrix(false, true);
+  }
   /** Puts the visitor somewhere: a spot of the list, or a point with a direction. */
   function visit(spot) {
     const [minX, minZ, maxX, maxZ] = spot.box, found = spot.at ?? solid.stand(spot.box, spot.y + .3, spot.inside);
     Object.assign(at, found ?? { x: (minX + maxX) / 2, y: spot.y, z: (minZ + maxZ) / 2 });
     yaw = found?.yaw ?? 0; pitch = 0; head = at.y + eyes; speed.x = speed.z = 0; planAt = at.y; settled = false;
     if (!reduced.matches) veil.animate({ opacity: [1, 0] }, { duration: 600, easing: "ease-out" });
-    for (const door of doors) door.open = 0;
+    doors.forEach(shut);
     draw();
   }
 
@@ -192,7 +197,7 @@ export function makeTour({ camera, canvas, solid: meshes, doors = [], spots, gro
     if (!active) {
       before = { fov: camera.fov, near: camera.near, zoom: camera.zoom, exposure: light.exposure.value, focus: document.activeElement };
       active = true; hud.hidden = false; help.hidden = false; document.documentElement.classList.add("touring");
-      camera.near = .06; camera.zoom = 1; camera.clearViewOffset();
+      camera.near = .06; camera.zoom = 1; camera.clearViewOffset(); lens(canvas.clientWidth / canvas.clientHeight);
       out.focus({ preventScroll: true });
     }
     visit(spot);
@@ -201,7 +206,7 @@ export function makeTour({ camera, canvas, solid: meshes, doors = [], spots, gro
     if (!active) return;
     active = false; hud.hidden = true; menu(false); held.clear(); document.exitPointerLock?.(); document.documentElement.classList.remove("touring");
     camera.fov = before.fov; camera.near = before.near; camera.zoom = before.zoom; camera.updateProjectionMatrix();
-    light.exposure.value = before.exposure;
+    light.exposure.value = before.exposure; doors.forEach(shut);
     leave?.(); before.focus?.focus?.({ preventScroll: true });
   }
   /** Wider lens on tall screens, so a phone sees more than a slice of the room. */

@@ -1,6 +1,6 @@
 """Reads the formats Blender cannot open and writes them as plain triangles for engine/blender/convert.py.
 
-python read.py model.ifc|model.dxf output.pkl [wall-height]
+python read.py model.ifc|model.dxf output.pkl [wall-height] [metres-per-unit, for DXF]
 
 - IFC (Revit, ArchiCAD): every product with its material; storeys, rooms and doors come with their names.
 - DXF (AutoCAD): solids drawn as faces or meshes stay as they are. In a flat plan, closed outlines and double lines of the wall layers
@@ -75,7 +75,7 @@ def raised(rings, z, height):
     return np.array(v, float).reshape(-1, 3), np.array(t, int).reshape(-1, 3)
 
 
-def read_dxf(path, height):
+def read_dxf(path, height, scale=None):
     import ezdxf
     from ezdxf import path as paths
     from ezdxf.colors import aci2rgb
@@ -83,8 +83,6 @@ def read_dxf(path, height):
     from shapely.geometry import LineString, Polygon
     from shapely.ops import polygonize, unary_union
     doc = ezdxf.readfile(path)
-    # Drawings without units are taken as metres when their size makes sense as such, else as millimetres.
-    scale = {1: .0254, 2: .3048, 4: .001, 5: .01, 6: 1}.get(doc.header.get("$INSUNITS", 0))
     faces, lines, solids = {}, {}, 0
     for e in recursive_decompose(doc.modelspace()):
         kind, layer = e.dxftype(), e.dxf.layer
@@ -99,14 +97,18 @@ def read_dxf(path, height):
                 p = [tuple(mesh.vertices[i]) for i in f]
                 faces.setdefault(layer, []).extend([p[0], p[i], p[i + 1]] for i in range(1, len(p) - 1))
         elif kind in ("LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "SPLINE", "ELLIPSE"):
-            p = [(q.x, q.y) for q in paths.make_path(e).flattening(.01 / (scale or 1))]
-            if len(p) > 1: lines.setdefault(layer, []).append(p)
+            p = paths.make_path(e)
+            if len(p): lines.setdefault(layer, []).append(p)
         elif kind in ("3DSOLID", "BODY", "SURFACE", "REGION"): solids += 1
     if solids and not faces: sys.exit(f"{solids} ACIS solids cannot be read from a DXF. In AutoCAD run FBXEXPORT (or CONVTOMESH) and use that file.")
-    everything = np.array([q[:2] for group in (*faces.values(), *lines.values()) for p in group for q in p])
+    everything = np.array([(q[0], q[1]) for group in (*faces.values(), *([p.control_vertices() for p in group] for group in lines.values())) for p in group for q in p])
     if not len(everything): sys.exit("The drawing holds nothing in model space.")
     size = np.ptp(everything, 0).max()
-    scale = scale or (1 if size < 1500 else .001)
+    # The units of the header count only when they give the size of a building; else metres when that makes sense, or millimetres.
+    said = {1: .0254, 2: .3048, 4: .001, 5: .01, 6: 1}.get(doc.header.get("$INSUNITS", 0), 0)
+    scale = scale or (said if 1 < size * said < 1500 else 1 if size < 1500 else .001)
+    print("SCALE", scale, "metres per unit (change it with --scale)")
+    lines = {layer: [[(q.x, q.y) for q in p.flattening(.01 / scale)] for p in group] for layer, group in lines.items()}
     def colour(layer):
         aci = abs(doc.layers.get(layer).color) if doc.layers.has_entry(layer) else 7
         return None if aci in (0, 7, 256) else tuple((c / 255) ** 2.2 for c in aci2rgb(aci))
@@ -132,6 +134,6 @@ def read_dxf(path, height):
 
 if __name__ == "__main__":
     source, target = sys.argv[1:3]
-    parts, levels, rooms = read_ifc(source) if source.lower().endswith(".ifc") else read_dxf(source, float(sys.argv[3]) if len(sys.argv) > 3 else 2.7)
+    parts, levels, rooms = read_ifc(source) if source.lower().endswith(".ifc") else read_dxf(source, *map(float, sys.argv[3:]))
     with open(target, "wb") as out: pickle.dump({"parts": parts, "levels": levels, "rooms": rooms}, out)
     print(f"READ {len(parts)} parts, {sum(len(p['t']) for p in parts)} triangles, {len(levels)} levels, {len(rooms)} rooms")
