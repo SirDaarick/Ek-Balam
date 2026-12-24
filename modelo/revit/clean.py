@@ -137,6 +137,38 @@ def pillow(x, y, z, w, d, h, nx=10, ny=7):
     return v, np.array([t for a, b, c, d in quads for t in ((a, b, c), (a, c, d), (k + c, k + b, k + a), (k + d, k + c, k + a))])
 
 
+def bookcase(lo, hi, front):
+    """A full bookcase, as in the team's renders. `front` is the side of the books: 1 towards +y, -1 towards -y."""
+    (x0, y0, z0), (x1, y1, z1), pick, thick, rows = lo, hi, np.random.default_rng(6), .03, 6
+    back, face = (y0, y1) if front > 0 else (y1, y0)
+    parts = collections.defaultdict(list)
+    def box(kind, xs, ys, zs, faces):
+        v = np.array([[x, y, z] for x in xs for y in sorted(ys) for z in zs])
+        quads = {"-x": (0, 1, 3, 2), "+x": (4, 6, 7, 5), "-y": (0, 4, 5, 1), "+y": (2, 3, 7, 6), "-z": (0, 2, 6, 4), "+z": (1, 5, 7, 3)}
+        parts[kind].append((v, np.array([t for f in faces for a, b, c, d in [quads[f]] for t in ((a, b, c), (a, c, d))])))
+    every, toward = ("-x", "+x", "-y", "+y", "-z", "+z"), "+y" if front > 0 else "-y"
+    for x in (x0, x1 - thick): box("madera", (x, x + thick), (y0, y1), (z0, z1), every)
+    box("madera", (x0 + thick, x1 - thick), (back, back + front * .015), (z0, z1), ("-y", "+y"))
+    gap = (z1 - z0 - .06 - thick) / rows
+    for k in range(rows + 1):
+        z = z0 + .06 + k * gap
+        box("madera", (x0 + thick, x1 - thick), (y0, y1), (z, z + thick) if k else (z0, z + thick), every)
+        if k == rows: break
+        x = x0 + thick
+        while x < x1 - thick - .07:
+            if pick.random() < .05: x += pick.uniform(.05, .16)      # a gap where books are out
+            wide = min(pick.uniform(.035, .068), x1 - thick - x)
+            if wide < .02: break
+            kind = pick.choice(["azul", "terracota", "mostaza", "verde", "arena", "gris", "tela", "blanco"], p=[.17, .17, .1, .12, .16, .1, .1, .08])
+            box(kind, (x, x + wide - .003), (back + front * .02, face - front * pick.uniform(.03, .07)), (z + thick, z + thick + (gap - thick) * pick.uniform(.66, .93)), ("-x", "+x", toward, "+z"))
+            x += wide
+    joined = []
+    for kind, boxes in parts.items():
+        steps = np.cumsum([0] + [len(v) for v, _ in boxes])
+        joined.append((kind, np.vstack([v for v, _ in boxes]), np.vstack([t + n for (_, t), n in zip(boxes, steps)])))
+    return joined
+
+
 def extent(parts): return np.min([v.min(0) for _, v, _ in parts], 0), np.max([v.max(0) for _, v, _ in parts], 0)
 
 
@@ -151,6 +183,9 @@ for key, parts in data["types"].items():
     elif name.startswith("Blocks_Palau Outdoor Rug"):
         (x0, y0, z0), (x1, y1, _) = extent(parts)
         parts[:] = [("gris", *block((x0, y0, z0), (x1, y1, z0 + .012), .004)), ("arena", *block((x0 + .1, y0 + .1, z0 + .01), (x1 - .1, y1 - .1, z0 + .017), .004))]
+    elif name.startswith("62:6 2"):      # the library's bookcases: with fewer triangles their books melted into one grey board
+        lo, hi = extent(parts)
+        parts[:] = bookcase(lo, hi, 1 if hi[1] > -lo[1] else -1)
 
 
 # Some laptops hover over their desk in Revit.

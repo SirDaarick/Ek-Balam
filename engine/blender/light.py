@@ -6,12 +6,15 @@ The browser never computes indirect light. Cycles does it once here, in one of t
 - `bake_points`: everything small keeps its light per vertex.
 A value of 1 is a white surface under the open sky; stored values are halved, so 2 is the brightest one.
 """
-import math
+import math, os, sys
 
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grain
 
 SKY = (.93, .97, 1.0)
 
@@ -187,7 +190,7 @@ def bake(ob, target, samples, sun):
     back.inputs[1].default_value = 1
 
 
-def bake_map(ob, path, size, samples=192, sun=True, quality=86):
+def bake_map(ob, path, size, samples=192, sun=True, quality=86, smooth=True):
     image = bpy.data.images.new("light", size, size, float_buffer=True, alpha=False)
     image.colorspace_settings.name = "Non-Color"
     spots = []
@@ -204,14 +207,15 @@ def bake_map(ob, path, size, samples=192, sun=True, quality=86):
         total += part
     for nodes, node in spots: nodes.remove(node)
     bpy.data.images.remove(image)
-    save(total.reshape(size, size, 4)[:, :, :3], path, quality)
+    save(total.reshape(size, size, 4)[:, :, :3], path, quality, smooth)
 
 
-def save(light, path, quality=86):
+def save(light, path, quality=86, smooth=False):
     size = light.shape
     x = np.clip(light / 2, 0, 1)
     out = np.ones((size[0], size[1], 4), np.float32)
     out[:, :, :3] = np.where(x <= .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055)
+    if smooth: out[:, :, :3] = grain.clean(out[:, :, :3])
     image = bpy.data.images.new("out", size[1], size[0], alpha=False)
     image.pixels.foreach_set(out.ravel())
     settings = bpy.context.scene.render.image_settings

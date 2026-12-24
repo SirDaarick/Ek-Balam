@@ -114,6 +114,8 @@ Traps already paid for:
 - Do not simplify thousands of pieces one by one in Blender; it takes hours. Join them by finish and simplify once.
 - Simplification can throw a vertex far away, seen as spikes on chairs. `decimated` in `light.py` rejects those results.
 - Do not use mipmaps on the light map: light bleeds between neighbouring pieces.
+- Every bake is cleaned by `blender/grain.py`. To clean a map again without baking: `python engine/blender/grain.py luz.webp luz.webp`.
+- Furniture baked in place must be hidden from later bakes (`hide_render`), or its own copy closes the light off and everything turns grey.
 - Baked light is stored at half its value. The page doubles it.
 - Browser frame rates mean nothing while Blender is baking on the same card, or in a browser pane that is hidden: it throttles the page. Measure in a separate browser window.
 - On slow processors the cost is the number of separate pieces, not triangles. During the walk the scene stays still (`matrixWorldAutoUpdate = false`), so anything new that moves must update its own matrix.

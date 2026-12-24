@@ -123,7 +123,7 @@ export function makeSolid(corners, cell = 1.5) {
     });
     return best;
   }
-  /** Somewhere to stand near a height inside `inside(x, z)`: away from the walls, looking down the longest view. */
+  /** Somewhere to stand near a height inside `inside(x, z)`: away from the walls, looking where the room is deepest. */
   function stand([x0, z0, x1, z1], y, inside = () => true) {
     let best;
     const across = Math.max(x1 - x0, z1 - z0) / 12 || 1;
@@ -133,11 +133,19 @@ export function makeSolid(corners, cell = 1.5) {
       if (feet < y - 1 || push({ x, z }, feet, .45)) continue;
       const away = Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) / (Math.hypot(x1 - x0, z1 - z0) || 1);
       let far = 0, yaw = 0, near = Infinity;
-      for (let k = 0; k < 16; k++) {
-        const a = k * Math.PI / 8, d = sight(x, feet, z, -Math.sin(a), -Math.cos(a), 16);
-        if (d > far) { far = d; yaw = a; }
+      const depth = Array.from({ length: 16 }, (_, k) => {
+        const dx = -Math.sin(k * Math.PI / 8), dz = -Math.cos(k * Math.PI / 8), d = sight(x, feet, z, dx, dz, 16);
         near = Math.min(near, d);
-      }
+        // What lies past the room counts little: it is often seen through a doorway, or behind a closed door.
+        let own = 0;
+        while (own < d && inside(x + dx * own, z + dz * own)) own += .4;
+        return Math.min(own, d) + Math.max(0, d - own) * .15;
+      });
+      // A view is as wide as the screen, so each direction counts with its neighbours.
+      depth.forEach((d, k) => {
+        const wide = (d + depth[(k + 1) % 16] + depth[(k + 15) % 16] + (depth[(k + 2) % 16] + depth[(k + 14) % 16]) / 2) / 4;
+        if (wide > far) { far = wide; yaw = k * Math.PI / 8; }
+      });
       const score = Math.min(far, 12) * .5 + Math.min(near, 2) * 2 - away * 6;
       if (!best || score > best.score) best = { x, y: feet, z, yaw, score };
     }

@@ -183,6 +183,8 @@ export function makeFinisher(gl, { size = 1024, environment, custom = {}, hole }
             baked=vColor.rgb;
             #ifdef LIGHT_HALF
               baked*=2.;
+              // A face without any light is buried in a wall and only shows through hairline gaps between pieces, as dashed black lines.
+              baked=mix(vec3(.8),baked,smoothstep(.02,.1,baked.g));
             #endif
           #endif
           baked=pow(max(baked,vec3(.03)),vec3(finishLift));

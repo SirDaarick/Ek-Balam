@@ -117,6 +117,7 @@ def place(q, name, tone, v, t, uv=None, shine=None):
     """One exported mesh, with only the vertices its triangles use."""
     used, at = np.unique(t, return_inverse=True)
     ob = lit.new_object(name, v[used], at.reshape(-1, 3), q["parent"])
+    ob.hide_render = True      # it lies on the baked mesh: a later bake would find the rooms closed and dark
     if q["tags"]: ob["tags"] = q["tags"]
     ob.data.materials.append(material(tone))
     if uv is not None: ob.data.uv_layers.new(name="light").data.foreach_set("uv", uv.astype(np.float32).ravel())
@@ -340,7 +341,7 @@ lit.export(target, 18, use_selection=True)
 # The ground under the open sky: the site multiplies its lawns and paving by it.
 for ob in baked["luz"]: ob.hide_render = False
 yard.hide_render = False
-lit.bake_map(yard, os.path.join(folder, "luz-suelo.webp"), 1024, SAMPLES)
+lit.bake_map(yard, os.path.join(folder, "luz-suelo.webp"), 1024, SAMPLES, smooth=False)
 
 # One white ball per piece of furniture reads the light where it stands, with the furniture out of the way.
 for obs in copies.values():

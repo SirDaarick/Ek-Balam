@@ -37,6 +37,8 @@ assert.equal(solid.ceiling(7, 2, 0), Infinity);
 assert.ok(Math.abs(solid.sight(1, 0, 1, 1, 0) - 4) < .01 && Math.abs(solid.sight(1, 0, 2.5, 1, 0, 8) - 8) < .01, "sight stops at walls and passes the doorway");
 const spot = solid.stand([0, 0, 5, 6], .3);
 assert.ok(spot && spot.x > .4 && spot.x < 4.6, "a place to stand, clear of the walls");
+const own = solid.stand([0, 0, 5, 6], .3, (x, z) => x > 0 && x < 5 && z > 0 && z < 6);
+assert.ok(Math.abs(Math.sin(own.yaw)) < .8, "it looks along the room, not out through the doorway");
 let lines = 0; solid.plan(1.2, () => { lines++; });
 assert.ok(lines > 20, "the plan cuts the walls");
 
