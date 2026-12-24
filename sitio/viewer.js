@@ -1629,7 +1629,8 @@ export async function start(sections) {
     const right = !compact && panel && current.side === "right" ? panel.left - 18 : width - 16;
     const dialBottom = viewTools.getBoundingClientRect().bottom;
     stage = { left: left + 8, right: right - 8, top: dialBottom + 16, bottom: compact ? height * 0.46 : height - 44 };
-    const x = 0.5 - (left + right) / (2 * width);
+    // The cover has no panel edge to clear, but its title sits at the left: the building moves aside.
+    const x = 0.5 - (left + right) / (2 * width) - (hero && !compact ? .1 : 0);
     // Reserve the mobile tool strip above the drawing and the reading panel below.
     const drawingTop = Math.min(dialBottom + 6, height * .28), drawingBottom = height * .46;
     const y = hero ? (compact ? .15 : .04) : compact ? .5 - (drawingTop + drawingBottom) / (2 * height) : .01;
@@ -1758,8 +1759,8 @@ export async function start(sections) {
       object.castShadow=shaded&&role!=="mark"&&!names.has("terreno")&&!object.material.transparent;
       object.receiveShadow=shaded&&role!=="mark";
     }
-    // Plans and dwellings are seen from above, without their ceiling: their shade is lifted so the rooms read.
-    light.lift.value=height===undefined ? 1 : .2;
+    // Plans, dwellings and the floors pulled apart are seen from above, without their ceiling: their shade is lifted so the rooms read.
+    light.lift.value=height===undefined && mode()!=="levels" ? 1 : .2;
     sky.intensity=solar.visible?.68:1.5;
     play.hidden=reduced.matches;clock.hidden=!solar.visible;
     if(!solar.visible){key.position.set(-100,200,115);key.target.position.set(0,0,0);key.color.set(0xffffff);key.intensity=2;}
@@ -2021,7 +2022,7 @@ export async function start(sections) {
       });
       const spots = rendersList.map(item => {
         const ring = item.area.map(([x, y]) => edificio.localToWorld(new THREE.Vector3(x, floorOf(item), -y))), xs = ring.map(p => p.x), zs = ring.map(p => p.z), flat = ring.map(p => [p.x, p.z]);
-        return { label: item.label, note: item.place, group: zoning[item.level - 1].label, image: item.src, y: ring[0].y, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], inside: (x, z) => inRing(flat, x, z) };
+        return { label: item.label, note: item.place, group: zoning[item.level - 1].label, image: item.src, y: ring[0].y, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], inside: (x, z) => inRing(flat, x, z), view: item.view?.map(([x, y]) => edificio.localToWorld(new THREE.Vector3(x, floorOf(item), -y))) };
       });
       const first = spots.findIndex(s => s.label === "Recepción");
       if (first > 0) spots.unshift(...spots.splice(first, 1));
@@ -2053,6 +2054,13 @@ export async function start(sections) {
           furnished = null;aim.copy(planned.target);
           apply(sections.find(s => s.id === (document.documentElement.dataset.section ?? sections[0].id)), true);resize();
         } });
+      // `view` in sections.json is [where to stand, where to look], for rooms whose best view the tour cannot find alone.
+      for (const spot of spots) if (spot.view) {
+        const [from, to] = spot.view, y = tour.solid.floor(from.x, from.z, from.y + .4), at = { x: from.x, z: from.z };
+        if (y === -Infinity) continue;
+        tour.solid.push(at, y, .35);
+        spot.at = { ...at, y, yaw: Math.atan2(at.x - to.x, at.z - to.z) };
+      }
       tour.scene = file;
     } finally { draco.dispose(); }
   }
@@ -2065,7 +2073,7 @@ export async function start(sections) {
       if (!tour) await openTour();
       await furniture;
       dissolve();motion?.kill();flight = null;controls.enabled = false;
-      apply({ ...sections.at(-1), effect: "tour", id: current.id }, true);
+      apply({ ...sections.at(-1), effect: "tour", id: current.id, show: [] }, true);
       controls.enabled = false;touring.value = 1;styleTour();
       tour.scene.visible = skyDome.visible = true;
       tour.start(tourSpots(label));

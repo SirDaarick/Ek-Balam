@@ -430,7 +430,8 @@ for(const [name,limit] of [["maqueta.glb",10],["muebles.glb",7],["recorrido.glb"
 // Renders: each one marks a part of its level that holds furniture, so a moved plan cannot leave a mark over empty floor.
 const renders=sections.find(s=>s.id==="renders").carousel;
 assert.equal(renders.length,24);assert.equal(new Set(renders.map(c=>c.src)).size,24,"no repeated render");
-for(const {label,place,level,floor,area} of renders){
+for(const {label,place,level,floor,area,view} of renders){
+  if(view)assert.ok(view.length===2&&paved([[area]],...view[0]),label+" view must start inside its room");
  assert.ok(place.startsWith(level?zoning[level-1].label+" · ":"Exterior · ")&&area.length>=3&&area.flat().every(Number.isFinite),label+" place");
  if(!level){assert.ok(Number.isFinite(floor),label+" height");continue;}
  assert.ok(placed[level].some(([,...m])=>paved([[area]],m[3],m[7])),label+" marks an empty spot on level "+level);

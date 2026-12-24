@@ -104,8 +104,8 @@ body:has(#sheet-dialog[open]){overflow:hidden}
 @media(max-width:760px){.divider-heading{max-width:100%}.divider-heading h2{font-size:clamp(1.4rem,6vw,2.3rem)}}
 
 #portada{position:relative;overflow:clip;align-items:flex-end;justify-content:flex-start;padding-bottom:clamp(82px,10vh,110px);isolation:isolate}
-#portada .panel{position:relative;overflow:visible;max-height:none;width:min(660px,100%);border:0;box-shadow:none;padding:1.2rem 0;background:none}
-#portada .panel::before{content:"";position:absolute;z-index:-1;inset:-22% -9% -15% -10%;background:radial-gradient(ellipse at 35% 70%,#fff 24%,#ffffffe8 48%,transparent 74%);mask-image:linear-gradient(#000 78%,transparent);pointer-events:none}
+#portada .panel{position:relative;overflow:visible;max-height:none;width:min(560px,100%);border:0;box-shadow:none;padding:1.2rem 0;background:none}
+#portada .panel::before{content:"";position:absolute;z-index:-1;inset:-14% -6% -30% -16%;background:radial-gradient(ellipse at 34% 56%,#fffffff2 30%,#ffffffd0 48%,transparent 71%);pointer-events:none}
 #portada h1{max-width:14ch;margin:0 0 .25em;color:var(--deep);font-size:clamp(2rem,4.1vw,4.75rem);font-weight:700;line-height:.98;letter-spacing:-.035em}
 .scroll-cue{position:absolute;bottom:6%;left:50%;display:grid;place-items:center;width:44px;height:44px;pointer-events:auto;text-decoration:none;font-size:1.4rem}
 html[data-section=portada] .mast{background:transparent;border-color:transparent}
@@ -293,7 +293,7 @@ section.scrub{min-height:240svh;align-items:flex-start}section.scrub .panel{posi
 .mast .guide-open{flex:none;width:32px;height:32px;margin-left:clamp(.2rem,1vw,1rem);border:1px solid #9db4ca;border-radius:50%;background:#fff;font-weight:700;color:var(--primary)}
 .mast .guide-open:hover{background:#edf4fa}
 .project-paths .guide-open{border:0;padding:0;background:none;color:#40566c;font-size:.78rem;font-weight:500;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
-@media(max-width:760px){#chapters{gap:0}#chapters a:not(:last-child){display:none}.mast .guide-open{width:36px;height:36px}}
+@media(max-width:760px){.mast>a{white-space:normal;line-height:1.15;max-width:11rem}#chapters{gap:0}#chapters a:not(:last-child){display:none}.mast .guide-open{width:36px;height:36px}}
 
 /* Footer: step buttons and place on the left, credits on the right; the loading line only shows while loading. */
 footer{height:40px;justify-content:flex-start;gap:clamp(.7rem,1.6vw,1.6rem);padding:0 clamp(10px,2vw,32px)}

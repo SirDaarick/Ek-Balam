@@ -4425,6 +4425,7 @@
         "alt": "Gimnasio con caminadoras, bicicletas, aparatos y zona de estiramiento",
         "place": "Planta baja · Edificio oriente, ala norte",
         "level": 1,
+        "view": [[45, 41], [37, 25]],
         "area": [
           [35.8, 40.6],
           [47.1, 43.4],
@@ -4484,6 +4485,7 @@
         "place": "Planta baja · Edificio poniente, centro",
         "level": 1,
         "floor": 0,
+        "view": [[-27.9, 3.5], [-28.3, 14]],
         "area": [
           [-35.1, 17.1],
           [-22.6, 20.2],
@@ -4498,6 +4500,7 @@
         "place": "Planta baja · Edificio poniente, centro",
         "level": 1,
         "floor": 0,
+        "view": [[-28.3, 13.3], [-27.5, 0]],
         "area": [
           [-35.1, 17.1],
           [-22.6, 20.2],
@@ -4673,6 +4676,7 @@
         "alt": "Recámara doble con escritorios y balcón",
         "place": "Nivel 3 · Edificio oriente, ala sur",
         "level": 4,
+        "view": [[24.8, -41.5], [18, -44]],
         "area": [
           [17.3, -40],
           [25.8, -40.8],
@@ -4686,6 +4690,7 @@
         "alt": "Escritorio junto al balcón, con repisas y cama en primer plano",
         "place": "Nivel 3 · Edificio oriente, ala sur",
         "level": 4,
+        "view": [[18.2, -44], [25, -41.5]],
         "area": [
           [17.3, -40],
           [25.8, -40.8],
@@ -4699,6 +4704,7 @@
         "alt": "Sala con dos sillones, televisión y cocina con barra",
         "place": "Nivel 3 · Edificio oriente, ala sur",
         "level": 4,
+        "view": [[27.4, -20], [32.4, -17]],
         "area": [
           [27, -16.5],
           [32.6, -16.8],
@@ -4713,6 +4719,7 @@
         "place": "Nivel 3 · Edificio poniente, ala norte",
         "level": 4,
         "floor": 10.5,
+        "view": [[-12, 33], [-14, 50]],
         "area": [
           [-23.7, 38.7],
           [-24.6, 41],
