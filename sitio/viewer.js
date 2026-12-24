@@ -2058,10 +2058,8 @@ export async function start(sections) {
         } });
       // `view` in sections.json is [where to stand, where to look], for rooms whose best view the tour cannot find alone.
       for (const spot of spots) if (spot.view) {
-        const [from, to] = spot.view, y = tour.solid.floor(from.x, from.z, from.y + .4), at = { x: from.x, z: from.z };
-        if (y === -Infinity) continue;
-        tour.solid.push(at, y, .35);
-        spot.at = { ...at, y, yaw: Math.atan2(at.x - to.x, at.z - to.z) };
+        const [from, to] = spot.view, at = tour.solid.nearest(from.x, from.z, from.y + .4);
+        if (at) spot.at = { ...at, yaw: Math.atan2(at.x - to.x, at.z - to.z) };
       }
       tour.scene = file;
     } finally { draco.dispose(); }

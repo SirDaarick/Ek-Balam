@@ -39,6 +39,14 @@ const spot = solid.stand([0, 0, 5, 6], .3);
 assert.ok(spot && spot.x > .4 && spot.x < 4.6, "a place to stand, clear of the walls");
 const own = solid.stand([0, 0, 5, 6], .3, (x, z) => x > 0 && x < 5 && z > 0 && z < 6);
 assert.ok(Math.abs(Math.sin(own.yaw)) < .8, "it looks along the room, not out through the doorway");
+
+// A sofa in the middle of a room, closed in by its back and arms: nobody may start on it.
+parts.length = 0;
+box(0, -.2, 0, 8, 0, 8); box(3, 0, 3, 5, .5, 5);
+box(2.9, 0, 2.9, 5.1, .9, 3); box(2.9, 0, 5, 5.1, .9, 5.1); box(2.9, 0, 3, 3, .9, 5); box(5, 0, 3, 5.1, .9, 5);
+const lounge = makeSolid(trianglesOf(parts)), start = lounge.nearest(4, 4, .4);
+assert.ok(start && start.y === 0 && Math.hypot(start.x - 4, start.z - 4) < 2.2, "it starts on the floor beside the sofa");
+assert.equal(lounge.stand([3, 3, 5, 5], .3), undefined, "and never on top of it");
 let lines = 0; solid.plan(1.2, () => { lines++; });
 assert.ok(lines > 20, "the plan cuts the walls");
 

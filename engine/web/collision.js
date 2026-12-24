@@ -123,6 +123,33 @@ export function makeSolid(corners, cell = 1.5) {
     });
     return best;
   }
+  /** Whether someone can start here: on the floor, not on a sofa or a table, and with a way out of the furniture. */
+  function open(x, z, feet) {
+    const around = [];
+    for (let k = 0; k < 24; k++) {
+      const r = k % 2 ? 1.5 : .9, h = floor(x + r * Math.cos(k * Math.PI / 12), z + r * Math.sin(k * Math.PI / 12), feet);
+      if (h > feet - 1.1) around.push(h);
+    }
+    // A good part of what lies around is lower: this is the top of something.
+    if (around.sort((a, b) => a - b)[Math.floor(around.length / 4)] < feet - .25) return false;
+    const seen = new Set(["0,0"]), todo = [{ x, y: feet, z }];
+    while (todo.length && seen.size < 400) {
+      const from = todo.pop();
+      if (Math.hypot(from.x - x, from.z - z) > 2) return true;
+      for (const [dx, dz] of [[.3, 0], [-.3, 0], [0, .3], [0, -.3]]) {
+        const to = walk({ ...from }, dx, dz), key = Math.round((to.x - x) / .3) + "," + Math.round((to.z - z) / .3);
+        if (!seen.has(key)) { seen.add(key); todo.push(to); }
+      }
+    }
+    return false;
+  }
+  /** The nearest place to (x, z) where someone can start, in sight of it and up to 3 m away. `y` is the height of the floor. */
+  function nearest(x, z, y) {
+    for (const r of [.4, .28]) for (let d = 0; d <= 3; d += .15) for (let k = 0; k < (d ? 24 : 1); k++) {
+      const dx = Math.sin(k * Math.PI / 12), dz = Math.cos(k * Math.PI / 12), at = { x: x + dx * d, z: z + dz * d }, feet = floor(at.x, at.z, y);
+      if (feet > y - 1 && !push({ ...at }, feet, r) && (!d || sight(x, y, z, dx, dz, d) >= d) && open(at.x, at.z, feet)) return { ...at, y: feet };
+    }
+  }
   /** Somewhere to stand near a height inside `inside(x, z)`: away from the walls, looking where the room is deepest. */
   function stand([x0, z0, x1, z1], y, inside = () => true) {
     let best;
@@ -130,7 +157,7 @@ export function makeSolid(corners, cell = 1.5) {
     for (let x = x0; x <= x1; x += across) for (let z = z0; z <= z1; z += across) {
       if (!inside(x, z)) continue;
       const feet = floor(x, z, y);
-      if (feet < y - 1 || push({ x, z }, feet, .45)) continue;
+      if (feet < y - 1 || push({ x, z }, feet, .45) || !open(x, z, feet)) continue;
       const away = Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) / (Math.hypot(x1 - x0, z1 - z0) || 1);
       let far = 0, yaw = 0, near = Infinity;
       const depth = Array.from({ length: 16 }, (_, k) => {
@@ -151,7 +178,7 @@ export function makeSolid(corners, cell = 1.5) {
     }
     return best;
   }
-  return { count, bounds: [minX, minZ, maxX, maxZ], floor, ceiling, slice, push, walk, sight, stand, plan(y, visit) { for (let t = 0; t < count; t++) if (level[t] < .8) cross(t, y, visit); } };
+  return { count, bounds: [minX, minZ, maxX, maxZ], floor, ceiling, slice, push, walk, sight, stand, nearest, plan(y, visit) { for (let t = 0; t < count; t++) if (level[t] < .8) cross(t, y, visit); } };
 }
 
 /** Triangles of a set of meshes as makeSolid wants them: `parts` lists { position, index, matrix } with column-major 4x4 matrices. */
