@@ -319,7 +319,7 @@ export async function start(sections) {
   }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Keep centimetre-scale paving and markings distinct even in the aerial views.
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: "high-performance" });
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const fullRatio = Math.min(devicePixelRatio, 1.6);
   let pixelRatio = fullRatio, frameTime = 16;
   gl.setPixelRatio(pixelRatio);
@@ -400,10 +400,6 @@ export async function start(sections) {
   const reliefSurface=named.get("superficie_interpolada");
   const reliefMargin=named.get("margen_sin_cota");
   const exteriorParts = ["jardin", "estacionamiento"];
-  // streets.js redraws these from sheet ARQ-1, telling roadway and sidewalk apart.
-  const repaved = new Set(["Asphalt","Bay","Cycle","Reserve","Stone"].map(part => "estacionamiento_"+part));
-  // The grass from the client's garden plan takes the place of these, which left most of the plot bare.
-  for (const part of ["Planting","Meadow","Edging","Path","PathBorder","Inlay"]) repaved.add("jardin_"+part);
   // All site layers use the same local XZ coordinates. Split spanning faces at
   // the survey triangles before applying height: lifting just the endpoints
   // would leave the long grid lines and parking aisles bridging the slopes.
@@ -586,7 +582,7 @@ export async function start(sections) {
     const top = new THREE.Box3().setFromBufferAttribute(named.get("terreno").geometry.attributes.position);
     top.expandByScalar(1);
     for (const {object, names, sourceGeometry, sourceMaterial} of renderables) {
-      if (!hasAny(names, exteriorParts) || repaved.has(object.name)) continue;
+      if (!hasAny(names, exteriorParts)) continue;
       const {index, attributes: {position: p}} = sourceGeometry;
       const color = sourceMaterial.color.getStyle();
       for (let i = 0; i < (index?.count ?? p.count); i += 3) {
@@ -1314,7 +1310,9 @@ export async function start(sections) {
   play.type="button";play.textContent="Pausar";clock.append(readout,slider);panel?.append(clock,play);
   slider.oninput=()=>{manualHour=Number(slider.value);play.textContent="Reanudar";queueDraw();};
   play.onclick=()=>{if(manualHour===null){manualHour=Number(slider.value);play.textContent="Reanudar";}else{elapsed=(manualHour-5)*hourSeconds;manualHour=null;play.textContent="Pausar";}queueDraw();};
-  const camera = new THREE.PerspectiveCamera(42, 1, Math.max(0.05, modelSize / 7000), Math.max(1600, modelSize * 8));
+  // A logarithmic depth buffer would undo the antialiasing where pieces meet: dotted lines along every joint. draw() moves the near plane instead.
+  const closest = Math.max(0.05, modelSize / 7000);
+  const camera = new THREE.PerspectiveCamera(42, 1, closest, Math.max(1600, modelSize * 8));
   camera.position.set(1, 1, 1);
   const aim = new THREE.Vector3();
   const frame = { x: 0, y: 0, zoom: 1 };
@@ -1323,7 +1321,7 @@ export async function start(sections) {
   const controls = new OrbitControls(camera, canvas);
   controls.enabled = false;
   controls.enableDamping = true;
-  controls.minDistance = camera.near * 6;
+  controls.minDistance = closest * 6;
   controls.maxDistance = camera.far * 0.6;
 
   let current, motion, flight, planned, viewport, pending = 0, ambient = 0, lastTime = 0, elapsed = 0, gateTime = 0, sketch = 0, spin = 0, inFlight = false, slow = false;
@@ -1584,6 +1582,7 @@ export async function start(sections) {
       }
     }
     const { width, height } = viewport;
+    camera.near = Math.max(closest, camera.position.distanceTo(controls.enabled ? controls.target : aim) * .01);
     camera.zoom = frame.zoom;
     camera.setViewOffset(width, height, width * frame.x, height * frame.y, width, height);
     if (controls.enabled) controls.update();
@@ -1686,7 +1685,7 @@ export async function start(sections) {
       const highlighted = Boolean(hasAny(names, selected) || hasAny(names, shown));
       object.visible = (Boolean(filter) && highlighted) || !hasAny(names, current.hide);
       if (hasAny(names, exteriorParts)) {
-        object.visible = object.visible && !repaved.has(object.name) && !current.profiles && (!filter || filter === "terreno" || highlighted);
+        object.visible = object.visible && !current.profiles && (!filter || filter === "terreno" || highlighted);
         object.material = sourceMaterial;
         continue;
       }
@@ -2035,8 +2034,11 @@ export async function start(sections) {
         },
         room(x, y, z) {
           const p = edificio.worldToLocal(planPoint.set(x, y, z)), level = levelAt(p), at = [p.x, -p.z];
-          if (!insideBuilding(p.x, p.z)) return {};
-          const known = rendersList.find(c => c.level === level && inRing(c.area, ...at))?.label ?? Object.entries(zoning[level - 1].areas).find(([, places]) => within(places, ...at))?.[0];
+          // Two views of one room share its name: "Biblioteca", without what each picture shows.
+          const [here, other] = rendersList.filter(c => c.level === level && inRing(c.area, ...at));
+          const known = (other ? here.label.split(":")[0] : here?.label) ?? Object.entries(zoning[level - 1].areas).find(([, places]) => within(places, ...at))?.[0];
+          // Upper rooms reach out past the ground floor.
+          if (!known && !insideBuilding(p.x, p.z)) return {};
           return { name: known ?? "Circulación", level: zoning[level - 1].label + " · Edificio " + (p.x < 4 ? "poniente" : "oriente") };
         },
         near(x, y, z) {

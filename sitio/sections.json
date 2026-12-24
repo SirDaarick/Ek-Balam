@@ -4440,6 +4440,7 @@
         "place": "Planta baja · Edificio oriente, ala norte",
         "level": 1,
         "floor": -3,
+        "view": [[14.2, 33.6], [23.2, 30.7]],
         "area": [
           [12.7, 34.1],
           [26.3, 37.6],
@@ -4456,6 +4457,7 @@
         "alt": "Recepción con mostrador circular azul y madera, jardineras y butacas curvas con mesas redondas",
         "place": "Planta baja · Edificio oriente, centro",
         "level": 1,
+        "view": [[41.3, -9.4], [37.2, -5.1]],
         "area": [
           [32.4, -0.2],
           [42.6, -0.2],
@@ -4470,6 +4472,7 @@
         "place": "Planta baja · Edificio oriente, centro",
         "level": 1,
         "floor": -3.2,
+        "view": [[26, 6.5], [31, 2]],
         "area": [
           [25.2, 8.2],
           [29.3, 7.7],
@@ -4514,6 +4517,7 @@
         "alt": "Escalera de caracol con huellas terracota, graderío con cojines y sala circular con celosía de madera",
         "place": "Nivel 1 · Edificio oriente, ala sur",
         "level": 2,
+        "view": [[21.1, -18.2], [20.2, -24.6]],
         "area": [
           [13.3, -25.7],
           [20.4, -22.4],
@@ -4530,6 +4534,7 @@
         "alt": "Banca curva de madera con cojines, mesas con tapete redondo y nichos de lectura",
         "place": "Nivel 1 · Edificio oriente, ala sur",
         "level": 2,
+        "view": [[17.9, -20.4], [12.6, -26.5]],
         "area": [
           [9.1, -16.8],
           [17.8, -16.8],
@@ -4561,6 +4566,7 @@
         "alt": "Comedor con sillas terracota, barra junto al muro y jardineras",
         "place": "Nivel 1 · Edificio oriente, centro",
         "level": 2,
+        "view": [[33.4, 7.1], [29.0, 4.4]],
         "area": [
           [25.3, 11.8],
           [34.1, 7.5],
@@ -4575,6 +4581,7 @@
         "alt": "Aula con mesas hexagonales, pizarrón y muro de celosía",
         "place": "Nivel 2 · Edificio oriente, ala sur",
         "level": 3,
+        "view": [[8.3, -35.3], [11.0, -39.5]],
         "area": [
           [7.8, -34.6],
           [14.8, -35.4],
@@ -4588,6 +4595,7 @@
         "alt": "Lavandería con dos filas de lavadoras y mesa para doblar ropa",
         "place": "Nivel 2 · Edificio oriente, ala sur",
         "level": 3,
+        "view": [[16.7, -16.9], [13.2, -15.9]],
         "area": [
           [9.2, -14.5],
           [17.3, -12.7],
@@ -4601,6 +4609,7 @@
         "alt": "Vestíbulo del último nivel con escalera de caracol, jardineras y salida a la terraza",
         "place": "Nivel 3 · Edificio oriente, ala norte",
         "level": 4,
+        "view": [[22.3, 16.8], [20.2, 20.3]],
         "area": [
           [25, 20.3],
           [24.3, 17.9],
@@ -4622,6 +4631,7 @@
         "alt": "Coworking con mesas altas, sala y jardineras bajo la pérgola",
         "place": "Nivel 3 · Edificio oriente, ala norte",
         "level": 4,
+        "view": [[26.9, 24.3], [20.8, 29.5]],
         "area": [
           [12.7, 34.7],
           [26.7, 37.2],
@@ -4637,6 +4647,7 @@
         "alt": "Vestíbulo con escalera de caracol y plataforma con mesas altas",
         "place": "Nivel 3 · Edificio oriente, ala sur",
         "level": 4,
+        "view": [[19.1, -21.6], [14.1, -26.2]],
         "area": [
           [8.6, -20.4],
           [19.9, -20.9],
@@ -4650,6 +4661,7 @@
         "alt": "Salón de juegos con billar, futbolito y sillones azules",
         "place": "Nivel 3 · Edificio oriente, centro",
         "level": 4,
+        "view": [[31.0, -10.7], [37.2, -5.1]],
         "area": [
           [30.7, 2.3],
           [44.6, 1.4],
@@ -4663,6 +4675,7 @@
         "alt": "Salón de juegos con mesas de cartas, hockey de aire y dardos",
         "place": "Nivel 3 · Edificio oriente, centro",
         "level": 4,
+        "view": [[42.7, -11.5], [37.2, -5.1]],
         "area": [
           [30.7, 2.3],
           [44.6, 1.4],

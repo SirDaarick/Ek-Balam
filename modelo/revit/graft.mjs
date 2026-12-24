@@ -1,5 +1,5 @@
-// Step 3. Swaps the building inside maqueta.glb and copies every other mesh byte for byte: the viewer matches
-// terrain vertices exactly, so the site must not be compressed again.
+// Step 3. Swaps the building inside maqueta.glb. The viewer matches terrain vertices exactly, so the site is never compressed again:
+// its garden only loses what the page does not use, which is the layers that streets.js draws again, the normals and the repeated corners.
 // node graft.mjs maqueta.glb edificio.glb salida.glb
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -32,8 +32,30 @@ function copier({ json, bin }) {
   });
   const accessor = once("accessors", a => (a.bufferView === undefined ? a : { ...a, bufferView: view(a.bufferView) }));
   const material = once("materials", m => m);
+  const add = (array, target, extra) => {
+    const bytes = Buffer.from(array.buffer), pad = Buffer.alloc(-bytes.length & 3);
+    chunks.push(bytes, pad);
+    out.bufferViews.push({ buffer: 0, byteOffset: length, byteLength: bytes.length, target });
+    length += bytes.length + pad.length;
+    return out.accessors.push({ bufferView: out.bufferViews.length - 1, ...extra }) - 1;
+  };
+  function lean(p) {
+    const { bufferView, byteOffset = 0, count, min, max } = json.accessors[p.attributes.POSITION], v = json.bufferViews[bufferView];
+    const list = json.accessors[p.indices], first = (json.bufferViews[list.bufferView].byteOffset ?? 0) + (list.byteOffset ?? 0);
+    const stride = v.byteStride ?? 12, start = (v.byteOffset ?? 0) + byteOffset, seen = new Map(), corners = [], order = [];
+    for (let i = 0; i < count; i++) {
+      const at = start + i * stride, key = bin.toString("latin1", at, at + 12);
+      if (!seen.has(key)) { seen.set(key, seen.size); for (let k = 0; k < 12; k += 4) corners.push(bin.readFloatLE(at + k)); }
+      order.push(seen.get(key));
+    }
+    const index = Array.from({ length: list.count }, (_, i) => order[list.componentType === 5125 ? bin.readUInt32LE(first + 4 * i) : bin.readUInt16LE(first + 2 * i)]);
+    const small = seen.size < 65535;
+    return { material: material(p.material), attributes: { POSITION: add(new Float32Array(corners), 34962, { componentType: 5126, type: "VEC3", count: seen.size, min, max }) },
+      indices: add(small ? new Uint16Array(index) : new Uint32Array(index), 34963, { componentType: small ? 5123 : 5125, type: "SCALAR", count: index.length }) };
+  }
   const mesh = once("meshes", m => ({ ...m, primitives: m.primitives.map(p => {
     const draco = p.extensions?.KHR_draco_mesh_compression;
+    if (!draco && [5123, 5125].includes(json.accessors[p.indices]?.componentType) && (p.mode ?? 4) === 4 && !p.attributes.COLOR_0) return lean(p);
     if (draco) draco.bufferView = view(draco.bufferView);
     return { ...p, indices: accessor(p.indices), material: material(p.material),
       attributes: Object.fromEntries(Object.entries(p.attributes).map(([k, i]) => [k, accessor(i)])) };
@@ -47,7 +69,8 @@ function copier({ json, bin }) {
   };
 }
 
-const replaced = [];
+const redrawn = { jardin: ["Planting", "Meadow", "Edging", "Path", "PathBorder", "Inlay"], estacionamiento: ["Asphalt", "Bay", "Cycle", "Reserve", "Stone"] };
+const replaced = Object.entries(redrawn).flatMap(([group, parts]) => parts.map(part => group + "_" + part));
 const addBuilding = copier(sources[1]), roots = sources[1].json.scenes[0].nodes;
 const building = roots.map(addBuilding);
 replaced.push(...roots.map(i => sources[1].json.nodes[i].name));

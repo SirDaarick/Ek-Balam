@@ -14,7 +14,8 @@ const tiles = {
     return vec3(mix(.55,(.84+.22*k)*(.76+.3*w+.18*g),gap), gap*(.8+.2*g), .48+.25*g);`],
   grain: [1, .3, "float g=fbm(p,vec2(80.,3.)), w=fbm(p,vec2(9.,2.)); return vec3(.76+.3*w+.18*g, g, .45+.25*g);"],
   cloth: [.4, 1, `vec2 q=p*90.; float a=step(.5,fract((floor(q.x)+floor(q.y))*.5)), t=mix(abs(sin(q.x*3.14159)),abs(sin(q.y*3.14159)),a); return vec3(.82+.2*t+.1*fbm(p,12.), t, .95);`],
-  membrane: [3, .6, "vec4 b=bond(p,vec2(3.,1.),0.,.002); float n=fbm(p,90.), w=fbm(p,4.); return vec3((.82+.2*w+.16*n)*mix(.8,1.,b.x), n*.5+.5*b.x, .93);"],
+  // Rolls of one metre, each with its own tone, so a large roof reads as laid by hand.
+  membrane: [6, 1, "vec4 b=bond(p,vec2(6.,1.),0.,.007); float n=fbm(p,120.), w=fbm(p,5.); return vec3((.7+.26*b.y+.3*w+.12*n)*mix(.55,1.,b.x), n*.3+.7*b.x, .93);"],
   concrete: [3, .8, "vec4 b=bond(p,vec2(2.,2.),0.,.0022); float n=fbm(p,60.), w=fbm(p,5.); return vec3(mix(.72,.86+.16*w+.1*n,b.x), b.x*.8+.2*n, .82+.12*n);"],
   asphalt: [2, 1, "float n=fbm(p,120.), w=fbm(p,4.); return vec3(.74+.36*n+.16*w, n, .95);"],
   grass: [4, 1.6, "float n=fbm(p,vec2(150.,110.)), w=fbm(p,9.), v=fbm(p,3.); return vec3(.5+.52*n+.3*w+.18*v, n, 1.);"],

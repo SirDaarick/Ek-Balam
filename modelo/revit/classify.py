@@ -195,11 +195,21 @@ def lifted(ps):
 ROUND = re.compile(r"Paso Param|Armaz|Modelos gen")
 
 
+# The stationery shop, in Revit plan metres (x, y from and to). The main copy still has its furniture 0.65 m above the floor, from an earlier
+# design; the ground copy has it on the floor and with its products.
+SHOP = (21, 4.9, 29.5, 13.2)
+
+
+def in_shop(ps):
+    x, y = np.vstack([p["v"] for p in ps])[:, :2].mean(0)
+    return ps[0]["kind"] == "mueble" and SHOP[0] < x < SHOP[2] and SHOP[1] < y < SHOP[3] and heights(ps)[1] < FLOORS["east"][0]
+
+
 def with_ground(parts, ground):
     """West block: ground floor and whole duplexes from the ground copy, everything above from the main one.
     East ground floor: the main copy plus what only the ground copy has."""
     c, s = math.cos(TURN), math.sin(TURN)
-    main, extra = elements(parts), elements([{**p, "id": p["id"] + 10 ** 9} for p in ground])
+    main, extra = [ps for ps in elements(parts) if not in_shop(ps)], elements([{**p, "id": p["id"] + 10 ** 9} for p in ground])
     turned = []
     for ps in extra:
         if not west(ps): continue
@@ -232,9 +242,14 @@ def with_ground(parts, ground):
             low, high = (clipped(p, FLOORS["west"][0], up) for up in (False, True)) if p["cls"] == "IfcWall" else (p, None)
             if low: out.append(low)
             if high: out.append({**high, "id": high["id"] + 10 ** 9})
-    there = collections.defaultdict(list)
+    there, stood = collections.defaultdict(list), collections.defaultdict(list)
+    middle = lambda ps: np.vstack([p["v"] for p in ps])[:, :2].mean(0)
     for ps in main:
-        if not west(ps): there[ps[0]["cls"]].append((foot(ps).buffer(.25), *heights(ps)))
+        if west(ps): continue
+        there[ps[0]["cls"]].append((foot(ps).buffer(.25), *heights(ps)))
+        if ps[0]["kind"] == "mueble": stood[ps[0]["name"].rsplit(":", 1)[0]].append((*middle(ps), heights(ps)[0]))
+    # The same piece again up to 0.8 m lower: the floor went up in the main copy, and this one is left under it.
+    sunk = lambda ps: ps[0]["kind"] == "mueble" and any(math.dist(middle(ps), (x, y)) < .35 and .04 < z - heights(ps)[0] < .8 for x, y, z in stood[ps[0]["name"].rsplit(":", 1)[0]])
     trees = {k: STRtree([f for f, _, _ in v]) for k, v in there.items()}
     for ps in extra:
         lo, hi = heights(ps)
@@ -243,7 +258,7 @@ def with_ground(parts, ground):
         same = [there[cls][k] for k in trees[cls].query(area)] if cls in trees else []
         # A wall split differently in each copy is covered by several pieces, so their footprints count together.
         covers = unary_union([f for f, a, b in same if min(b, hi) - max(a, lo) > .5 * (hi - lo)])
-        if covers.intersection(area).area < .5 * area.area: out += ps
+        if covers.intersection(area).area < .5 * area.area and not sunk(ps): out += ps
     return out
 
 

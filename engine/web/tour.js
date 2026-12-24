@@ -197,7 +197,7 @@ export function makeTour({ camera, canvas, solid: meshes, doors = [], spots, gro
     if (!active) {
       before = { fov: camera.fov, near: camera.near, zoom: camera.zoom, exposure: light.exposure.value, focus: document.activeElement };
       active = true; hud.hidden = false; help.hidden = false; document.documentElement.classList.add("touring");
-      camera.near = .06; camera.zoom = 1; camera.clearViewOffset(); lens(canvas.clientWidth / canvas.clientHeight);
+      camera.near = .1; camera.zoom = 1; camera.clearViewOffset(); lens(canvas.clientWidth / canvas.clientHeight);
       out.focus({ preventScroll: true });
     }
     visit(spot);

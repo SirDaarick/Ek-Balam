@@ -41,17 +41,12 @@ const names=new Set(model.nodes.flatMap(n=>[n.name,...(n.extras?.tags??[])]));
 assert.equal(heightOver(18,0,10),18);assert.equal(heightOver(18,10,10),0);assert.equal(heightOver(18,40,10),0);assert.ok(heightOver(18,3,10)>heightOver(18,6,10));
 // At the terrain camera distance, the reserve and the parcel must not share a depth bin.
 const viewer=await readFile(here("viewer.js"),"utf8");
-const logarithmic=/new THREE\.WebGLRenderer\(\{[^}]*logarithmicDepthBuffer:\s*true/.test(viewer);
+assert.doesNotMatch(viewer,/logarithmicDepthBuffer:\s*true/,"it draws dotted lines along the joints");
 const distance=Math.hypot(...sections.find(s=>s.id==="terreno").camera);
 const reserve=model.nodes.find(n=>n.name==="jardin_Reserve");
 const gap=model.accessors[model.meshes[reserve.mesh].primitives[0].attributes.POSITION].min[1];
-const positions=model.accessors.filter(a=>a.type==="VEC3" && a.min && a.max);
-const span=Math.hypot(...[0,1,2].map(i=>Math.max(...positions.map(a=>a.max[i]))-Math.min(...positions.map(a=>a.min[i]))));
-const near=Math.max(.05,span/7000), far=Math.max(1600,span*8);
-const depthStep=(logarithmic ? (distance+1)*Math.log(far+1) : distance**2*(1/near-1/far))/2**24;
-assert.ok(depthStep<gap/2,"Ground and building reserve lose depth separation");
-if(logarithmic)for(const chunk of ["pars_vertex","vertex","pars_fragment","fragment"])
- assert.ok(viewer.includes("#include <logdepthbuf_"+chunk+">"),"Wind must use the scene depth convention");
+const near=distance*Number(viewer.match(/camera\.near = Math\.max\(closest, .*\* (\.\d+)\);/)[1]);
+assert.ok(distance**2/near/2**24<gap/2,"Ground and building reserve lose depth separation");
 assert.equal(sections.length,58);
 assert.equal(new Set(sections.map(s=>s.id)).size,sections.length);
 assert.deepEqual(sections.find(s=>s.id==="localizacion").images.filter(i=>i.src.startsWith("mapas/")).map(i=>i.src),["cdmx","coyoacan","culhuacan","predio"].map(name=>"mapas/"+name+".svg"));
@@ -393,7 +388,7 @@ for(const [i,wing] of wings.entries()){
  }
 }
 const siteRoot=model.nodes.find(n=>n.name==="site_reference");
-for (const [group,parts] of [["jardin",["Planting","Meadow","Court","Reserve"]],["estacionamiento",["Bay","Access","Cycle","Paint","Asphalt"]]]) {
+for (const [group,parts] of [["jardin",["Court","Reserve"]],["estacionamiento",["Access","Paint"]]]) {
  const node=siteRoot.children.map(i=>model.nodes[i]).find(n=>n.name===group);
  for(const part of parts)assert.ok(node?.children?.some(i=>model.nodes[i].name===group+"_"+part),group+" missing "+part);
 }
