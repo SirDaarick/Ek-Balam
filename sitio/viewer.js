@@ -2,7 +2,7 @@ import { makeAccess } from "./access.js";
 import { isWall, openBlokey } from "./blokey.js";
 import { applyPose, flyTo, heightOver, poseOf, stepFlight } from "./camera.js";
 import { extendRim, riskLevel } from "./ground.js";
-import { greenTop, groundPlan, inRing, makeGrass, makeStreets, placeTables, streetLift, walkTop, within } from "./streets.js";
+import { greenTop, groundPlan, inRing, makeGrass, makeStreets, placeTables, roadTop, streetLift, walkTop, within } from "./streets.js";
 import { parking, grass as lawns } from "./pavement.js";
 import { floors as zoning, zoneColors } from "./zoning.js";
 import * as THREE from "three";
@@ -11,7 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { derive, light, loadLight, makeFinisher, makeSky, skyReflection } from "./engine/finish.js";
-import { makeTour, readDoors } from "./engine/tour.js";
+import { makeTour, readDoors, split } from "./engine/tour.js";
 
 const categories = {
   terreno: "Terreno", poligono: "Poligonal", contexto: "Contexto urbano", calles: "Calles",
@@ -1988,6 +1988,13 @@ export async function start(sections) {
   const insideBuilding = (x, z) => outside.some(([outline, ...holes]) => inRing(outline, x, z) && !holes.some(hole => inRing(hole, x, z)));
   // Level (1 to 4) of a point of the building's own axes; the west block stands left of x = 4.
   const levelAt = p => { const list = p.x < 4 ? planFloors : eastFloors; return Math.max(1, list.filter(y => y < p.y + 1).length); };
+  // Where a visit can start outdoors: standing point and what it looks at, in the building's plan metres.
+  const outdoors = [
+    { label: "Estacionamiento", note: "Frente a la escalinata del acceso oriente", view: [[60.8, -8.7], [44.2, -7]] },
+    { label: "Patio central", note: "Entre los dos edificios", image: "renders/patio-central.webp", view: [[13.6, 3.4], [27.3, -3]] },
+  ];
+  // The model has no door in the glazing of these two entrances, so during the tour one pane of each slides open: its two ends in plan.
+  const entrances = [[[43.66, -12.33], [43.82, -10.13]], [[27.23, -4.29], [27.39, -1.65]]], panes = [];
   let tourLevel, tourSpot = new THREE.Vector3(1e9, 0, 0);
   function tourFurniture() {
     for (const [name, group] of furnitureSets) {
@@ -2010,7 +2017,24 @@ export async function start(sections) {
       let rows;file.traverse(o => { if (o.userData.doors) rows = JSON.parse(o.userData.doors); });
       const solid = file.getObjectByName("colision");
       file.visible = false;edificio.add(file);file.updateMatrixWorld(true);
-      const doors = readDoors(file, rows);solid.removeFromParent();
+      const doors = readDoors(file, rows);
+      const glazing = glassParts.map(p => p.object).filter(o => /^nivel_1_/.test(o.name));
+      for (const [from, to] of entrances) {
+        const width = Math.hypot(to[0] - from[0], to[1] - from[1]), axis = new THREE.Vector3((to[0] - from[0]) / width, 0, (from[1] - to[1]) / width), foot = new THREE.Vector3(from[0], 0, -from[1]), local = new THREE.Vector3();
+        const inside = p => {
+          edificio.worldToLocal(local.copy(p)).sub(foot);
+          const along = local.x * axis.x + local.z * axis.z;
+          return along > -.02 && along < width + .02 && Math.abs(local.x * axis.z - local.z * axis.x) < .14 && local.y < 2;
+        };
+        const mesh = glazing.find(o => { const parts = split(o, inside);if (parts) panes.push({ mesh: o, whole: o.geometry, ...parts });return parts; });
+        if (!mesh) { console.warn("No glass pane to open at", from);continue; }
+        solid.geometry = split(solid, inside)?.rest ?? solid.geometry;
+        const pane = panes.at(-1), object = pane.object = new THREE.Mesh(pane.piece, mesh.material);
+        mesh.matrixWorld.decompose(object.position, object.quaternion, object.scale);object.updateMatrixWorld();file.attach(object);
+        pane.piece.computeBoundingBox();
+        doors.push({ object, slides: true, half: false, at: foot.setY(pane.piece.boundingBox.min.y), axis, width });
+      }
+      solid.removeFromParent();
       const leaves = new Map();
       for (const { object } of doors) object.traverse(o => {
         if (!o.isMesh) return;
@@ -2023,15 +2047,20 @@ export async function start(sections) {
         const ring = item.area.map(([x, y]) => edificio.localToWorld(new THREE.Vector3(x, floorOf(item), -y))), xs = ring.map(p => p.x), zs = ring.map(p => p.z), flat = ring.map(p => [p.x, p.z]);
         return { label: item.label, note: item.place, group: zoning[item.level - 1].label, image: item.src, y: ring[0].y, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], inside: (x, z) => inRing(flat, x, z), view: item.view?.map(([x, y]) => edificio.localToWorld(new THREE.Vector3(x, floorOf(item), -y))) };
       });
-      const first = spots.findIndex(s => s.label === "Recepción");
-      if (first > 0) spots.unshift(...spots.splice(first, 1));
-      tour = makeTour({ camera, canvas, solid: [solid], doors, spots, draw: queueDraw,
-        ground(x, z) {
-          planPoint.set(x, 0, z).applyMatrix4(toLocal);
-          if (insideBuilding(planPoint.x, planPoint.z)) return -Infinity;
-          const on = districtFacets.length && x > siteBounds.min.x + 1 && x < siteBounds.max.x - 1 && z > siteBounds.min.z + 1 && z < siteBounds.max.z - 1;
-          return on ? relief.parent.localToWorld(new THREE.Vector3(planPoint.x, groundHeight(planPoint) + streetLift(planPoint), planPoint.z)).y : -Infinity;
-        },
+      const ground = (x, z) => {
+        planPoint.set(x, 0, z).applyMatrix4(toLocal);
+        if (insideBuilding(planPoint.x, planPoint.z)) return -Infinity;
+        const on = districtFacets.length && x > siteBounds.min.x + 1 && x < siteBounds.max.x - 1 && z > siteBounds.min.z + 1 && z < siteBounds.max.z - 1;
+        if (!on) return -Infinity;
+        const paved = within(parking.walk, planPoint.x, planPoint.z) ? walkTop : within(parking.road, planPoint.x, planPoint.z) ? roadTop : streetLift(planPoint);
+        return relief.parent.localToWorld(new THREE.Vector3(planPoint.x, groundHeight(planPoint) + paved, planPoint.z)).y;
+      };
+      spots.unshift(...outdoors.map(({ view, ...spot }) => {
+        const [from, to] = view.map(([x, y]) => edificio.localToWorld(new THREE.Vector3(x, 0, -y)));
+        return { ...spot, group: "Exterior", box: [from.x, from.z, from.x, from.z], at: { x: from.x, y: ground(from.x, from.z), z: from.z, yaw: Math.atan2(from.x - to.x, from.z - to.z) } };
+      }));
+      tour = makeTour({ camera, canvas, solid: [solid, ...["Teak", "Metal", "Stone"].map(part => named.get("jardin_" + part))], doors, spots, draw: queueDraw, ground,
+        labels: { look: "Entra por la escalinata o elige otro inicio en «Ir a…». Haz clic en la vista para mirar con el ratón.", touch: "Entra por la escalinata o elige otro inicio en «Ir a…». Mueve el círculo para caminar y arrastra la vista para mirar." },
         room(x, y, z) {
           const p = edificio.worldToLocal(planPoint.set(x, y, z)), level = levelAt(p), at = [p.x, -p.z];
           // Two views of one room share its name: "Biblioteca", without what each picture shows.
@@ -2047,7 +2076,7 @@ export async function start(sections) {
           tourLevel = level;tourSpot.copy(p);tourFurniture();
         },
         leave() {
-          scene.matrixWorldAutoUpdate = true;touring.value = 0;for (const { object } of glassParts) object.material.opacity = .38;
+          scene.matrixWorldAutoUpdate = true;touring.value = 0;for (const { mesh, whole } of panes) mesh.geometry = whole;for (const { object } of glassParts) object.material.opacity = .38;
           skyDome.visible = file.visible = false;tourLevel = undefined;tourSpot.set(1e9, 0, 0);
           for (const group of furnitureSets.values()) for (const batch of group.children) {
             if (batch.userData.cut) batch.material = batch.userData.cut;
@@ -2087,6 +2116,7 @@ export async function start(sections) {
   // Everything at its place, except what only helps from the outside.
   function styleTour() {
     groundLid.visible = false;
+    for (const { mesh, rest, object } of panes) { mesh.geometry = rest;object.material = mesh.material; }
     for (const { object, names } of renderables) if (names.has("edificio") && /_puerta_/.test(object.name)) object.visible = false;
     for (const { pin } of zonePins) pin.hidden = true;
     light.lift.value = .85;scene.traverse(o => { if (o.material?.transparent) o.material.forceSinglePass = true; });

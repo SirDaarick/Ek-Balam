@@ -21,7 +21,7 @@ html.touring body>canvas:first-of-type{cursor:crosshair!important;touch-action:n
 .tour-places h3{margin:14px 6px 6px;font-size:.72rem;font-weight:700;color:var(--accent,#2776bb)}.tour-places h3:first-child{margin-top:2px}
 .tour .tour-places button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:6px;box-shadow:none;background:none;text-align:left;transform:none}
 .tour .tour-places button:hover{background:#eaf2fa}
-.tour-places button:not(:has(img)){grid-template-columns:1fr;padding:6px 10px}
+.tour .tour-places button:not(:has(img)){grid-template-columns:1fr;padding:6px 10px}
 .tour-places img{width:64px;height:46px;object-fit:cover;border-radius:7px;background:#dfe7ef}
 .tour-places small{display:block;margin-top:2px;font-size:.7rem;font-weight:500;color:#546678}
 .tour-help{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);max-width:calc(100vw - 440px);padding:14px 20px;border-radius:14px;background:#00152ed9;color:#fff;pointer-events:none!important}

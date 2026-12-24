@@ -214,6 +214,18 @@ export function makeTour({ camera, canvas, solid: meshes, doors = [], spots, gro
   return { start, stop, advance, lens, visit, spots, get active() { return active; }, at, solid, words: say };
 }
 
+/** Splits off the triangles of `mesh` whose corners all pass `inside(point)`, in world metres: { rest, piece } as geometries, or nothing if there are none. */
+export function split(mesh, inside) {
+  const { geometry } = mesh, position = geometry.attributes.position, at = new THREE.Vector3(), rest = [], piece = [], count = (geometry.index ?? position).count;
+  for (let i = 0; i < count; i += 3) {
+    const corners = [0, 1, 2].map(k => geometry.index ? geometry.index.getX(i + k) : i + k);
+    (corners.every(c => inside(at.fromBufferAttribute(position, c).applyMatrix4(mesh.matrixWorld))) ? piece : rest).push(...corners);
+  }
+  if (!piece.length) return;
+  const [a, b] = [rest, piece].map(list => { const part = new THREE.BufferGeometry(); Object.assign(part.attributes, geometry.attributes); return part.setIndex(list); });
+  return { rest: a, piece: b };
+}
+
 /** The doors of `recorrido.glb`: rows of [slides, x, y, z, axis x, axis y, width, height, first half], in the Z-up axes of the CAD model. */
 export function readDoors(scene, rows) {
   const pieces = new Map();

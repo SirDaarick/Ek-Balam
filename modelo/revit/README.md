@@ -58,6 +58,7 @@ The `.ifc` files stay out of the repository (118 MB together): keep them locally
 | `footing`, `within_site` | `classify.py` | Plinth from the flat ground floors down to the sloping terrain, assumed since Revit has none; Revit's flat car park and booths are left out because the site draws them on the terrain |
 | `COURTYARD`, `courtyard` | `classify.py` | Ground slabs stop under the floors above, so none covers the garden; the two benches rise to the terrain and Revit's north oval deck is left out because the site draws it. Keyed by Revit number |
 | `SHAPED` | `build.py` | Families drawn with their real shape instead of a box, with their triangle limit: sloped, turned or curved pieces become solid blocks otherwise |
+| `entrances`, `outdoors` | `sitio/viewer.js` | Revit has no door in the glazing of the east and patio entrances: the tour opens one pane of each, given by its two ends in plan metres. If a pane moves, the browser console says `No glass pane to open`. `outdoors` is where a visit can start outside |
 | `CANOPIES`, `CANOPY_WALLS` | `build.py` | Entrance canopies that Revit exports warped, drawn flat with straight side walls as in the team's view; heights read off that picture. Remove them once the export is right |
 | `ROUND` | `classify.py` | Round stairs: both west ones come whole from the ground copy |
 | `stairwells` | `classify.py` | Openings and railings of the west round stairs, repeated from the east one. Remove it once Revit has them |

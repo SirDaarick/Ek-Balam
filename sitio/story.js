@@ -138,7 +138,7 @@ function conceptBubble(panel,s){
  }
 }
 // Opens the interior tour, at the place with that name if one is given.
-function walkButton(place,label="Recorrer el interior",b=el("button",label)){
+function walkButton(place,label="Recorrer el edificio",b=el("button",label)){
  b.type="button";b.classList.add("walk");
  b.onclick=()=>document.dispatchEvent(new CustomEvent("tour:start",{detail:{label:place?.(),state:s=>{b.disabled=s==="loading";b.textContent=s==="loading"?"Abriendo las puertas…":s==="failed"?"No se pudo abrir":label;}}}));
  return b;
